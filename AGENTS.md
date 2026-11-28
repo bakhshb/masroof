@@ -17,15 +17,15 @@ Design serves the feature. A design rule never blocks a correctness fix, delays 
 ## Workflow
 The orchestrator owns the project (owner, 2026-11-13): it reads the code, decides the design and builds the change itself by default. Run this for each change (a feature, a fix):
 1. Plan: what changes and the tests that prove it is done. Any change to numbers or behavior the owner sees is asked before implementing, and so is any schema or backup-format change. For a new screen, describe its layout in the plan using existing components; make a design mock-up only when the owner asks for one.
-2. Implement with its tests, and run them.
+2. Implement with its tests, and run them: `./gradlew testDebugUnitTest :bank-engine:test :finance-core:test :ml-assist:test detekt`, unless the task narrows or widens it.
 3. Simplify the code and its tests once, and rerun the tests.
 4. Review for bugs, fix, rerun the tests; repeat until the review finds no real bug. Owner decisions are reported, not looped on.
 
-Finish the whole change, through merge, before you stop. Don't offer to continue: continue. Stop only for an ask-first item in this file.
+Finish the whole change, up to an open, reviewed pull request with CI green, before you stop. Don't offer to continue: continue. Never merge on your own: the merge waits for the owner's word (owner, 2026-11-28). Stop only for an ask-first item in this file.
 
 Steps 3 and 4 use `/simplify` and `/code-review` for a large or high-risk change; for a small one, simplify and review directly.
 
-Delivery: each change is built in its own git worktree from the latest `main` and goes to `main` as one pull request (no rebases). It deletes the code, tests, imports, fixtures and string resources it makes obsolete, and updates `AGENTS.md`, `CLAUDE.md` and `docs/` when a rule or module changes. At the end of the PR: one review of the whole PR, then CI green including device tests; the orchestrator then merges it and reports done, with a short recap in plain words for someone who saw none of the work: what changed, what was asked or left open.
+Delivery: each change is built in its own git worktree from the latest `main` and goes to `main` as one pull request (no rebases). It deletes the code, tests, imports, fixtures and string resources it makes obsolete, and updates `AGENTS.md`, `CLAUDE.md` and `docs/` when a rule or module changes. At the end of the PR: one review of the whole PR, then CI green including device tests; the orchestrator stops there, leaves the PR open and reports, with a short recap in plain words for someone who saw none of the work: what changed, what was asked or left open. The merge happens only when the owner says so.
 
 ### Agents
 Agents are used only where splitting the work really helps, and their cost counts. By default the orchestrator does small and medium changes, review fixes and CI fixes itself; hand one to an agent only when splitting saves real time or cost.
