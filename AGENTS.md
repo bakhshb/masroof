@@ -17,7 +17,7 @@ Design serves the feature. A design rule never blocks a correctness fix, delays 
 ## Workflow
 The orchestrator owns the project (owner, 2026-11-13): it reads the code, decides the design and builds the change itself by default. Run this for each change (a feature, a fix):
 1. Plan: what changes and the tests that prove it is done. Any change to numbers or behavior the owner sees is asked before implementing, and so is any schema or backup-format change. For a new screen, describe its layout in the plan using existing components; make a design mock-up only when the owner asks for one.
-2. Implement with its tests, and run them: `./gradlew testDebugUnitTest :bank-engine:test :finance-core:test :ml-assist:test detekt`, unless the task narrows or widens it.
+2. Implement with its tests, and run them: `./gradlew testDebugUnitTest :bank-engine:test :finance-core:test :ml-assist:test :ledger:test :dashboard-core:test detekt`, unless the task narrows or widens it.
 3. Simplify the code and its tests once, and rerun the tests.
 4. Review for bugs, fix, rerun the tests; repeat until the review finds no real bug. Owner decisions are reported, not looped on.
 
