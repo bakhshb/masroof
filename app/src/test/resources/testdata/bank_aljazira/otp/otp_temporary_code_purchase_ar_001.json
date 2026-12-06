@@ -1,0 +1,11 @@
+{
+  "id": "otp_temporary_code_purchase_ar_001",
+  "sender": "Jazira Bank",
+  "body": "رمز مؤقت 4821\nلعملية شراء عبر الإنترنت بمبلغ 120.00 SAR لدى TEST_STORE",
+  "expected": {
+    "bank": "BANK_ALJAZIRA",
+    "messageFamily": "OTP",
+    "parseStatus": "NON_FINANCIAL"
+  },
+  "notes": "Collision: a temporary code quoting a purchase. OTP wins over the quoted financial wording."
+}

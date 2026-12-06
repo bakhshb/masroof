@@ -1,0 +1,11 @@
+{
+  "id": "notice_wallet_added_ar_001",
+  "sender": "AlJazira",
+  "body": "عزيزي العميل ,تم إضافة بطاقتكم المنتهية برقم 7271 بنجاح إلى محفظة Apple Pay",
+  "expected": {
+    "bank": "BANK_ALJAZIRA",
+    "messageFamily": "NON_FINANCIAL",
+    "parseStatus": "NON_FINANCIAL"
+  },
+  "notes": "Card added to a wallet, no amount: a notice, not a purchase."
+}

@@ -64,15 +64,17 @@ class RuleInterpreter(schema: BankRuleSchema, private val familyAssist: FamilyAs
         var lineStart = if (first < 0) 0 else source.text.lastIndexOf('\n', first).let { it + 1 }
         val firstEnd = source.text.indexOf('\n', lineStart).let { if (it < 0) source.text.length else it }
         // A fixed courtesy header is not financial authority. Only a configured balance/statement
-        // title on the next meaningful line may follow it.
-        if (source.text.substring(lineStart, firstEnd).trim() in COURTESY_HEADERS) {
+        // title, or a line carrying a non-financial notice phrase, on the next meaningful line may follow it.
+        if (COURTESY_HEADER.matches(source.text.substring(lineStart, firstEnd).trim())) {
             val next = (firstEnd until source.text.length).firstOrNull { source.text[it].isLetterOrDigit() }
             if (next != null) {
                 val nextStart = source.text.lastIndexOf('\n', next) + 1
                 val nextEnd = source.text.indexOf('\n', nextStart).let { if (it < 0) source.text.length else it }
                 val nextTitle = source.text.substring(nextStart, nextEnd).trimStart()
                 if (snapshot.rules.any { rule -> rule.family == MessageFamily.BALANCE_NOTICE &&
-                        rule.phrases.any { source.phrase(it).find(nextTitle)?.range?.first == 0 } }) lineStart = nextStart
+                        rule.phrases.any { source.phrase(it).find(nextTitle)?.range?.first == 0 } ||
+                        rule.family == MessageFamily.NON_FINANCIAL && rule.excludes.none(::contains) &&
+                        rule.phrases.any { source.phrase(it).containsMatchIn(nextTitle) } }) lineStart = nextStart
             }
         }
         val lineEnd = source.text.indexOf('\n', lineStart).let { if (it < 0) source.text.length else it }
@@ -260,7 +262,8 @@ class RuleInterpreter(schema: BankRuleSchema, private val familyAssist: FamilyAs
         private val SECONDARY = listOf("رسوم:", "available balance", "balance", "الرصيد المتاح", "الرصيد", "due amount", "outstanding balance", "المبلغ المستحق", "fee amount", "مبلغ الرسوم", "tax amount", "مبلغ الضريبة", "minimum amount", "minimum payment", "الحد الادني للسداد", "foreign amount", "المبلغ الاجنبي", "international fee", "رسوم العمليات الدولية")
         private val AMOUNT_ROLES = listOf("ب", "بقيمة", "بمبلغ")
         private val INFORMATIONAL = setOf(MessageFamily.NON_FINANCIAL, MessageFamily.BALANCE_NOTICE)
-        private val COURTESY_HEADERS = setOf("عزيزي العميل،", "عزيزي العميل,")
+        // A greeting alone on the first line: «عزيزي العميل،», «عزيزي عميل الماسي،», «عميلنا العزيز», «Dear Customer,» (folded text).
+        private val COURTESY_HEADER = CompiledPatterns.of("(?:عزيزي العميل|عزيزي عميل(?: +\\p{L}+){1,2}|عميلنا العزيز|dear customer) *[,،]?")
         private val SUPPORTED = INFORMATIONAL + setOf(MessageFamily.PURCHASE, MessageFamily.REFUND, MessageFamily.WITHDRAWAL, MessageFamily.FEE, MessageFamily.CARD_PAYMENT, MessageFamily.BILL_PAYMENT, MessageFamily.FINANCING_INSTALLMENT, MessageFamily.TRANSFER_IN, MessageFamily.TRANSFER_OUT)
     }
 }

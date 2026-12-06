@@ -46,7 +46,10 @@
                   "credit card purchase",
                   "debit card purchase"
                 ],
-                "excludes": [],
+                "excludes": [
+                  "ضحية الاحتيال",
+                  "شراء بطاقات اهداء"
+                ],
                 "labels": {
                   "AMOUNT": [
                     "مبلغ العملية",
@@ -1025,6 +1028,887 @@
                   "status: active"
                 ],
                 "excludes": [],
+                "labels": {
+                  "AMOUNT": [
+                    "مبلغ العملية",
+                    "بمبلغ",
+                    "مبلغ",
+                    "amount",
+                    "of",
+                    "القيمة",
+                    "value"
+                  ],
+                  "CARD": [
+                    "بطاقة",
+                    "card",
+                    "credit card",
+                    "debit card",
+                    "بطاقة ائتمانية",
+                    "بطاقة مدى",
+                    "بطاقة (مدى)",
+                    "بطاقة (ائتمانية)",
+                    "بطاقة مدى رقم",
+                    "بطاقة ائتمانية رقم"
+                  ],
+                  "SOURCE_ACCOUNT": [
+                    "من حساب",
+                    "from account",
+                    "رقم حساب المرسل",
+                    "خصمت من حساب"
+                  ],
+                  "DESTINATION_ACCOUNT": [
+                    "الى حساب",
+                    "to account",
+                    "اودعت الى حساب",
+                    "deposited to account"
+                  ],
+                  "MERCHANT": [
+                    "لدى",
+                    "merchant",
+                    "at"
+                  ],
+                  "AVAILABLE_BALANCE": [
+                    "الرصيد المتاح",
+                    "رصيد",
+                    "available balance",
+                    "available balance is"
+                  ]
+                },
+                "detailLabels": {
+                  "dueAmount": [
+                    "المبلغ المستحق",
+                    "اجمالي المبلغ المستحق",
+                    "اجمالي المستحق",
+                    "المبلغ المتبقي",
+                    "outstanding balance",
+                    "due amount"
+                  ],
+                  "foreignAmount": [
+                    "المبلغ الاجنبي",
+                    "foreign amount"
+                  ],
+                  "counterparty": [
+                    "جهة التمويل",
+                    "counterparty"
+                  ],
+                  "transactionReference": [
+                    "رقم المعاملة",
+                    "transaction reference"
+                  ],
+                  "biller": [
+                    "المفوتر",
+                    "biller"
+                  ],
+                  "billerCode": [
+                    "رمز المفوتر",
+                    "biller code"
+                  ],
+                  "paymentDueDate": [
+                    "تاريخ الاستحقاق",
+                    "payment due date"
+                  ]
+                },
+                "observations": {
+                  "card.debit_source": [
+                    "خصمت من حساب"
+                  ],
+                  "card.credit": [
+                    "credit",
+                    "credit card",
+                    "ائتمانية"
+                  ],
+                  "card.debit": [
+                    "debit",
+                    "debit card",
+                    "مدى"
+                  ],
+                  "card.statement": [
+                    "statement",
+                    "كشف"
+                  ],
+                  "card.available_balance": [
+                    "available balance",
+                    "الرصيد المتاح"
+                  ],
+                  "card.credit_balance": [
+                    "available balance",
+                    "الرصيد المتاح"
+                  ]
+                }
+              }
+            ],
+            "network": {
+              "bankAliases": {
+                "BANK_ALJAZIRA": [
+                  "AlJazira",
+                  "Bank AlJazira",
+                  "AlJazira Bank",
+                  "بنك الجزيرة",
+                  "بنك الجزيره"
+                ],
+                "BANK_D360": [
+                  "بنك دال ثلاثمائة وستون",
+                  "D360 Bank",
+                  "D360 بنك"
+                ],
+                "BANK_RIYAD": [
+                  "بنك الرياض",
+                  "Riyad Bank"
+                ],
+                "BANK_ANB": [
+                  "البنك العربي الوطني",
+                  "Arab National Bank"
+                ],
+                "BANK_SNB": [
+                  "البنك الاهلي السعودي",
+                  "Saudi National Bank"
+                ]
+              },
+              "sourceBankLabels": [
+                "source bank",
+                "from bank",
+                "بنك المرسل",
+                "البنك المرسل"
+              ],
+              "destinationBankLabels": [
+                "destination bank",
+                "to bank",
+                "بنك المستفيد",
+                "البنك المستفيد",
+                "البنك المستقبل"
+              ],
+              "standaloneDestinationBrackets": true,
+              "networkLabels": [
+                "bank network",
+                "network",
+                "شبكة الحوالة"
+              ],
+              "standaloneSourceBrackets": true,
+              "unidentifiedExternalBankMarkers": [
+                "بنك",
+                "bank"
+              ]
+            }
+          }
+        },
+        {
+          "id": "bank.notice.maintenance",
+          "sender": "AlJazira",
+          "label": "NON_FINANCIAL",
+          "revision": 1,
+          "enabled": true,
+          "parts": [],
+          "factContract": {
+            "version": 1,
+            "family": "NON_FINANCIAL",
+            "direction": "OUTGOING",
+            "currency": null,
+            "sourceAccountBank": null,
+            "destinationAccountBank": null,
+            "cardBank": null
+          },
+          "roleProfile": {
+            "schema": 1,
+            "revision": 13,
+            "rules": [
+              {
+                "id": "bank.notice.maintenance",
+                "family": "NON_FINANCIAL",
+                "direction": "OUTGOING",
+                "operator": "CONTAINS_TOKEN_PHRASE",
+                "phrases": [
+                  "ستكون غير متاحة",
+                  "سيتم تنفيذ بعض التحديثات",
+                  "لوجود تحديثات مجدولة",
+                  "خدماتنا قد تتاثر",
+                  "سنقوم باعمال صيانة",
+                  "قنواتنا الرقمية خارج الخدمة",
+                  "ضحية الاحتيال",
+                  "ضحية احتيال",
+                  "لعملية احتيال",
+                  "عن الاحتيال",
+                  "لتجنب تعرضك للاحتيال",
+                  "عمليات التبرع الوهمية",
+                  "احذر من المكالمات التي تدعي",
+                  "عدم افصاحك عن معلوماتك",
+                  "لا تسمح للغير باستخدام اسمك"
+                ],
+                "excludes": [
+                  "sar",
+                  "ريال",
+                  "ر.س",
+                  "مبلغ",
+                  "بمبلغ",
+                  "المبلغ",
+                  "بقيمة",
+                  "amount",
+                  "usd",
+                  "eur",
+                  "aed",
+                  "gbp"
+                ],
+                "labels": {
+                  "AMOUNT": [
+                    "مبلغ العملية",
+                    "بمبلغ",
+                    "مبلغ",
+                    "amount",
+                    "of",
+                    "القيمة",
+                    "value"
+                  ],
+                  "CARD": [
+                    "بطاقة",
+                    "card",
+                    "credit card",
+                    "debit card",
+                    "بطاقة ائتمانية",
+                    "بطاقة مدى",
+                    "بطاقة (مدى)",
+                    "بطاقة (ائتمانية)",
+                    "بطاقة مدى رقم",
+                    "بطاقة ائتمانية رقم"
+                  ],
+                  "SOURCE_ACCOUNT": [
+                    "من حساب",
+                    "from account",
+                    "رقم حساب المرسل",
+                    "خصمت من حساب"
+                  ],
+                  "DESTINATION_ACCOUNT": [
+                    "الى حساب",
+                    "to account",
+                    "اودعت الى حساب",
+                    "deposited to account"
+                  ],
+                  "MERCHANT": [
+                    "لدى",
+                    "merchant",
+                    "at"
+                  ],
+                  "AVAILABLE_BALANCE": [
+                    "الرصيد المتاح",
+                    "رصيد",
+                    "available balance",
+                    "available balance is"
+                  ]
+                },
+                "detailLabels": {
+                  "dueAmount": [
+                    "المبلغ المستحق",
+                    "اجمالي المبلغ المستحق",
+                    "اجمالي المستحق",
+                    "المبلغ المتبقي",
+                    "outstanding balance",
+                    "due amount"
+                  ],
+                  "foreignAmount": [
+                    "المبلغ الاجنبي",
+                    "foreign amount"
+                  ],
+                  "counterparty": [
+                    "جهة التمويل",
+                    "counterparty"
+                  ],
+                  "transactionReference": [
+                    "رقم المعاملة",
+                    "transaction reference"
+                  ],
+                  "biller": [
+                    "المفوتر",
+                    "biller"
+                  ],
+                  "billerCode": [
+                    "رمز المفوتر",
+                    "biller code"
+                  ],
+                  "paymentDueDate": [
+                    "تاريخ الاستحقاق",
+                    "payment due date"
+                  ]
+                },
+                "observations": {
+                  "card.debit_source": [
+                    "خصمت من حساب"
+                  ],
+                  "card.credit": [
+                    "credit",
+                    "credit card",
+                    "ائتمانية"
+                  ],
+                  "card.debit": [
+                    "debit",
+                    "debit card",
+                    "مدى"
+                  ],
+                  "card.statement": [
+                    "statement",
+                    "كشف"
+                  ],
+                  "card.available_balance": [
+                    "available balance",
+                    "الرصيد المتاح"
+                  ],
+                  "card.credit_balance": [
+                    "available balance",
+                    "الرصيد المتاح"
+                  ]
+                }
+              }
+            ],
+            "network": {
+              "bankAliases": {
+                "BANK_ALJAZIRA": [
+                  "AlJazira",
+                  "Bank AlJazira",
+                  "AlJazira Bank",
+                  "بنك الجزيرة",
+                  "بنك الجزيره"
+                ],
+                "BANK_D360": [
+                  "بنك دال ثلاثمائة وستون",
+                  "D360 Bank",
+                  "D360 بنك"
+                ],
+                "BANK_RIYAD": [
+                  "بنك الرياض",
+                  "Riyad Bank"
+                ],
+                "BANK_ANB": [
+                  "البنك العربي الوطني",
+                  "Arab National Bank"
+                ],
+                "BANK_SNB": [
+                  "البنك الاهلي السعودي",
+                  "Saudi National Bank"
+                ]
+              },
+              "sourceBankLabels": [
+                "source bank",
+                "from bank",
+                "بنك المرسل",
+                "البنك المرسل"
+              ],
+              "destinationBankLabels": [
+                "destination bank",
+                "to bank",
+                "بنك المستفيد",
+                "البنك المستفيد",
+                "البنك المستقبل"
+              ],
+              "standaloneDestinationBrackets": true,
+              "networkLabels": [
+                "bank network",
+                "network",
+                "شبكة الحوالة"
+              ],
+              "standaloneSourceBrackets": true,
+              "unidentifiedExternalBankMarkers": [
+                "بنك",
+                "bank"
+              ]
+            }
+          }
+        },
+        {
+          "id": "bank.notice.card",
+          "sender": "AlJazira",
+          "label": "NON_FINANCIAL",
+          "revision": 1,
+          "enabled": true,
+          "parts": [],
+          "factContract": {
+            "version": 1,
+            "family": "NON_FINANCIAL",
+            "direction": "OUTGOING",
+            "currency": null,
+            "sourceAccountBank": null,
+            "destinationAccountBank": null,
+            "cardBank": null
+          },
+          "roleProfile": {
+            "schema": 1,
+            "revision": 13,
+            "rules": [
+              {
+                "id": "bank.notice.card",
+                "family": "NON_FINANCIAL",
+                "direction": "OUTGOING",
+                "operator": "CONTAINS_TOKEN_PHRASE",
+                "phrases": [
+                  "تم اضافة بطاقتكم",
+                  "خدمة الشراء الامن عبر الانترنت",
+                  "تم تغيير الحد اليومي للشراء عبر الانترنت",
+                  "من حدك الائتماني",
+                  "of your credit card limit",
+                  "has been activated, you can use it immediately",
+                  "thank you for using your new card",
+                  "تم تفعيل بطاقتك",
+                  "استخدامك لبطاقتك الجديدة",
+                  "لاعادة اصدار بطاقتك",
+                  "قاربت علي الانتهاء",
+                  "has been temporary blocked",
+                  "online transaction status has",
+                  "بطاقة: مدي",
+                  "card: credit",
+                  "issuing card",
+                  "اصدار بطاقة"
+                ],
+                "excludes": [
+                  "sar",
+                  "ريال",
+                  "ر.س",
+                  "مبلغ",
+                  "بمبلغ",
+                  "المبلغ",
+                  "بقيمة",
+                  "amount",
+                  "usd",
+                  "eur",
+                  "aed",
+                  "gbp"
+                ],
+                "labels": {
+                  "AMOUNT": [
+                    "مبلغ العملية",
+                    "بمبلغ",
+                    "مبلغ",
+                    "amount",
+                    "of",
+                    "القيمة",
+                    "value"
+                  ],
+                  "CARD": [
+                    "بطاقة",
+                    "card",
+                    "credit card",
+                    "debit card",
+                    "بطاقة ائتمانية",
+                    "بطاقة مدى",
+                    "بطاقة (مدى)",
+                    "بطاقة (ائتمانية)",
+                    "بطاقة مدى رقم",
+                    "بطاقة ائتمانية رقم"
+                  ],
+                  "SOURCE_ACCOUNT": [
+                    "من حساب",
+                    "from account",
+                    "رقم حساب المرسل",
+                    "خصمت من حساب"
+                  ],
+                  "DESTINATION_ACCOUNT": [
+                    "الى حساب",
+                    "to account",
+                    "اودعت الى حساب",
+                    "deposited to account"
+                  ],
+                  "MERCHANT": [
+                    "لدى",
+                    "merchant",
+                    "at"
+                  ],
+                  "AVAILABLE_BALANCE": [
+                    "الرصيد المتاح",
+                    "رصيد",
+                    "available balance",
+                    "available balance is"
+                  ]
+                },
+                "detailLabels": {
+                  "dueAmount": [
+                    "المبلغ المستحق",
+                    "اجمالي المبلغ المستحق",
+                    "اجمالي المستحق",
+                    "المبلغ المتبقي",
+                    "outstanding balance",
+                    "due amount"
+                  ],
+                  "foreignAmount": [
+                    "المبلغ الاجنبي",
+                    "foreign amount"
+                  ],
+                  "counterparty": [
+                    "جهة التمويل",
+                    "counterparty"
+                  ],
+                  "transactionReference": [
+                    "رقم المعاملة",
+                    "transaction reference"
+                  ],
+                  "biller": [
+                    "المفوتر",
+                    "biller"
+                  ],
+                  "billerCode": [
+                    "رمز المفوتر",
+                    "biller code"
+                  ],
+                  "paymentDueDate": [
+                    "تاريخ الاستحقاق",
+                    "payment due date"
+                  ]
+                },
+                "observations": {
+                  "card.debit_source": [
+                    "خصمت من حساب"
+                  ],
+                  "card.credit": [
+                    "credit",
+                    "credit card",
+                    "ائتمانية"
+                  ],
+                  "card.debit": [
+                    "debit",
+                    "debit card",
+                    "مدى"
+                  ],
+                  "card.statement": [
+                    "statement",
+                    "كشف"
+                  ],
+                  "card.available_balance": [
+                    "available balance",
+                    "الرصيد المتاح"
+                  ],
+                  "card.credit_balance": [
+                    "available balance",
+                    "الرصيد المتاح"
+                  ]
+                }
+              }
+            ],
+            "network": {
+              "bankAliases": {
+                "BANK_ALJAZIRA": [
+                  "AlJazira",
+                  "Bank AlJazira",
+                  "AlJazira Bank",
+                  "بنك الجزيرة",
+                  "بنك الجزيره"
+                ],
+                "BANK_D360": [
+                  "بنك دال ثلاثمائة وستون",
+                  "D360 Bank",
+                  "D360 بنك"
+                ],
+                "BANK_RIYAD": [
+                  "بنك الرياض",
+                  "Riyad Bank"
+                ],
+                "BANK_ANB": [
+                  "البنك العربي الوطني",
+                  "Arab National Bank"
+                ],
+                "BANK_SNB": [
+                  "البنك الاهلي السعودي",
+                  "Saudi National Bank"
+                ]
+              },
+              "sourceBankLabels": [
+                "source bank",
+                "from bank",
+                "بنك المرسل",
+                "البنك المرسل"
+              ],
+              "destinationBankLabels": [
+                "destination bank",
+                "to bank",
+                "بنك المستفيد",
+                "البنك المستفيد",
+                "البنك المستقبل"
+              ],
+              "standaloneDestinationBrackets": true,
+              "networkLabels": [
+                "bank network",
+                "network",
+                "شبكة الحوالة"
+              ],
+              "standaloneSourceBrackets": true,
+              "unidentifiedExternalBankMarkers": [
+                "بنك",
+                "bank"
+              ]
+            }
+          }
+        },
+        {
+          "id": "bank.notice.account",
+          "sender": "AlJazira",
+          "label": "NON_FINANCIAL",
+          "revision": 1,
+          "enabled": true,
+          "parts": [],
+          "factContract": {
+            "version": 1,
+            "family": "NON_FINANCIAL",
+            "direction": "OUTGOING",
+            "currency": null,
+            "sourceAccountBank": null,
+            "destinationAccountBank": null,
+            "cardBank": null
+          },
+          "roleProfile": {
+            "schema": 1,
+            "revision": 13,
+            "rules": [
+              {
+                "id": "bank.notice.account",
+                "family": "NON_FINANCIAL",
+                "direction": "OUTGOING",
+                "operator": "CONTAINS_TOKEN_PHRASE",
+                "phrases": [
+                  "تم اغلاق طلبكم",
+                  "تم اعادة فتح طلبكم",
+                  "تم تسجيل طلبكم",
+                  "تم تسجيل طلب خدمة",
+                  "has been reopened",
+                  "closed. for more information",
+                  "لا تاجل",
+                  "لاتاجل",
+                  "تم بنجاح اضافة المعرف البديل",
+                  "فاتورة:",
+                  "اسم المستفيد :",
+                  "beneficiary:",
+                  "امر مستديم",
+                  "نطلق اليوم هويتنا الجديدة",
+                  "تحمل الان اسمها الجديد",
+                  "سيتم تحديث تعرفة الخدمات",
+                  "تم تغيير شريحة الحساب",
+                  "تم تحديث شروط واحكام بطاقات",
+                  "سيتم تحديث الشروط والاحكام",
+                  "سيتم تحديث اسم المرسل"
+                ],
+                "excludes": [
+                  "sar",
+                  "ريال",
+                  "ر.س",
+                  "مبلغ",
+                  "بمبلغ",
+                  "المبلغ",
+                  "بقيمة",
+                  "amount",
+                  "usd",
+                  "eur",
+                  "aed",
+                  "gbp"
+                ],
+                "labels": {
+                  "AMOUNT": [
+                    "مبلغ العملية",
+                    "بمبلغ",
+                    "مبلغ",
+                    "amount",
+                    "of",
+                    "القيمة",
+                    "value"
+                  ],
+                  "CARD": [
+                    "بطاقة",
+                    "card",
+                    "credit card",
+                    "debit card",
+                    "بطاقة ائتمانية",
+                    "بطاقة مدى",
+                    "بطاقة (مدى)",
+                    "بطاقة (ائتمانية)",
+                    "بطاقة مدى رقم",
+                    "بطاقة ائتمانية رقم"
+                  ],
+                  "SOURCE_ACCOUNT": [
+                    "من حساب",
+                    "from account",
+                    "رقم حساب المرسل",
+                    "خصمت من حساب"
+                  ],
+                  "DESTINATION_ACCOUNT": [
+                    "الى حساب",
+                    "to account",
+                    "اودعت الى حساب",
+                    "deposited to account"
+                  ],
+                  "MERCHANT": [
+                    "لدى",
+                    "merchant",
+                    "at"
+                  ],
+                  "AVAILABLE_BALANCE": [
+                    "الرصيد المتاح",
+                    "رصيد",
+                    "available balance",
+                    "available balance is"
+                  ]
+                },
+                "detailLabels": {
+                  "dueAmount": [
+                    "المبلغ المستحق",
+                    "اجمالي المبلغ المستحق",
+                    "اجمالي المستحق",
+                    "المبلغ المتبقي",
+                    "outstanding balance",
+                    "due amount"
+                  ],
+                  "foreignAmount": [
+                    "المبلغ الاجنبي",
+                    "foreign amount"
+                  ],
+                  "counterparty": [
+                    "جهة التمويل",
+                    "counterparty"
+                  ],
+                  "transactionReference": [
+                    "رقم المعاملة",
+                    "transaction reference"
+                  ],
+                  "biller": [
+                    "المفوتر",
+                    "biller"
+                  ],
+                  "billerCode": [
+                    "رمز المفوتر",
+                    "biller code"
+                  ],
+                  "paymentDueDate": [
+                    "تاريخ الاستحقاق",
+                    "payment due date"
+                  ]
+                },
+                "observations": {
+                  "card.debit_source": [
+                    "خصمت من حساب"
+                  ],
+                  "card.credit": [
+                    "credit",
+                    "credit card",
+                    "ائتمانية"
+                  ],
+                  "card.debit": [
+                    "debit",
+                    "debit card",
+                    "مدى"
+                  ],
+                  "card.statement": [
+                    "statement",
+                    "كشف"
+                  ],
+                  "card.available_balance": [
+                    "available balance",
+                    "الرصيد المتاح"
+                  ],
+                  "card.credit_balance": [
+                    "available balance",
+                    "الرصيد المتاح"
+                  ]
+                }
+              }
+            ],
+            "network": {
+              "bankAliases": {
+                "BANK_ALJAZIRA": [
+                  "AlJazira",
+                  "Bank AlJazira",
+                  "AlJazira Bank",
+                  "بنك الجزيرة",
+                  "بنك الجزيره"
+                ],
+                "BANK_D360": [
+                  "بنك دال ثلاثمائة وستون",
+                  "D360 Bank",
+                  "D360 بنك"
+                ],
+                "BANK_RIYAD": [
+                  "بنك الرياض",
+                  "Riyad Bank"
+                ],
+                "BANK_ANB": [
+                  "البنك العربي الوطني",
+                  "Arab National Bank"
+                ],
+                "BANK_SNB": [
+                  "البنك الاهلي السعودي",
+                  "Saudi National Bank"
+                ]
+              },
+              "sourceBankLabels": [
+                "source bank",
+                "from bank",
+                "بنك المرسل",
+                "البنك المرسل"
+              ],
+              "destinationBankLabels": [
+                "destination bank",
+                "to bank",
+                "بنك المستفيد",
+                "البنك المستفيد",
+                "البنك المستقبل"
+              ],
+              "standaloneDestinationBrackets": true,
+              "networkLabels": [
+                "bank network",
+                "network",
+                "شبكة الحوالة"
+              ],
+              "standaloneSourceBrackets": true,
+              "unidentifiedExternalBankMarkers": [
+                "بنك",
+                "bank"
+              ]
+            }
+          }
+        },
+        {
+          "id": "bank.notice.access",
+          "sender": "AlJazira",
+          "label": "NON_FINANCIAL",
+          "revision": 1,
+          "enabled": true,
+          "parts": [],
+          "factContract": {
+            "version": 1,
+            "family": "NON_FINANCIAL",
+            "direction": "OUTGOING",
+            "currency": null,
+            "sourceAccountBank": null,
+            "destinationAccountBank": null,
+            "cardBank": null
+          },
+          "roleProfile": {
+            "schema": 1,
+            "revision": 13,
+            "rules": [
+              {
+                "id": "bank.notice.access",
+                "family": "NON_FINANCIAL",
+                "direction": "OUTGOING",
+                "operator": "CONTAINS_TOKEN_PHRASE",
+                "phrases": [
+                  "للدخول لخدمات الجزيرة فون",
+                  "لتغيير رقمك السري",
+                  "to log in to aljazira",
+                  "لتفعيل بطاقتك الائتمانية",
+                  "new sign-in to your online banking account",
+                  "تسجيل دخول جديد علي حسابك",
+                  "has been added as a trusted device",
+                  "has been blocked as a precautionary action",
+                  "توثيق الجهاز",
+                  "بتوثيق جهازك",
+                  "registered your device to quick biometrics",
+                  "تم الدخول باستخدام البصمة",
+                  "تم الغاء البصمة بنجاح"
+                ],
+                "excludes": [
+                  "sar",
+                  "ريال",
+                  "ر.س",
+                  "مبلغ",
+                  "بمبلغ",
+                  "المبلغ",
+                  "بقيمة",
+                  "amount",
+                  "usd",
+                  "eur",
+                  "aed",
+                  "gbp"
+                ],
                 "labels": {
                   "AMOUNT": [
                     "مبلغ العملية",

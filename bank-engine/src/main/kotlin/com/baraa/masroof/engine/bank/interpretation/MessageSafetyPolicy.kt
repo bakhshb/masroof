@@ -14,7 +14,7 @@ private val OTP_TERMS = listOf("otp", "one time password", "one-time password", 
     "verification code", "security code", "authentication code", "رمز التحقق", "رمز تحقق", "رمز التوثيق",
     "رمز تاكيد", "رمز لمرة واحدة", "كلمة المرور", "كلمة مرور", "رمز التفعيل", "رمز سري",
     "الرقم السري لمرة واحدة", "الرقم السري لمره واحده", "الرمز السري", "رمز التأكيد", "رمز الدخول", "رمز المرور",
-    "كلمة السر", "كود التحقق", "كود التفعيل", "activation code", "do not share this code", "لا تشارك الرمز")
+    "كلمة السر", "كود التحقق", "كود التفعيل", "رمز مؤقت", "activation code", "do not share this code", "لا تشارك الرمز")
 // Approval/authorization and "transaction code" wording are left out on purpose: real purchase SMS carry them.
 
 internal fun hasUnprovenExecution(source: SourceText) = NON_EXECUTION_TERMS.any { source.phrase(it).containsMatchIn(source.text) }
