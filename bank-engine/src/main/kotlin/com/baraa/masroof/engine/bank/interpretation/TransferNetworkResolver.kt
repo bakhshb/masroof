@@ -62,9 +62,11 @@ internal class TransferNetworkResolver(
                     val outgoing = family == MessageFamily.TRANSFER_OUT && rules.standaloneDestinationBrackets
                     val previous = (index - 1 downTo 0).firstOrNull { lines[it].isNotBlank() }
                     val underRecipient = outgoing && previous != null && previous in recipientLines
-                    if ((!incoming && !outgoing) || !title || (incoming && !explicitRecipient) ||
-                        (index != next && !(explicitRecipient && index > first) && !underRecipient)) fail("UNBOUND_BANK_BRACKET")
+                    val anchored = index == next || (explicitRecipient && index > first)
+                    if ((!incoming && !outgoing) || !title || (incoming && !explicitRecipient) || (!anchored && !underRecipient)) fail("UNBOUND_BANK_BRACKET")
                     else {
+                        // Bound only by the recipient line, with no recipient name: read the bank, but the user decides.
+                        if (!anchored) problem("UNNAMED_BRACKET_RECIPIENT", Blocker.VALIDATION_ERROR)
                         val range = offset..(offset + line.length - 1)
                         evidence += source.evidence("extract.network.bracket", if (incoming) "sourceBank" else "destinationBank", range)
                         (if (incoming) sourceRows else destinationRows) += RoleLine(match.groupValues[1], source.original((offset + match.groups[1]!!.range.first)..(offset + match.groups[1]!!.range.last)), range)
