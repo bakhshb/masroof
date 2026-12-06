@@ -17,7 +17,11 @@ internal class RoleLineReader(
         SourceText(it).text.length to CompiledPatterns.of("^ *" + source.phrase(it).pattern.removeSuffix("(?![\\p{L}\\p{N}_])") + "(?=[ \\t:0-9]|$)")
     }
 
-    fun read(field: String): List<RoleLine> = bindings[field].orEmpty().distinct().flatMap { label ->
+    /**
+     * The value after [field]'s label on the same line. With [nextLine], a label line that ends at its colon takes its
+     * value from the line right under it (`إجمالي المبلغ المستحق:` then `0 SAR`), unless that line starts with a label.
+     */
+    fun read(field: String, nextLine: Boolean = false): List<RoleLine> = bindings[field].orEmpty().distinct().flatMap { label ->
         val pattern = CompiledPatterns.of("(?m)^ *" + source.role(label).pattern + "(?<tail>[^\\n\\r]*)$")
         val prefix = pattern.findAll(source.text).mapNotNull { match ->
             val longest = prefixes.filter { it.second.containsMatchIn(match.value) }.maxOfOrNull { it.first } ?: 0
@@ -28,9 +32,10 @@ internal class RoleLineReader(
             val last = tail.value.indexOfLast { !it.isWhitespace() }
             if (first < 0 || !(tail.value.first().isWhitespace() || tail.value.first() == ':' || tail.value.first().isDigit())) RoleLine("", "", match.range)
             else {
-                if (tail.value[first] == ':') first++
+                val colon = tail.value[first] == ':'
+                if (colon) first++
                 while (first <= last && tail.value[first].isWhitespace()) first++
-                if (first > last) RoleLine("", "", match.range)
+                if (first > last) (if (nextLine && colon) valueBelow(match.range) else null) ?: RoleLine("", "", match.range)
                 else {
                     val range = (tail.range.first + first)..(tail.range.first + last)
                     RoleLine(source.text.substring(range), source.original(range), match.range)
@@ -44,5 +49,17 @@ internal class RoleLineReader(
                 RoleLine(value.value.trim(), source.original(value.range).trim(), match.range)
             }.toList()
         prefix + suffix
+    }
+
+    /** The line right under [labelLine] as its value, its range spanning both lines; null when blank or a label. */
+    private fun valueBelow(labelLine: IntRange): RoleLine? {
+        val start = labelLine.last + 2
+        if (start >= source.text.length || source.text[start - 1] != '\n') return null
+        val end = source.text.indexOfAny(charArrayOf('\n', '\r'), start).let { if (it < 0) source.text.length else it } - 1
+        val line = source.text.substring(start, end + 1)
+        val first = line.indexOfFirst { !it.isWhitespace() }
+        if (first < 0 || prefixes.any { it.second.containsMatchIn(line) }) return null
+        val range = (start + first)..(start + line.indexOfLast { !it.isWhitespace() })
+        return RoleLine(source.text.substring(range), source.original(range), labelLine.first..range.last)
     }
 }
