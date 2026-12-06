@@ -139,6 +139,12 @@ class AlJaziraLabelledLayoutTest {
     }
 
     @Test
+    fun cashbackWording_isNotARefund() {
+        val result = parse("استرجاع نقدي\nبطاقة ائتمانية: 7271\nبمبلغ: SAR 15.00\nفي: 09-08-2026 10:02", "Jazira Bank")
+        assertFalse("cashback is not a refund: $result", result is ParseResult.Success && result.event.messageFamily == MessageFamily.REFUND)
+    }
+
+    @Test
     fun madaPurchaseWithAccountLine_readsTheAccount() {
         val result = success("شراء عبر نقاط البيع\nبطاقة مدى رقم: 8219\nحساب رقم: 3001\nلدى: HUNGERSTATION\nبمبلغ: SAR 20.00\nفي: 09-08-2026 10:02", "Jazira Bank")
         assertEquals(MessageFamily.PURCHASE, result.event.messageFamily)
