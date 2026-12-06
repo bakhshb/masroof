@@ -104,6 +104,12 @@ class AlJaziraInformationalNoticeTest {
         "عميلنا العزيز،\nتم إضافة 20.00 SAR إلى حسابك مقابل استبدال رصيد نقاطك",
         // "With a temporary code" without the code is not an OTP.
         "تم سحب 500.00 SAR من الصراف باستخدام رمز مؤقت",
+        // An amount after the words is not a code.
+        "سحب نقدي باستخدام رمز مؤقت 1500.00 SAR",
+        "رمز مؤقت 5000 ريال",
+        // An amount with an unknown or missing currency.
+        "امر مستديم\nبـ: 300.00 SR.\nفي: 10:00 01-12-2026",
+        "امر مستديم\nبـ: 300.00\nفي: 10:00 01-12-2026",
     ).forEach { body -> senders.forEach { sender ->
         val result = parse(body, sender)
         assertTrue("$sender: $body -> $result", result !is ParseResult.NonFinancial)

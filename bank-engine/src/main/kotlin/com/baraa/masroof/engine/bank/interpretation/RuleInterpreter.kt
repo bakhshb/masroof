@@ -50,8 +50,9 @@ class RuleInterpreter(schema: BankRuleSchema, private val familyAssist: FamilyAs
         val source = SourceText(input.body)
         fun contains(term: String) = source.phrase(term).containsMatchIn(source.text)
         // A non-financial rule that lists excludes is a notice without an amount: any amount the money grammar reads,
-        // glued to its currency or not, rules it out, so such a notice never hides a movement.
-        val showsAmount = AMOUNT.containsMatchIn(source.text)
+        // glued to its currency or not, rules it out, so such a notice never hides a movement. A decimal number or a
+        // number after «مبلغ/بمبلغ/بقيمة» counts too, in case the currency is missing or unknown («300.00 SR.»).
+        val showsAmount = AMOUNT.containsMatchIn(source.text) || AMOUNT_HINT.containsMatchIn(source.text)
         fun applies(rule: BankRule) = rule.excludes.none(::contains) &&
             !(showsAmount && rule.family == MessageFamily.NON_FINANCIAL && rule.excludes.isNotEmpty())
         // Security/non-execution gates are built in; a custom bank rule cannot exclude them.
@@ -267,6 +268,7 @@ class RuleInterpreter(schema: BankRuleSchema, private val familyAssist: FamilyAs
         private val SECONDARY = listOf("رسوم:", "available balance", "balance", "الرصيد المتاح", "الرصيد", "due amount", "outstanding balance", "المبلغ المستحق", "fee amount", "مبلغ الرسوم", "tax amount", "مبلغ الضريبة", "minimum amount", "minimum payment", "الحد الادني للسداد", "foreign amount", "المبلغ الاجنبي", "international fee", "رسوم العمليات الدولية")
         private val AMOUNT_ROLES = listOf("ب", "بقيمة", "بمبلغ")
         private val AMOUNT = CompiledPatterns.of(MoneyGrammar.VALUE)
+        private val AMOUNT_HINT = CompiledPatterns.of("(?<![\\p{N}.,])[0-9][0-9,]*\\.[0-9]{1,2}(?![\\p{N}.])|(?<![\\p{L}\\p{N}_])(?:بمبلغ|بقيمه|بقيمة|مبلغ|amount|of) *:? *[0-9]")
         private val INFORMATIONAL = setOf(MessageFamily.NON_FINANCIAL, MessageFamily.BALANCE_NOTICE)
         // A greeting alone on the first line: «عزيزي العميل،», «عزيزي عميل الماسي،», «عميلنا العزيز», «Dear Customer,» (folded text).
         private val COURTESY_HEADER = CompiledPatterns.of("(?:عزيزي العميل|عزيزي عميل(?: +\\p{L}+){1,2}|عميلنا العزيز|dear customer) *[,،]?")
