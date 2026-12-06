@@ -120,7 +120,7 @@ class AlJaziraSharedPatternsTest {
                     val w = c.patterns.messagePatternsWorkflow
                     val bank = w.load().banks.single { it.bankId == bankId }
                     assertEquals(taught, bank.patterns.single { it.id == taught.id })
-                    assertEquals(13, bank.patterns.count { it.roleProfile != null })
+                    assertEquals(17, bank.patterns.count { it.roleProfile != null })
                     w.setEnabled(w.load().generation, bankId, "bank.purchase", false)
                 } finally { c.close() }
                 c = AppContainer(context)

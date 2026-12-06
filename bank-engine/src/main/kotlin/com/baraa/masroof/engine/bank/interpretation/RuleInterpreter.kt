@@ -49,6 +49,12 @@ class RuleInterpreter(schema: BankRuleSchema, private val familyAssist: FamilyAs
         if (input.body.length > MAX_BODY) { problem("MESSAGE_TOO_LONG"); return result() }
         val source = SourceText(input.body)
         fun contains(term: String) = source.phrase(term).containsMatchIn(source.text)
+        // A non-financial rule that lists excludes is a notice without an amount: any amount the money grammar reads,
+        // glued to its currency or not, rules it out, so such a notice never hides a movement. A decimal number or a
+        // number after «مبلغ/بمبلغ/بقيمة» counts too, in case the currency is missing or unknown («300.00 SR.»).
+        val showsAmount = AMOUNT.containsMatchIn(source.text) || AMOUNT_HINT.containsMatchIn(source.text)
+        fun applies(rule: BankRule) = rule.excludes.none(::contains) &&
+            !(showsAmount && rule.family == MessageFamily.NON_FINANCIAL && rule.excludes.isNotEmpty())
         // Security/non-execution gates are built in; a custom bank rule cannot exclude them.
         val security = otpEvidence(source)
         if (security.isNotEmpty()) {
@@ -64,15 +70,17 @@ class RuleInterpreter(schema: BankRuleSchema, private val familyAssist: FamilyAs
         var lineStart = if (first < 0) 0 else source.text.lastIndexOf('\n', first).let { it + 1 }
         val firstEnd = source.text.indexOf('\n', lineStart).let { if (it < 0) source.text.length else it }
         // A fixed courtesy header is not financial authority. Only a configured balance/statement
-        // title on the next meaningful line may follow it.
-        if (source.text.substring(lineStart, firstEnd).trim() in COURTESY_HEADERS) {
+        // title, or a line carrying a non-financial notice phrase, on the next meaningful line may follow it.
+        if (COURTESY_HEADER.matches(source.text.substring(lineStart, firstEnd).trim())) {
             val next = (firstEnd until source.text.length).firstOrNull { source.text[it].isLetterOrDigit() }
             if (next != null) {
                 val nextStart = source.text.lastIndexOf('\n', next) + 1
                 val nextEnd = source.text.indexOf('\n', nextStart).let { if (it < 0) source.text.length else it }
                 val nextTitle = source.text.substring(nextStart, nextEnd).trimStart()
                 if (snapshot.rules.any { rule -> rule.family == MessageFamily.BALANCE_NOTICE &&
-                        rule.phrases.any { source.phrase(it).find(nextTitle)?.range?.first == 0 } }) lineStart = nextStart
+                        rule.phrases.any { source.phrase(it).find(nextTitle)?.range?.first == 0 } ||
+                        rule.family == MessageFamily.NON_FINANCIAL && rule.excludes.isNotEmpty() && applies(rule) &&
+                        rule.phrases.any { source.phrase(it).containsMatchIn(nextTitle) } }) lineStart = nextStart
             }
         }
         val lineEnd = source.text.indexOf('\n', lineStart).let { if (it < 0) source.text.length else it }
@@ -97,7 +105,7 @@ class RuleInterpreter(schema: BankRuleSchema, private val familyAssist: FamilyAs
         val spansByRule = snapshot.rules.associateWith { rule ->
             rule.phrases.flatMap { titleMatches(it, rule.family == MessageFamily.BALANCE_NOTICE) }.map { it.range }
         }
-        val candidates = snapshot.rules.filter { rule -> spansByRule.getValue(rule).isNotEmpty() && rule.excludes.none(::contains) }
+        val candidates = snapshot.rules.filter { rule -> spansByRule.getValue(rule).isNotEmpty() && applies(rule) }
         // A configured compound title (e.g. refund of a purchase) consumes its nested literal,
         // but independent movement cues on another span still conflict.
         val refundSpans = candidates.filter { it.family == MessageFamily.REFUND }.flatMap { spansByRule.getValue(it) }
@@ -130,7 +138,7 @@ class RuleInterpreter(schema: BankRuleSchema, private val familyAssist: FamilyAs
         val familyPhrases = matching.flatMap {it.phrases} + listOfNotNull(title.takeIf {inference!=null})
         val matchingTitleSpans = matching.flatMap { spansByRule.getValue(it) }
         // A second bare movement cue still conflicts; moving it into a party field does not.
-        snapshot.rules.filter { it.family != family && it.excludes.none(::contains) }.forEach { rule ->
+        snapshot.rules.filter { it.family != family && applies(it) }.forEach { rule ->
             rule.phrases.forEach { phrase -> source.phrase(phrase).findAll(source.text).forEach { match ->
                 val start = source.text.lastIndexOf('\n', match.range.first).let { it + 1 }
                 val end = source.text.indexOf('\n', match.range.last).let { if (it < 0) source.text.length else it }
@@ -259,8 +267,11 @@ class RuleInterpreter(schema: BankRuleSchema, private val familyAssist: FamilyAs
         private val TRANSFER_CONTEXT = INCOMING + OUTGOING + listOf("fund transfer", "حوالة", "تحويل")
         private val SECONDARY = listOf("رسوم:", "available balance", "balance", "الرصيد المتاح", "الرصيد", "due amount", "outstanding balance", "المبلغ المستحق", "fee amount", "مبلغ الرسوم", "tax amount", "مبلغ الضريبة", "minimum amount", "minimum payment", "الحد الادني للسداد", "foreign amount", "المبلغ الاجنبي", "international fee", "رسوم العمليات الدولية")
         private val AMOUNT_ROLES = listOf("ب", "بقيمة", "بمبلغ")
+        private val AMOUNT = CompiledPatterns.of(MoneyGrammar.VALUE)
+        private val AMOUNT_HINT = CompiledPatterns.of("(?<![\\p{N}.,])[0-9][0-9,]*\\.[0-9]{1,2}(?![\\p{N}.])|(?<![\\p{L}\\p{N}_])(?:بمبلغ|بقيمه|بقيمة|مبلغ|amount|of) *:? *[0-9]")
         private val INFORMATIONAL = setOf(MessageFamily.NON_FINANCIAL, MessageFamily.BALANCE_NOTICE)
-        private val COURTESY_HEADERS = setOf("عزيزي العميل،", "عزيزي العميل,")
+        // A greeting alone on the first line: «عزيزي العميل،», «عزيزي عميل الماسي،», «عميلنا العزيز», «Dear Customer,» (folded text).
+        private val COURTESY_HEADER = CompiledPatterns.of("(?:عزيزي العميل|عزيزي عميل(?: +\\p{L}+){1,2}|عميلنا العزيز|dear customer) *[,،]?")
         private val SUPPORTED = INFORMATIONAL + setOf(MessageFamily.PURCHASE, MessageFamily.REFUND, MessageFamily.WITHDRAWAL, MessageFamily.FEE, MessageFamily.CARD_PAYMENT, MessageFamily.BILL_PAYMENT, MessageFamily.FINANCING_INSTALLMENT, MessageFamily.TRANSFER_IN, MessageFamily.TRANSFER_OUT)
     }
 }

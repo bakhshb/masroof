@@ -5,10 +5,15 @@ import com.baraa.masroof.engine.bank.Evidence
 /** Shared security gate: bank rules and learned patterns cannot override OTP evidence. */
 internal fun otpEvidence(source: SourceText): List<Evidence> = (OTP_TERMS.flatMap { term ->
     source.phrase(term).findAll(source.text).toList()
-} + GLUED_OTP.findAll(source.text)).map { source.evidence("security.otp", "family", it.range) }
+} + GLUED_OTP.findAll(source.text) + temporaryCode(source).findAll(source.text)).map { source.evidence("security.otp", "family", it.range) }
 
 // "OTP1234": the code may touch the word.
 private val GLUED_OTP = CompiledPatterns.of("(?<![\\p{L}\\p{N}_])otp(?=[0-9])")
+
+// "رمز مؤقت 4406": a temporary code only with the code itself; "paid with a temporary code" alone, or an amount
+// after the words («رمز مؤقت 1500.00 SAR»), is not one.
+private fun temporaryCode(source: SourceText) = CompiledPatterns.of(source.phrase("رمز مؤقت").pattern
+    .removeSuffix("(?![\\p{L}\\p{N}_])") + " *:? *[0-9]{4,8}(?![\\p{L}\\p{N}_.,])(?! *${MoneyGrammar.CURRENCY})")
 
 private val OTP_TERMS = listOf("otp", "one time password", "one-time password", "password", "passcode", "pin",
     "verification code", "security code", "authentication code", "رمز التحقق", "رمز تحقق", "رمز التوثيق",
