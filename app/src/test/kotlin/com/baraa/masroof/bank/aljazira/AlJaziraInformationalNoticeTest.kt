@@ -94,4 +94,18 @@ class AlJaziraInformationalNoticeTest {
         // A greeting followed by a purchase is still reviewed, never read as a notice.
         assertReviewable("عميلنا العزيز،\nشراء\nمبلغ: 43.25 SAR\nبطاقة: 7271")
     }
+
+    @Test
+    fun anAmountOrABareCodeWord_neverMakesANotice() = listOf(
+        // A glued amount the excludes' whole words miss.
+        "امر مستديم\nبـ:300.00ر.س\nفي: 10:00 01-12-2026",
+        "فاتورة: TEST_BILLER\nتم السداد 210.00SAR",
+        // A greeting line followed by a notice rule with no excludes and an amount.
+        "عميلنا العزيز،\nتم إضافة 20.00 SAR إلى حسابك مقابل استبدال رصيد نقاطك",
+        // "With a temporary code" without the code is not an OTP.
+        "تم سحب 500.00 SAR من الصراف باستخدام رمز مؤقت",
+    ).forEach { body -> senders.forEach { sender ->
+        val result = parse(body, sender)
+        assertTrue("$sender: $body -> $result", result !is ParseResult.NonFinancial)
+    } }
 }

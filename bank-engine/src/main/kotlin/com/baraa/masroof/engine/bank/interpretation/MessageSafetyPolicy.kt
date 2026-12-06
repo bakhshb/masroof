@@ -5,16 +5,20 @@ import com.baraa.masroof.engine.bank.Evidence
 /** Shared security gate: bank rules and learned patterns cannot override OTP evidence. */
 internal fun otpEvidence(source: SourceText): List<Evidence> = (OTP_TERMS.flatMap { term ->
     source.phrase(term).findAll(source.text).toList()
-} + GLUED_OTP.findAll(source.text)).map { source.evidence("security.otp", "family", it.range) }
+} + GLUED_OTP.findAll(source.text) + temporaryCode(source).findAll(source.text)).map { source.evidence("security.otp", "family", it.range) }
 
 // "OTP1234": the code may touch the word.
 private val GLUED_OTP = CompiledPatterns.of("(?<![\\p{L}\\p{N}_])otp(?=[0-9])")
+
+// "رمز مؤقت 4406": a temporary code only with the code itself; "paid with a temporary code" alone is not one.
+private fun temporaryCode(source: SourceText) = CompiledPatterns.of(source.phrase("رمز مؤقت").pattern
+    .removeSuffix("(?![\\p{L}\\p{N}_])") + " *:? *[0-9]{4,8}(?![\\p{L}\\p{N}_])")
 
 private val OTP_TERMS = listOf("otp", "one time password", "one-time password", "password", "passcode", "pin",
     "verification code", "security code", "authentication code", "رمز التحقق", "رمز تحقق", "رمز التوثيق",
     "رمز تاكيد", "رمز لمرة واحدة", "كلمة المرور", "كلمة مرور", "رمز التفعيل", "رمز سري",
     "الرقم السري لمرة واحدة", "الرقم السري لمره واحده", "الرمز السري", "رمز التأكيد", "رمز الدخول", "رمز المرور",
-    "كلمة السر", "كود التحقق", "كود التفعيل", "رمز مؤقت", "activation code", "do not share this code", "لا تشارك الرمز")
+    "كلمة السر", "كود التحقق", "كود التفعيل", "activation code", "do not share this code", "لا تشارك الرمز")
 // Approval/authorization and "transaction code" wording are left out on purpose: real purchase SMS carry them.
 
 internal fun hasUnprovenExecution(source: SourceText) = NON_EXECUTION_TERMS.any { source.phrase(it).containsMatchIn(source.text) }
