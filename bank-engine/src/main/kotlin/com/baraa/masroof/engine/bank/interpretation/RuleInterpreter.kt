@@ -211,7 +211,10 @@ class RuleInterpreter(schema: BankRuleSchema, private val familyAssist: FamilyAs
             problem("CONFLICTING_FOREIGN_PRINCIPAL", Blocker.CONFLICTING_FACTS)
         val observations = matching.flatMap { it.observations.entries }.groupBy({ it.key }, { it.value }).mapValues { it.value.flatten().distinct() }
         val network = TransferNetworkResolver(source, snapshot.network, observations, evidence, ::problem)
-            .resolve(family, bank, familyPhrases, details.counterparty != null && (if (family == MessageFamily.TRANSFER_IN) destination != null else account != null))
+            .resolve(family, bank, familyPhrases, details.counterparty != null && (if (family == MessageFamily.TRANSFER_IN) destination != null else account != null),
+                recipientLines = if (family != MessageFamily.TRANSFER_OUT) emptySet() else
+                    RoleLineReader(source, mapOf("recipient" to labels(ExtractionField.DESTINATION_ACCOUNT)), mutableListOf(), roleLabels).read("recipient")
+                        .filter { it.normalized.isNotEmpty() }.map { row -> source.text.substring(0, row.range.first).count { it == '\n' } }.toSet())
         val observed = ObservationExtractor(source, observations, family, familyPhrases, evidence, ::problem).read()
         if (observed.card == CardChannel.STATEMENT && family !in INFORMATIONAL) problem("STATEMENT_CHANNEL_IN_MOVEMENT", Blocker.CONFLICTING_FACTS)
         if (observed.balanceMarker && balance == null) problem("MISSING_OBSERVED_BALANCE")

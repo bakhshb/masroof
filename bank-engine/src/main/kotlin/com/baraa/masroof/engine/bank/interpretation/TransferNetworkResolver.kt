@@ -22,7 +22,12 @@ internal class TransferNetworkResolver(
         } }
     }
 
-    fun resolve(family: MessageFamily, local: BankId, familyPhrases: List<String>, explicitRecipient: Boolean = false): TransferNetwork {
+    /**
+     * [recipientLines] are the line indexes of an outgoing transfer's recipient account role that carries a value
+     * (`المعرف البديل \الايبان : 9665...`): a standalone `[bank]` right under one names that recipient's bank.
+     */
+    fun resolve(family: MessageFamily, local: BankId, familyPhrases: List<String>, explicitRecipient: Boolean = false,
+        recipientLines: Set<Int> = emptySet()): TransferNetwork {
         val transfer = family in setOf(MessageFamily.TRANSFER_IN, MessageFamily.TRANSFER_OUT)
         val reader = RoleLineReader(source, mapOf("sourceBank" to (rules.sourceBankLabels + observations["network.sourceBankRole"].orEmpty()),
             "destinationBank" to (rules.destinationBankLabels + observations["network.destinationBankRole"].orEmpty()), "bankNetwork" to rules.networkLabels), evidence)
@@ -55,7 +60,10 @@ internal class TransferNetworkResolver(
                     val title = first >= 0 && familyPhrases.any { source.phrase(it).containsMatchIn(lines[first]) }
                     val incoming = family == MessageFamily.TRANSFER_IN && rules.standaloneSourceBrackets
                     val outgoing = family == MessageFamily.TRANSFER_OUT && rules.standaloneDestinationBrackets
-                    if ((!incoming && !outgoing) || !title || (incoming && !explicitRecipient) || (index != next && !(explicitRecipient && index > first))) fail("UNBOUND_BANK_BRACKET")
+                    val previous = (index - 1 downTo 0).firstOrNull { lines[it].isNotBlank() }
+                    val underRecipient = outgoing && previous != null && previous in recipientLines
+                    if ((!incoming && !outgoing) || !title || (incoming && !explicitRecipient) ||
+                        (index != next && !(explicitRecipient && index > first) && !underRecipient)) fail("UNBOUND_BANK_BRACKET")
                     else {
                         val range = offset..(offset + line.length - 1)
                         evidence += source.evidence("extract.network.bracket", if (incoming) "sourceBank" else "destinationBank", range)
