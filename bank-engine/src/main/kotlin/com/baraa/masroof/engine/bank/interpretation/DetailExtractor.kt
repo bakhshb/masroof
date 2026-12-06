@@ -25,7 +25,7 @@ internal class DetailExtractor(
 ) {
     private val reserved = mutableListOf<IntRange>()
     private val reader = RoleLineReader(source, configured + mapOf("internationalFee" to FEE_LABELS, "exchangeRate" to RATE_LABELS), evidence, knownLabels, suffixLabels)
-    private fun entries(field: String, reserve: Boolean = false): List<RoleLine> = reader.read(field).also { rows ->
+    private fun entries(field: String, reserve: Boolean = false, nextLine: Boolean = false): List<RoleLine> = reader.read(field, nextLine).also { rows ->
         if (reserve) reserved += rows.map { it.range }
     }
 
@@ -37,8 +37,9 @@ internal class DetailExtractor(
     }
 
     private fun money(field: String): Money? {
-        val sarRanges=if(field=="internationalFee") RoleLineReader(source,mapOf(field to implicitSarFeeLabels),mutableListOf()).read(field).map {it.range}.toSet() else emptySet()
-        return one(field, entries(field, reserve = true).map { row ->
+        val sarRanges=if(field=="internationalFee") RoleLineReader(source,mapOf(field to implicitSarFeeLabels),mutableListOf()).read(field, nextLine = true).map {it.range}.toSet() else emptySet()
+        // A money role may write its amount on the line under its label.
+        return one(field, entries(field, reserve = true, nextLine = true).map { row ->
             MoneyGrammar.parse(row.normalized) ?: if(row.range in sarRanges) MoneyGrammar.parse("sar "+row.normalized) else null
         })
     }

@@ -205,7 +205,8 @@
                 "destination bank",
                 "to bank",
                 "بنك المستفيد",
-                "البنك المستفيد"
+                "البنك المستفيد",
+                "البنك المستقبل"
               ],
               "standaloneDestinationBrackets": true,
               "networkLabels": [
@@ -411,7 +412,8 @@
                 "destination bank",
                 "to bank",
                 "بنك المستفيد",
-                "البنك المستفيد"
+                "البنك المستفيد",
+                "البنك المستقبل"
               ],
               "standaloneDestinationBrackets": true,
               "networkLabels": [
@@ -594,7 +596,8 @@
                 "destination bank",
                 "to bank",
                 "بنك المستفيد",
-                "البنك المستفيد"
+                "البنك المستفيد",
+                "البنك المستقبل"
               ],
               "standaloneDestinationBrackets": true,
               "networkLabels": [
@@ -768,7 +771,8 @@
                 "destination bank",
                 "to bank",
                 "بنك المستفيد",
-                "البنك المستفيد"
+                "البنك المستفيد",
+                "البنك المستقبل"
               ],
               "standaloneDestinationBrackets": true,
               "networkLabels": [
@@ -962,7 +966,8 @@
                 "destination bank",
                 "to bank",
                 "بنك المستفيد",
-                "البنك المستفيد"
+                "البنك المستفيد",
+                "البنك المستقبل"
               ],
               "standaloneDestinationBrackets": true,
               "networkLabels": [
@@ -1158,7 +1163,8 @@
                 "destination bank",
                 "to bank",
                 "بنك المستفيد",
-                "البنك المستفيد"
+                "البنك المستفيد",
+                "البنك المستقبل"
               ],
               "standaloneDestinationBrackets": true,
               "networkLabels": [
@@ -1352,7 +1358,8 @@
                 "destination bank",
                 "to bank",
                 "بنك المستفيد",
-                "البنك المستفيد"
+                "البنك المستفيد",
+                "البنك المستقبل"
               ],
               "standaloneDestinationBrackets": true,
               "networkLabels": [
@@ -1526,7 +1533,8 @@
                 "destination bank",
                 "to bank",
                 "بنك المستفيد",
-                "البنك المستفيد"
+                "البنك المستفيد",
+                "البنك المستقبل"
               ],
               "standaloneDestinationBrackets": true,
               "networkLabels": [
@@ -1720,7 +1728,8 @@
                 "destination bank",
                 "to bank",
                 "بنك المستفيد",
-                "البنك المستفيد"
+                "البنك المستفيد",
+                "البنك المستقبل"
               ],
               "standaloneDestinationBrackets": true,
               "networkLabels": [
@@ -1863,6 +1872,7 @@
                   ],
                   "network.intra": [
                     "intra-bank",
+                    "بين حساباتك",
                     "داخل البنك",
                     "داخلية",
                     "الى حسابك الجاري"
@@ -1915,7 +1925,8 @@
                 "destination bank",
                 "to bank",
                 "بنك المستفيد",
-                "البنك المستفيد"
+                "البنك المستفيد",
+                "البنك المستقبل"
               ],
               "standaloneDestinationBrackets": true,
               "networkLabels": [
@@ -2058,6 +2069,7 @@
                   ],
                   "network.intra": [
                     "intra-bank",
+                    "بين حساباتك",
                     "داخل البنك",
                     "داخلية",
                     "الى حسابك الجاري"
@@ -2106,7 +2118,8 @@
                 "destination bank",
                 "to bank",
                 "بنك المستفيد",
-                "البنك المستفيد"
+                "البنك المستفيد",
+                "البنك المستقبل"
               ],
               "standaloneDestinationBrackets": true,
               "networkLabels": [
@@ -2302,7 +2315,8 @@
                 "destination bank",
                 "to bank",
                 "بنك المستفيد",
-                "البنك المستفيد"
+                "البنك المستفيد",
+                "البنك المستقبل"
               ],
               "standaloneDestinationBrackets": true,
               "networkLabels": [
@@ -2391,7 +2405,8 @@
                 "destination bank",
                 "to bank",
                 "بنك المستفيد",
-                "البنك المستفيد"
+                "البنك المستفيد",
+                "البنك المستقبل"
               ],
               "standaloneDestinationBrackets": true,
               "networkLabels": [
