@@ -35,12 +35,14 @@ internal class SourceText(private val original: String) {
 
     /** Segment explicit English and Arabic purchase clauses without changing any original evidence offset. */
     fun segmentInlinePurchase(): SourceText {
-        val english = CompiledPatterns.of("^ *(?:online|internet) purchase(?: apple pay)? +(?:credit card|debit card|card) *:?").containsMatchIn(text)
+        // Any wallet name, bare or in brackets: `Apple Pay`, `(Samsung Pay)`, `(Google Pay)`.
+        val english = CompiledPatterns.of("^ *(?:online|internet) purchase(?: +\\(?[a-z]+(?: [a-z]+)? pay\\)?)? +(?:credit card|debit card|card) *:?").containsMatchIn(text)
         val arabic = CompiledPatterns.of("^ *شراء عبر (?:نقاط البيع|الانترنت) *\\n+ *باستخدام بطاقة[^\\n]+(?:لدي|بمبلغ)").containsMatchIn(text)
         if (!english && !arabic) return this
         val terms = if (arabic) listOf("لدى", "بمبلغ", "في") else
             listOf("available balance is", "available balance", "credit card", "debit card", "due amount", "of", "at", "on")
-        val pattern = CompiledPatterns.of(terms.joinToString("|") { phrase(it).pattern })
+        // `of` and `on` split only before their colon, so a merchant like `HOUSE OF DONUTS` stays whole.
+        val pattern = CompiledPatterns.of(terms.joinToString("|") { phrase(it).pattern + if (!arabic && it in COLON_ONLY) "(?= *:)" else "" })
         val boundaries = pattern.findAll(text).map { it.range.first }.filter { it > 0 && text[it - 1] != '\n' }.toSet()
         val oldText = text; val oldStarts = starts.toList(); val oldEnds = ends.toList()
         starts.clear(); ends.clear()
@@ -66,6 +68,7 @@ internal class SourceText(private val original: String) {
 
     private companion object {
         const val MAX_PHRASES = 4_096
+        val COLON_ONLY = setOf("of", "on")
         val PHRASES = java.util.concurrent.ConcurrentHashMap<String, Regex>()
     }
 }
