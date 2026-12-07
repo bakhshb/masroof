@@ -278,7 +278,10 @@ class PatternFactInterpreter(private val source: MessagePatternConfiguration) {
             val a = taught.facts
             val b = role.facts
             return a.family == b.family && same(a.direction, b.direction) && same(a.amount, b.amount) && same(a.card, b.card) &&
-                sameAccount(a.sourceAccount, b.sourceAccount) && sameAccount(a.destinationAccount, b.destinationAccount) &&
+                // A top-up's paying card or account (no bank) beside a role reading with no source adds a fact, not a contradiction.
+                (sameAccount(a.sourceAccount, b.sourceAccount) ||
+                    a.family == MessageFamily.TRANSFER_IN && b.sourceAccount == null && a.sourceAccount?.bank == null) &&
+                sameAccount(a.destinationAccount, b.destinationAccount) &&
                 // A taught reading without a time posts at receipt, which contradicts a time the role read.
                 (a.occurredAtLocal == b.occurredAtLocal || b.occurredAtLocal == null) && same(a.labeledForeignAmount, b.labeledForeignAmount) &&
                 same(a.internationalFee, b.internationalFee)

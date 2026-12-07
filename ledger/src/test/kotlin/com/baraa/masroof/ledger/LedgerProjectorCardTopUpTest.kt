@@ -39,6 +39,19 @@ class LedgerProjectorCardTopUpTest {
     }
 
     @Test
+    fun aDebitPurchasePairsOnlyWhenItsAccountIsOwnedAndThenPostsFromIt() {
+        val debit = AccountReference(AJ, "3001")
+        val events = listOf(evidence(event("p", MessageFamily.PURCHASE, amount = "300", card = card, merchant = "barq", source = debit), T0), topUp())
+        for (status in listOf(OwnershipStatus.UNKNOWN, OwnershipStatus.EXTERNAL)) {
+            val rows = project(events, registry = owned.copy(accounts = owned.accounts + (debit to status))).rows
+            assertEquals(setOf(listOf("p"), listOf("t")), rows.map { it.rawSmsIds }.toSet(), "$status")
+        }
+        val row = project(events, registry = owned.copy(accounts = owned.accounts + (debit to OwnershipStatus.OWNED))).rows.single()
+        assertEquals(FinancialTransactionType.SELF_TRANSFER, row.transaction.type)
+        assertEquals("account:BANK_ALJAZIRA:3001", row.transaction.sourceContainerId)
+    }
+
+    @Test
     fun theStoredExpenseAndOutsideDepositOfAnUndecidedPairAreReplacedByTheTransfer() {
         val stored = StoredFacts(rows = listOf(
             storedRow("p", source = "card:BANK_ALJAZIRA:4821"),

@@ -442,10 +442,16 @@ private class Projection(
                 TransactionAssembler.isAutomationEligible(record.event, userConfirmed(record))
         }
         val byEvent = legs.associateBy { it.event.id }
+        // The pair posts from the purchase's debit account when it names one, else the card: both must be the user's own.
+        fun purchaseOwnership(event: ParsedEvent): OwnershipStatus {
+            val card = ownership.card(event.cardRef)
+            val account = event.sourceAccountRef?.let(ownership::account) ?: return card
+            return if (card == OwnershipStatus.OWNED) account else card
+        }
         val candidates = legs.map { record ->
             val event = record.event
             CardTopUpCandidate(event, TransactionTiming.effectiveOccurredAt(event, record.occurredAtLocal, record.receivedAt),
-                if (CardTopUpMatcher.isPurchase(event)) ownership.card(event.cardRef) else ownership.account(event.destinationAccountRef))
+                if (CardTopUpMatcher.isPurchase(event)) purchaseOwnership(event) else ownership.account(event.destinationAccountRef))
         }
         val posted = mutableSetOf<String>()
         for (pair in CardTopUpMatcher.findMutuallyUniquePairs(candidates)) {
