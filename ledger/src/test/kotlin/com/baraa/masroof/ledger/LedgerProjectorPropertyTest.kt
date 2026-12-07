@@ -5,6 +5,8 @@ import com.baraa.masroof.domain.assembly.TransactionTiming
 import com.baraa.masroof.domain.matching.TransactionMatcher
 import com.baraa.masroof.domain.matching.TransferMatchCandidate
 import com.baraa.masroof.domain.model.ReviewKind
+import com.baraa.masroof.domain.model.AccountReference
+import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.domain.model.BankNetworkType
 import com.baraa.masroof.domain.model.CardReference
 import com.baraa.masroof.domain.model.EffectiveUserDecisions
@@ -50,10 +52,12 @@ class LedgerProjectorPropertyTest {
     @Test
     fun theProjectionIsDeterministicAndIgnoresInputOrder() {
         var rows = 0
+        var topUps = 0
         for (seed in seeds) {
             val corpus = corpus(Random(seed))
             val expected = corpus.project()
             rows += expected.rows.size
+            topUps += expected.rows.count { it.isCardTopUp(corpus) }
             assertEquals(expected, corpus.project(), "seed $seed")
             assertEquals(expected, corpus.project(corpus.events.shuffled(Random(seed + 1))), "seed $seed")
             assertEquals(expected, corpus.project(decisions = corpus.decisions.entries.shuffled(Random(seed)).associate { it.toPair() }), "seed $seed")
@@ -61,6 +65,7 @@ class LedgerProjectorPropertyTest {
             assertEquals(expected, corpus.project(stored = shuffledStored), "seed $seed")
         }
         assertTrue(rows > seeds.count(), "corpora must post rows")
+        assertTrue(topUps > 30, "corpora must pair card top-ups: $topUps")
     }
 
     @Test
@@ -139,8 +144,11 @@ class LedgerProjectorPropertyTest {
                 val sameSet = derived != null && derived.rawSmsIds == row.rawSmsIds && derived.transaction.amount == row.transaction.amount &&
                     (derived.transaction.type == row.transaction.type ||
                         row.transaction.type == FinancialTransactionType.FEE && derived.transaction.type == FinancialTransactionType.LOAN_REPAYMENT)
+                // (d) a card top-up also joins the stored expense of its purchase.
+                val cardTopUp = derived != null && derived.isCardTopUp(corpus) &&
+                    row.transaction.type == FinancialTransactionType.EXPENSE
                 val joinable = row.transaction.type in setOf(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, FinancialTransactionType.EXTERNAL_TRANSFER_IN) ||
-                    row.isSingleLegSelf()
+                    row.isSingleLegSelf() || cardTopUp
                 val joined = single != null && joinable && derived != null && derived.transaction.type == FinancialTransactionType.SELF_TRANSFER &&
                     derived.rawSmsIds.size == 2 && single in derived.rawSmsIds
                 assertTrue(informational || sameSet || joined, "seed $seed: $row replaced by $over")
@@ -205,10 +213,15 @@ class LedgerProjectorPropertyTest {
             val network = networks.random(random)
             val reference = listOf(null, "R1", "R2").random(random)
             val single = random.nextInt(3) == 0
+            // A card purchase paying a top-up: the top-up names the card at an unknown bank (CardTopUpMatcher).
+            val topUpCard = cards.random(random).takeIf { !single && random.nextInt(4) == 0 }
             val bank = if (random.nextInt(4) == 0) D360 else AJ
             (0 until listOf(1, 2, 2, 2, 3).random(random)).map { leg ->
                 val family = when {
                     single -> others.random(random)
+                    topUpCard != null -> listOf(MessageFamily.PURCHASE, MessageFamily.TRANSFER_IN).getOrElse(leg) {
+                        listOf(MessageFamily.PURCHASE, MessageFamily.TRANSFER_IN).random(random)
+                    }
                     leg < 2 && random.nextInt(4) > 0 -> listOf(MessageFamily.TRANSFER_OUT, MessageFamily.TRANSFER_IN)[leg]
                     else -> listOf(MessageFamily.TRANSFER_OUT, MessageFamily.TRANSFER_IN).random(random)
                 }
@@ -219,9 +232,14 @@ class LedgerProjectorPropertyTest {
                         family = family,
                         amount = if (random.nextInt(8) == 0) "250" else amount,
                         bank = if (random.nextInt(8) == 0) D360 else bank,
-                        source = source,
+                        source = if (topUpCard != null && family == MessageFamily.TRANSFER_IN) {
+                            AccountReference(Bank.UNKNOWN, topUpCard.last4)
+                        } else {
+                            source
+                        },
                         destination = destination,
-                        card = cards.random(random).takeIf { family == MessageFamily.PURCHASE },
+                        card = (topUpCard ?: cards.random(random)).takeIf { family == MessageFamily.PURCHASE },
+                        merchant = bank.id.removePrefix("BANK_").takeIf { topUpCard != null && random.nextInt(6) > 0 },
                         network = network.takeIf { random.nextInt(5) > 0 } ?: networks.random(random),
                         status = if (random.nextInt(6) == 0) ParseStatus.REVIEW_REQUIRED else ParseStatus.SUCCESS,
                         occurredAt = legAt.minusSeconds(random.nextLong(0, 120)).takeIf { random.nextInt(5) == 0 },
@@ -315,6 +333,10 @@ class LedgerProjectorPropertyTest {
             singles.any { other -> other != id && TransactionMatcher.hasPendingIntraBankCounterpart(eligible.getValue(id), listOf(eligible.getValue(other))) }
         }
     }
+
+    /** A purchase and the top-up it paid, posted as one self-transfer (from the card or the purchase's account). */
+    private fun LedgerRow.isCardTopUp(corpus: Corpus) = transaction.type == FinancialTransactionType.SELF_TRANSFER &&
+        corpus.events.any { it.event.rawSmsId in rawSmsIds && it.event.messageFamily == MessageFamily.PURCHASE }
 
     private fun LedgerRow.isSingleLegSelf() =
         rawSmsIds.size == 1 && transaction.type == FinancialTransactionType.SELF_TRANSFER && transaction.linkedParsedEventIds.size == 1

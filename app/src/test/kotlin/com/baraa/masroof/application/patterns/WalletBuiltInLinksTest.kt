@@ -29,9 +29,10 @@ class WalletBuiltInLinksTest {
                 account.id, qattah, null, emptySet()))
 
             val stc = w.load().banks.single { it.bankId == "BANK_STC" }.currentPatterns
-            assertEquals(8, stc.size)
+            assertEquals(12, stc.size)
             // An "Acc:", "Account" or "From <account>" number may be one of the user's own accounts, so those layouts keep their own approval.
-            assertEquals(setOf("stc-qattah", "stc-qattah-ar", "stc-top-up"), stc.filter { it.factContract != null }.map { it.id }.toSet())
+            assertEquals(setOf("stc-qattah", "stc-qattah-ar", "stc-top-up", "stc-outward-internal", "stc-prepaid-payment", "stc-qattah-in"),
+                stc.filter { it.factContract != null }.map { it.id }.toSet())
             stc.filter { it.factContract != null }.forEach { pattern ->
                 val link = pattern.factContract!!.accountBindings.single()
                 assertEquals(pattern.id, "4321", link.last4)
@@ -142,7 +143,7 @@ class WalletBuiltInLinksTest {
     }
 
     private val BUNDLED_STC = setOf("stc-internal-in", "stc-internal-out", "stc-internal-out-ar", "stc-local-in", "stc-qattah",
-        "stc-qattah-ar", "stc-sarie-in", "stc-top-up")
+        "stc-qattah-ar", "stc-sarie-in", "stc-top-up", "stc-outward-internal", "stc-prepaid-payment", "stc-qattah-in", "stc-visa-purchase")
 
     private fun binding(body: String, field: String, value: String) =
         body.indexOf(value).let { PatternBinding(field, it, it + value.length) }

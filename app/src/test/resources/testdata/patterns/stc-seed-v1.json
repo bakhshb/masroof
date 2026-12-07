@@ -1,5 +1,5 @@
 {
-  "note": "User-provided structures; personal names and account/card/reference values anonymized. Six teachers and nine held-out messages. Local-transfer has no independent real holdout. Labels grant no financial authority.",
+  "note": "User-provided structures; personal names and account/card/reference values anonymized. Teachers and held-out messages; an \"ignored\" value is a variable the pattern skips. Local-transfer has no independent real holdout. Labels grant no financial authority.",
   "rows": [
     {
       "id": "stc-internal-in",
@@ -223,6 +223,85 @@
         "counterparty": "TEST PERSON B",
         "account_reference": "654",
         "occurred_at": "14/10/26 09:15"
+      },
+      "teach": false
+    },
+    {
+      "id": "stc-outward-internal",
+      "operation": "TRANSFER_OUT",
+      "body": "Outward Internal transfer\nAmount:75SR\nTo:R PERSON\nAcc:555\nAt:01/12/26 17:16",
+      "fields": {
+        "amount": "75SR",
+        "counterparty": "R PERSON",
+        "occurred_at": "01/12/26 17:16"
+      },
+      "ignored": {
+        "destination_account": "555"
+      },
+      "teach": true
+    },
+    {
+      "id": "stc-prepaid-payment",
+      "operation": "BILL_PAYMENT",
+      "body": "stc prepaid services payment\nAmount: 23.00 SAR\nAt: 28/11/26 16:18",
+      "fields": {
+        "amount": "23.00 SAR",
+        "occurred_at": "28/11/26 16:18"
+      },
+      "teach": true
+    },
+    {
+      "id": "stc-qattah-in",
+      "operation": "TRANSFER_IN",
+      "body": "Credit qattah\nAmount: 14.69 SAR\nFrom: E PERSON\nAt: 22/12/25 13:50",
+      "fields": {
+        "amount": "14.69 SAR",
+        "counterparty": "E PERSON",
+        "occurred_at": "22/12/25 13:50"
+      },
+      "teach": true
+    },
+    {
+      "id": "stc-visa-purchase",
+      "operation": "PURCHASE",
+      "body": "VISA Purchase\nVia: *4321\nAmount: 31.99 SAR\nFrom: Amazon SA\nAt: 09/12/25 19:28",
+      "fields": {
+        "card": "*4321",
+        "amount": "31.99 SAR",
+        "merchant": "Amazon SA",
+        "occurred_at": "09/12/25 19:28"
+      },
+      "teach": true
+    },
+    {
+      "id": "stc-outward-internal",
+      "operation": "TRANSFER_OUT",
+      "body": "Outward Internal transfer\nAmount:200SR\nTo:S PERSON\nAcc:666\nAt:02/12/26 06:37",
+      "fields": {
+        "amount": "200SR",
+        "counterparty": "S PERSON",
+        "occurred_at": "02/12/26 06:37"
+      },
+      "teach": false
+    },
+    {
+      "id": "stc-prepaid-payment",
+      "operation": "BILL_PAYMENT",
+      "body": "stc prepaid services payment\nAmount: 28.75 SAR\nAt: 01/12/26 10:48",
+      "fields": {
+        "amount": "28.75 SAR",
+        "occurred_at": "01/12/26 10:48"
+      },
+      "teach": false
+    },
+    {
+      "id": "stc-qattah-in",
+      "operation": "TRANSFER_IN",
+      "body": "Credit qattah\nAmount: 14.69 SAR\nFrom: F PERSON\nAt: 31/12/25 06:40",
+      "fields": {
+        "amount": "14.69 SAR",
+        "counterparty": "F PERSON",
+        "occurred_at": "31/12/25 06:40"
       },
       "teach": false
     }

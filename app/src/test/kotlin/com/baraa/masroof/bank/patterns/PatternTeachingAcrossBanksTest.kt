@@ -117,6 +117,22 @@ class PatternTeachingAcrossBanksTest {
         assertEquals(listOf("PATTERN_CONFLICT"), disagreeing.diagnostics.map { it.code })
     }
 
+    @Test fun aTaughtFundingCardBesideACompleteBuiltInWithoutASourceIsNoConflict() {
+        val aljazira = bundled.single { it.banks.single().bankId == "BANK_ALJAZIRA" }
+        val sample = Sample("حوالة واردة داخلية\nمبلغ: SAR 100.00\nإلى: 3003\nاسم المرسل: TEST_PERSON\nفي: 2026-08-03 10:38\nعبر: *7271",
+            MessageFamily.TRANSFER_IN, "funding_reference",
+            listOf("amount" to "SAR 100.00", "destination_account" to "3003", "occurred_at" to "2026-08-03 10:38", "funding_reference" to "*7271"))
+        val input = input(aljazira, sample)
+        val builtIn = PatternFactInterpreter(aljazira).interpretRouted(input, BankId("BANK_ALJAZIRA"))
+        assertEquals(builtIn.diagnostics.toString(), ParseStatus.SUCCESS, builtIn.status)
+        assertEquals(null, builtIn.facts.sourceAccount)
+        val config = taught(aljazira, sample, sample.family, PatternFactContract(MessageFamily.TRANSFER_IN, MoneyDirection.INCOMING, version = 2,
+            destinationAccountBank = BankId("BANK_ALJAZIRA"), contextReferences = setOf("funding_reference")))
+        val result = PatternFactInterpreter(config).interpretRouted(input, BankId("BANK_ALJAZIRA"))
+        assertEquals(result.diagnostics.toString(), ParseStatus.SUCCESS, result.status)
+        assertEquals(builtIn.facts, result.facts)
+    }
+
     @Test fun aTaughtPatternCompletingABuiltInReadingMustReadTheSameAmount() {
         val barq = bundled.single { it.banks.single().bankId == "BANK_BARQ" }
         val sample = samples.first()

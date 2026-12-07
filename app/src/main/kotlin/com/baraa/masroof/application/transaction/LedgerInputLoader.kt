@@ -17,6 +17,7 @@ import com.baraa.masroof.ledger.LedgerProjector
 import com.baraa.masroof.ledger.LedgerRow
 import com.baraa.masroof.ledger.OwnershipFacts
 import com.baraa.masroof.ledger.StoredFacts
+import com.baraa.masroof.ledger.isCardTopUpLeg
 import com.baraa.masroof.ledger.isTransfer
 import com.baraa.masroof.ledger.loanReference
 import com.baraa.masroof.parsing.repository.ParsedEventRecord
@@ -141,7 +142,7 @@ class LedgerInputLoader(
     /** The raw SMS [LedgerProjector.scope] may reach from [evidence]: a superset, loaded into [records]. */
     private suspend fun neighbours(evidence: LedgerEvidence, records: MutableMap<String, ParsedEventRecord>): Set<String> {
         val event = evidence.event
-        if (event.messageFamily.isTransfer()) {
+        if (event.messageFamily.isTransfer() || evidence.isCardTopUpLeg()) {
             val window = LedgerProjector.pairingWindow(evidence)
             return effectiveParsedEventProvider.listTransferCandidatesEffective(window.receivedAt, window.occurredAt, window.occurredAtLocal)
                 .onEach { records.putIfAbsent(it.event.rawSmsId, it) }

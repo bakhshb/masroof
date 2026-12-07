@@ -109,9 +109,9 @@ interface ParsedEventRepository {
             .map { it.event.rawSmsId }
 
     /**
-     * Transfer rows, by parsed family or by a corrected one, whose raw SMS receipt time, event time or SMS-local
-     * time lies in the given inclusive range, ordered by event id: the superset the ledger scope narrows. In-memory
-     * defaults return every row.
+     * Transfer and purchase rows (a purchase may pay a card top-up), by parsed family or by a corrected one, whose
+     * raw SMS receipt time, event time or SMS-local time lies in the given inclusive range, ordered by event id: the
+     * superset the ledger scope narrows. In-memory defaults return every row.
      */
     suspend fun listTransferCandidates(
         receivedAt: ClosedRange<Instant>,
