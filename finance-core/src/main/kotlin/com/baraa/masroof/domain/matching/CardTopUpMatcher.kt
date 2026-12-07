@@ -22,8 +22,9 @@ data class CardTopUpPair(val purchase: CardTopUpCandidate, val topUp: CardTopUpC
  * A purchase on one of the user's cards that paid for a top-up of one of the user's own accounts, e.g. an AlJazira
  * credit-card purchase at barq and the barq wallet's "money added, card **1234". The top-up names the paying card
  * only as its source at a bank the message does not name, so the bridge is the card's last four digits, the exact
- * amount and the [TransactionMatcher.TRANSFER_MATCH_WINDOW]; both sides must be owned and the pair mutually unique.
- * No bank or merchant name takes part. Pure, no Room / Android.
+ * amount, a purchase merchant that names the topped-up bank (owner: "a purchase at barq or STC BANK") and the
+ * [TransactionMatcher.TRANSFER_MATCH_WINDOW]; both sides must be owned and the pair mutually unique. The merchant
+ * keeps an ordinary transfer from an account that happens to end in the card's digits out. Pure, no Room / Android.
  */
 object CardTopUpMatcher {
     fun isPurchase(event: ParsedEvent): Boolean =
@@ -33,13 +34,22 @@ object CardTopUpMatcher {
         event.messageFamily == MessageFamily.TRANSFER_IN && event.amount != null &&
             event.sourceAccountRef?.bank == Bank.UNKNOWN && !event.sourceAccountRef.maskedNumber.isNullOrBlank()
 
+    /** The facts alone, before ownership and time: same amount, the top-up's source is the card, the merchant is its bank. */
+    fun mayPay(purchase: ParsedEvent, topUp: ParsedEvent): Boolean =
+        isPurchase(purchase) && isTopUp(topUp) && purchase.rawSmsId != topUp.rawSmsId && purchase.amount == topUp.amount &&
+            purchase.cardRef?.last4?.trim() == topUp.sourceAccountRef?.maskedNumber?.trim() &&
+            merchantNamesBank(purchase.merchant, topUp.bank)
+
+    /** "barq" names BANK_BARQ, "STC BANK" names BANK_STC: the bank id without its prefix, inside the merchant's words. */
+    private fun merchantNamesBank(merchant: String?, bank: Bank): Boolean {
+        val name = bank.id.removePrefix("BANK_").lowercase()
+        if (name.isBlank() || bank == Bank.UNKNOWN) return false
+        return merchant.orEmpty().lowercase().split(Regex("[^\\p{L}\\p{N}]+")).any { it == name }
+    }
+
     fun compatible(purchase: CardTopUpCandidate, topUp: CardTopUpCandidate): Boolean {
-        val p = purchase.event
-        val t = topUp.event
-        if (!isPurchase(p) || !isTopUp(t) || p.rawSmsId == t.rawSmsId) return false
+        if (!mayPay(purchase.event, topUp.event)) return false
         if (purchase.ownership != OwnershipStatus.OWNED || topUp.ownership != OwnershipStatus.OWNED) return false
-        if (p.amount != t.amount) return false
-        if (p.cardRef?.last4?.trim() != t.sourceAccountRef?.maskedNumber?.trim()) return false
         return Duration.between(purchase.occurredAt, topUp.occurredAt).abs() <= TransactionMatcher.TRANSFER_MATCH_WINDOW
     }
 

@@ -183,10 +183,13 @@ object LedgerProjector {
         return !spanB.first.isAfter(spanA.second.plus(window)) && !spanA.first.isAfter(spanB.second.plus(window))
     }
 
-    /** A purchase reaches only top-ups and a top-up only purchases, inside [mayPair]'s window. */
-    private fun LedgerEvidence.mayPairCardTopUp(other: LedgerEvidence): Boolean =
-        ((CardTopUpMatcher.isPurchase(event) && CardTopUpMatcher.isTopUp(other.event)) ||
-            (CardTopUpMatcher.isTopUp(event) && CardTopUpMatcher.isPurchase(other.event))) && mayPair(this, other)
+    /** A purchase reaches only the top-ups it may pay and a top-up only those purchases, inside [mayPair]'s window. */
+    private fun LedgerEvidence.mayPairCardTopUp(other: LedgerEvidence): Boolean {
+        val purchase = if (CardTopUpMatcher.isPurchase(event)) event else other.event
+        val topUp = if (purchase === event) other.event else event
+        return CardTopUpMatcher.isPurchase(purchase) && CardTopUpMatcher.isTopUp(topUp) &&
+            CardTopUpMatcher.mayPay(purchase, topUp) && mayPair(this, other)
+    }
 
     private fun effectiveSpan(evidence: LedgerEvidence): Pair<Instant, Instant> {
         evidence.event.occurredAt?.let { return it to it }
@@ -427,13 +430,18 @@ private class Projection(
      * whose stored row (if any) is a lone expense or outside deposit the pair may replace; anything else stays as it is.
      */
     private fun postCardTopUps(): Set<String> {
-        val legs = automatic.filter { record ->
+        // Every eligible leg competes, so a purchase another leg also fits never pairs; only then are legs filtered.
+        fun free(record: LedgerEvidence): Boolean {
             val id = record.event.rawSmsId
             val storedRow = storedByRawSmsId[id]
-            record.isCardTopUpLeg() && !preserved(id) && id !in links && id !in keptPairIds && id !in released &&
-                TransactionAssembler.isAutomationEligible(record.event, userConfirmed(record)) &&
+            return record in automatic && !preserved(id) && id !in links && id !in keptPairIds && id !in released &&
                 (storedRow == null || storedRow.joinsCardTopUp())
         }
+        val legs = records.filter { record ->
+            record.isCardTopUpLeg() && !decisionsOf(record.event.rawSmsId).isNonFinancial &&
+                TransactionAssembler.isAutomationEligible(record.event, userConfirmed(record))
+        }
+        val byEvent = legs.associateBy { it.event.id }
         val candidates = legs.map { record ->
             val event = record.event
             CardTopUpCandidate(event, TransactionTiming.effectiveOccurredAt(event, record.occurredAtLocal, record.receivedAt),
@@ -441,6 +449,7 @@ private class Projection(
         }
         val posted = mutableSetOf<String>()
         for (pair in CardTopUpMatcher.findMutuallyUniquePairs(candidates)) {
+            if (!free(byEvent.getValue(pair.purchase.event.id)) || !free(byEvent.getValue(pair.topUp.event.id))) continue
             val outcome = TransactionAssembler.assembleCardTopUp(pair) as? TransactionAssembler.Outcome.Assembled ?: continue
             if (!save(outcome.transaction, outcome.rawSmsIds)) continue
             cardTopUps += outcome.rawSmsIds.sorted()

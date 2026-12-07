@@ -41,6 +41,7 @@ fun event(
     network: BankNetworkType? = null,
     status: ParseStatus = ParseStatus.SUCCESS,
     occurredAt: Instant? = null,
+    merchant: String? = null,
 ) = ParsedEvent(
     id = "e-$id",
     rawSmsId = id,
@@ -52,7 +53,7 @@ fun event(
     sourceAccountRef = source,
     destinationAccountRef = destination,
     cardRef = card,
-    merchant = null,
+    merchant = merchant,
     counterparty = null,
     occurredAt = occurredAt,
     bankNetworkType = network,

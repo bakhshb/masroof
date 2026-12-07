@@ -66,7 +66,7 @@ class LedgerProjectorPropertyTest {
             assertEquals(expected, corpus.project(stored = shuffledStored), "seed $seed")
         }
         assertTrue(rows > seeds.count(), "corpora must post rows")
-        assertTrue(topUps > 50, "corpora must pair card top-ups: $topUps")
+        assertTrue(topUps > 30, "corpora must pair card top-ups: $topUps")
     }
 
     @Test
@@ -240,6 +240,7 @@ class LedgerProjectorPropertyTest {
                         },
                         destination = destination,
                         card = (topUpCard ?: cards.random(random)).takeIf { family == MessageFamily.PURCHASE },
+                        merchant = bank.id.removePrefix("BANK_").takeIf { topUpCard != null && random.nextInt(6) > 0 },
                         network = network.takeIf { random.nextInt(5) > 0 } ?: networks.random(random),
                         status = if (random.nextInt(6) == 0) ParseStatus.REVIEW_REQUIRED else ParseStatus.SUCCESS,
                         occurredAt = legAt.minusSeconds(random.nextLong(0, 120)).takeIf { random.nextInt(5) == 0 },

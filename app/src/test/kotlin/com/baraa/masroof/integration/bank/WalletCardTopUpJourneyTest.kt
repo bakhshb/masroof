@@ -17,6 +17,7 @@ import com.baraa.masroof.testsupport.withAppContainer
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -55,7 +56,7 @@ class WalletCardTopUpJourneyTest {
             assertEquals("card:BANK_ALJAZIRA:4821", row.sourceContainerId)
             assertEquals("account:BANK_BARQ:5555", row.destinationContainerId)
             // The wallet's card number never becomes a card of the wallet's bank.
-            assertNull(c.storage.cardRegistryRepository.listAll().singleOrNull { it.bank.id == "BANK_BARQ" })
+            assertTrue(c.storage.cardRegistryRepository.listAll().none { it.bank.id == "BANK_BARQ" })
         }
     }
 

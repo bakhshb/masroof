@@ -20,7 +20,8 @@ class LedgerProjectorCardTopUpTest {
     private val wallet = AccountReference(barq, "5555")
     private val owned = OwnershipFacts(accounts = mapOf(wallet to OwnershipStatus.OWNED), cards = mapOf(card to OwnershipStatus.OWNED))
 
-    private fun purchase(id: String = "p") = evidence(event(id, MessageFamily.PURCHASE, amount = "300", card = card), T0)
+    private fun purchase(id: String = "p", at: java.time.Instant = T0) =
+        evidence(event(id, MessageFamily.PURCHASE, amount = "300", card = card, merchant = "barq"), at)
     private fun topUp(id: String = "t") = evidence(
         event(id, MessageFamily.TRANSFER_IN, amount = "300", bank = barq, source = AccountReference(Bank.UNKNOWN, "4821"),
             destination = wallet),
@@ -67,8 +68,21 @@ class LedgerProjectorCardTopUpTest {
     }
 
     @Test
+    fun aPurchaseAtAnotherMerchantOrASecondFittingPurchaseLeavesTheTopUpAlone() {
+        val shop = evidence(event("s", MessageFamily.PURCHASE, amount = "300", card = card, merchant = "SHOP"), T0)
+        assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_IN,
+            project(listOf(shop, topUp()), registry = owned).rows.single { it.rawSmsIds == listOf("t") }.transaction.type)
+        // The second purchase has a stored row the pair could not replace; it still competes, so nothing pairs.
+        val fee = storedRow("q", type = FinancialTransactionType.FEE)
+        val rows = project(listOf(purchase(), purchase("q", T0.plusSeconds(40)), topUp()), registry = owned,
+            stored = StoredFacts(rows = listOf(fee))).rows
+        assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_IN, rows.single { it.rawSmsIds == listOf("t") }.transaction.type)
+        assertEquals(FinancialTransactionType.EXPENSE, rows.single { it.rawSmsIds == listOf("p") }.transaction.type)
+    }
+
+    @Test
     fun theScopeOfEitherLegReachesTheOtherButNotAnotherPurchase() {
-        val other = evidence(event("q", MessageFamily.PURCHASE, amount = "300", card = card), T0.plusSeconds(40))
+        val other = purchase("q", T0.plusSeconds(40))
         val events = listOf(purchase(), topUp(), other)
         assertEquals(setOf("t", "p", "q"), LedgerProjector.scope(listOf("t"), events, emptyMap()))
         assertEquals(setOf("p", "t", "q"), LedgerProjector.scope(listOf("p"), events, emptyMap()))

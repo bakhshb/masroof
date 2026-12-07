@@ -50,6 +50,9 @@ class CardTopUpMatcherTest {
             assertTrue(CardTopUpMatcher.findMutuallyUniquePairs(listOf(purchase("p"), other)).isEmpty(), name)
         }
         assertTrue(CardTopUpMatcher.findMutuallyUniquePairs(listOf(purchase("p", ownership = OwnershipStatus.EXTERNAL), topUp("t"))).isEmpty())
+        // A purchase at another merchant is not this wallet's top-up, whatever the digits say.
+        val shop = purchase("p").let { it.copy(event = it.event.copy(merchant = "Amazon SA")) }
+        assertTrue(CardTopUpMatcher.findMutuallyUniquePairs(listOf(shop, topUp("t"))).isEmpty())
         // Exactly ten minutes still pairs.
         assertEquals(1, CardTopUpMatcher.findMutuallyUniquePairs(listOf(purchase("p"), topUp("t", at = at.plusSeconds(600)))).size)
     }
