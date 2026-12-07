@@ -301,7 +301,9 @@ class ProcessStoredSmsUseCaseTest {
         assertTrue(result is SmsIngestionResult.Parsed)
         assertEquals(FinancialTransactionType.EXPENSE, ftRepo.findByRawSmsId(raw.id)!!.type)
         assertEquals(0, countedParsed.listAllCalls)
-        assertEquals(0, countedParsed.transferCandidateCalls)
+        // A card purchase may have paid a top-up (CardTopUpMatcher): one query bounded to its window, never the old transfers.
+        assertEquals(1, countedParsed.transferCandidateCalls)
+        assertTrue(countedParsed.boundedWindows.single().first.isAfter(Instant.parse("2026-01-01T00:00:00Z")))
         assertEquals(0, countedTransactions.listAllCalls)
         assertEquals(0, countedTransactions.listByTypesCalls)
     }

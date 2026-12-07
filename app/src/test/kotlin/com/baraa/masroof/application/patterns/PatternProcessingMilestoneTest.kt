@@ -160,7 +160,7 @@ class PatternProcessingMilestoneTest {
             w.saveTeaching(w.teach(w.catalog().generation, "BANK_STC", "STC Bank", PatternOperation.PURCHASE, body, bindings))
             c.sms.processRawSmsUseCase.ingest(sms("stc-card-pending", body))
             val bundled = setOf("stc-internal-in", "stc-internal-out", "stc-local-in", "stc-qattah", "stc-sarie-in", "stc-top-up",
-                "stc-qattah-ar", "stc-internal-out-ar")
+                "stc-qattah-ar", "stc-internal-out-ar", "stc-outward-internal", "stc-prepaid-payment", "stc-qattah-in", "stc-visa-purchase")
             val patternId = w.catalog().banks.single { it.bankId == "BANK_STC" }.currentPatterns.single { it.id !in bundled }.id
             val approved = w.saveFinancial(w.previewFinancial(w.catalog().generation, "BANK_STC", patternId, PatternOperation.PURCHASE,
                 null, body, null, emptySet(), cardId = card.id))
@@ -411,7 +411,9 @@ class PatternProcessingMilestoneTest {
             val rows = Json.parseToJsonElement(java.io.File("src/test/resources/testdata/patterns/stc-seed-v1.json").readText())
                 .jsonObject.getValue("rows").let { it as kotlinx.serialization.json.JsonArray }.map { it.jsonObject }
                 .filter { it.getValue("teach").jsonPrimitive.content == "true" }
-            assertEquals(8, rows.size)
+                // A card purchase is approved with a card, not this account (manualStcCardLearnsAPurchasePatternWithAMaskedCardNumber).
+                .filter { it.getValue("operation").jsonPrimitive.content != "PURCHASE" }
+            assertEquals(11, rows.size)
             for (row in rows) {
                 val id = row.getValue("id").jsonPrimitive.content
                 val body = row.getValue("body").jsonPrimitive.content

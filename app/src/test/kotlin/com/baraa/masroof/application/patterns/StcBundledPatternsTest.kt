@@ -43,12 +43,13 @@ class StcBundledPatternsTest {
     private fun generate(): BankMessagePatterns = BankMessagePatterns("BANK_STC", listOf("STC Bank"), "STC Bank",
         rows.filter { it.getValue("teach").jsonPrimitive.boolean }.map { row ->
             val body = row.text("body")
-            val choices = row.getValue("fields").jsonObject.map { (field, value) ->
+            fun choices(key: String, ignored: Boolean) = (row[key]?.jsonObject ?: JsonObject(emptyMap())).map { (field, value) ->
                 val selected = value.jsonPrimitive.content
                 val start = body.indexOf(selected)
                 require(start >= 0 && start == body.lastIndexOf(selected))
-                FieldChoice(field, start, start + selected.length)
+                FieldChoice(field, start, start + selected.length, ignored)
             }
+            val choices = choices("fields", false) + choices("ignored", true)
             SavedMessagePattern.fromChoices(row.text("id"), "BANK_STC", "STC Bank", row.text("operation"), body, choices)
         })
 
@@ -59,12 +60,12 @@ class StcBundledPatternsTest {
         assertTrue("Generated artifact must be reviewed and bundled", bundled.exists())
         assertEquals(generated, bundled.readText().trim())
         val bank = MessagePatternConfigurationCodec.decode(bundled.readText()).banks.single()
-        assertEquals(8, bank.currentPatterns.size)
+        assertEquals(12, bank.currentPatterns.size)
         val literals = bank.patterns.flatMap { it.parts.filterIsInstance<StaticText>() }.joinToString { it.value }
         rows.filter { it.getValue("teach").jsonPrimitive.boolean }.forEach { row ->
             row.getValue("fields").jsonObject.values.forEach { assertFalse(literals.contains(it.jsonPrimitive.content)) }
         }
-        assertEquals(11, rows.count { !it.getValue("teach").jsonPrimitive.boolean })
+        assertEquals(14, rows.count { !it.getValue("teach").jsonPrimitive.boolean })
         rows.forEach { row ->
             val match = SavedMessagePattern.unique(bank.currentPatterns, "BANK_STC", "STC Bank", row.text("body"))!!
             assertEquals(row.text("id"), match.first.id)
@@ -87,7 +88,7 @@ class StcBundledPatternsTest {
             val workflow = MessagePatternsWorkflow(store, DatabaseAccessGate(), bundledBanks = listOf(generate()), appLogService = NoOpAppLog)
             val seeded = workflow.load()
             assertEquals(1L, seeded.generation)
-            assertEquals(8, seeded.banks.single().patterns.size)
+            assertEquals(12, seeded.banks.single().patterns.size)
             assertEquals(seeded, workflow.load())
             workflow.setEnabled(1, "BANK_STC", "stc-qattah", false)
             assertFalse(workflow.load().banks.single().currentPatterns.single { it.id == "stc-qattah" }.enabled)

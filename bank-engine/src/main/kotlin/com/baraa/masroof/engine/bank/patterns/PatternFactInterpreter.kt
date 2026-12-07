@@ -177,8 +177,12 @@ class PatternFactInterpreter(private val source: MessagePatternConfiguration) {
             val destinationObserved = account("destination_account", contract.destinationAccountBank)
             if (sourceBinding != null && sourceObserved != null && sourceBinding != sourceObserved) block("PATTERN_ACCOUNT_BINDING_CONFLICT")
             if (destinationBinding != null && destinationObserved != null && destinationBinding != destinationObserved) block("PATTERN_ACCOUNT_BINDING_CONFLICT")
+            // A top-up names the card or account that paid it: the source of the incoming money, at a bank the message
+            // does not name, so it never becomes one of the user's own accounts here.
+            val funding = normalized("funding_reference")?.let(::unmaskedReference)
+                ?.takeIf { contract.family == MessageFamily.TRANSFER_IN && SUFFIX.matches(it) }?.let { AccountReference(null, it) }
             val facts = Facts(contract.family, amount = money("amount"), direction = contract.direction,
-                sourceAccount = sourceBinding ?: sourceObserved,
+                sourceAccount = sourceBinding ?: sourceObserved ?: funding,
                 destinationAccount = destinationBinding ?: destinationObserved, card = card,
                 merchant = value("merchant"), counterparty = value("counterparty"), biller = value("biller"),
                 billerCode = value("biller_code"), transactionReference = value("reference"), occurredAtLocal = time,

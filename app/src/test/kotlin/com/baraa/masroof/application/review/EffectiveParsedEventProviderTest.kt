@@ -104,7 +104,8 @@ class EffectiveParsedEventProviderTest {
         val transfers = expectedEffective(parsedRepo.listTransferCandidates(windowStart..windowEnd, windowStart..windowEnd, local))
         countingDao.reset()
         assertEquals(transfers, provider.listTransferCandidatesEffective(windowStart..windowEnd, windowStart..windowEnd, local))
-        assertEquals(listOf("raw-transfer-in", "raw-transfer-out"), transfers.map { it.event.rawSmsId })
+        // Purchases come too: one may have paid a card top-up (CardTopUpMatcher).
+        assertEquals(listOf("raw-merchant", "raw-multi", "raw-plain", "raw-transfer-in", "raw-transfer-out"), transfers.map { it.event.rawSmsId })
         assertEquals(1, countingDao.batchQueries)
         assertEquals(0, countingDao.perSmsQueries)
         assertEquals(transfers.map { it.event.rawSmsId }, countingDao.batchIdChunks.single())

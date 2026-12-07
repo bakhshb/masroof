@@ -3,6 +3,8 @@ package com.baraa.masroof.ledger
 import com.baraa.masroof.domain.assembly.TransactionAssembler
 import com.baraa.masroof.domain.assembly.TransactionTiming
 import com.baraa.masroof.domain.ids.TransactionIdFactory
+import com.baraa.masroof.domain.matching.CardTopUpCandidate
+import com.baraa.masroof.domain.matching.CardTopUpMatcher
 import com.baraa.masroof.domain.matching.TransactionMatcher
 import com.baraa.masroof.domain.matching.TransferMatchCandidate
 import com.baraa.masroof.domain.model.EffectiveUserDecisions
@@ -91,6 +93,7 @@ object LedgerProjector {
     ): Set<String> {
         val byRawSmsId = events.associateBy { it.event.rawSmsId }
         val transfers = events.filter { it.event.messageFamily.isTransfer() }
+        val topUpLegs = events.filter { it.isCardTopUpLeg() }
         val byLoan = events.groupBy { it.loanReference() }
         // Every SMS a decision names, by each SMS it names.
         val named = mutableMapOf<String, MutableSet<String>>()
@@ -112,7 +115,9 @@ object LedgerProjector {
                 record.event.messageFamily.isTransfer() -> transfers.filter { mayPair(record, it) }
                 loan != null -> byLoan.getValue(loan)
                 else -> emptyList()
-            }.map { it.event.rawSmsId } + named[rawSmsId].orEmpty()
+            }.map { it.event.rawSmsId } + named[rawSmsId].orEmpty() +
+                // A card purchase and the top-up it paid ([CardTopUpMatcher]) pair inside the same window.
+                (if (record?.isCardTopUpLeg() == true) topUpLegs.filter { record.mayPairCardTopUp(it) }.map { it.event.rawSmsId } else emptyList())
             related.filterTo(queue) { it !in scope }
         }
         return scope
@@ -178,6 +183,11 @@ object LedgerProjector {
         return !spanB.first.isAfter(spanA.second.plus(window)) && !spanA.first.isAfter(spanB.second.plus(window))
     }
 
+    /** A purchase reaches only top-ups and a top-up only purchases, inside [mayPair]'s window. */
+    private fun LedgerEvidence.mayPairCardTopUp(other: LedgerEvidence): Boolean =
+        ((CardTopUpMatcher.isPurchase(event) && CardTopUpMatcher.isTopUp(other.event)) ||
+            (CardTopUpMatcher.isTopUp(event) && CardTopUpMatcher.isPurchase(other.event))) && mayPair(this, other)
+
     private fun effectiveSpan(evidence: LedgerEvidence): Pair<Instant, Instant> {
         evidence.event.occurredAt?.let { return it to it }
         val local = evidence.occurredAtLocal?.toInstant(ZoneOffset.UTC) ?: return evidence.receivedAt to evidence.receivedAt
@@ -186,6 +196,9 @@ object LedgerProjector {
 
     private val MAX_OFFSET: Duration = Duration.ofHours(18)
 }
+
+/** The stored row types of the two legs a card top-up replaces: the purchase's expense, the top-up's outside deposit. */
+private val CARD_TOP_UP_REPLACES = setOf(FinancialTransactionType.EXPENSE, FinancialTransactionType.EXTERNAL_TRANSFER_IN)
 
 /** Keep rule (i): an outcome decision, or a correction closure (`ReviewCorrectionClosure.protects`), protects [rawSmsId]. */
 private fun StoredFacts.protects(rawSmsId: String, decisions: Map<String, EffectiveUserDecisions>) =
@@ -199,6 +212,9 @@ private fun LedgerEvidence.transferCandidate(facts: OwnershipFacts) = TransferMa
     event, transactionReference, occurredAtLocal, receivedAt, facts.account(event.sourceAccountRef), facts.account(event.destinationAccountRef),
     TransactionTiming.effectiveOccurredAt(event, occurredAtLocal, receivedAt),
 )
+
+/** A purchase on a card, or a top-up naming the card that paid it: a leg [CardTopUpMatcher] may pair. */
+fun LedgerEvidence.isCardTopUpLeg(): Boolean = CardTopUpMatcher.isPurchase(event) || CardTopUpMatcher.isTopUp(event)
 
 /** A transfer leg the projector may pair. */
 fun MessageFamily.isTransfer(): Boolean = this == MessageFamily.TRANSFER_IN || this == MessageFamily.TRANSFER_OUT
@@ -279,7 +295,8 @@ private class Projection(
     private val open = mutableListOf<TransferMatchCandidate>()
 
     fun run(): LedgerProjection {
-        automatic.forEach { assemble(it, open) }
+        val toppedUp = postCardTopUps()
+        automatic.filterNot { it.event.rawSmsId in toppedUp }.forEach { assemble(it, open) }
         postOpenTransfers(open)
         upgradePostedTransferPairs()
         keepStoredRowsUnlessReplaced()
@@ -400,6 +417,41 @@ private class Projection(
         val derived = LedgerRow(outcome.transaction, outcome.rawSmsIds.sorted())
         return derived.takeIf { it.rawSmsIds == row.rawSmsIds && !changesTypeOrAmount(row.transaction, it.transaction) }
     }
+
+    /** The raw SMS sets of the card top-ups this run posted; [replaces] lets them take the legs' stored rows. */
+    private val cardTopUps = mutableSetOf<List<String>>()
+
+    /**
+     * Posts each card purchase that paid a top-up of the user's own account as one self-transfer ([CardTopUpMatcher],
+     * owner, 2026-12-07), before single assembly, and returns its raw SMS. Only undecided, eligible legs take part,
+     * whose stored row (if any) is a lone expense or outside deposit the pair may replace; anything else stays as it is.
+     */
+    private fun postCardTopUps(): Set<String> {
+        val legs = automatic.filter { record ->
+            val id = record.event.rawSmsId
+            val storedRow = storedByRawSmsId[id]
+            record.isCardTopUpLeg() && !preserved(id) && id !in links && id !in keptPairIds && id !in released &&
+                TransactionAssembler.isAutomationEligible(record.event, userConfirmed(record)) &&
+                (storedRow == null || storedRow.joinsCardTopUp())
+        }
+        val candidates = legs.map { record ->
+            val event = record.event
+            CardTopUpCandidate(event, TransactionTiming.effectiveOccurredAt(event, record.occurredAtLocal, record.receivedAt),
+                if (CardTopUpMatcher.isPurchase(event)) ownership.card(event.cardRef) else ownership.account(event.destinationAccountRef))
+        }
+        val posted = mutableSetOf<String>()
+        for (pair in CardTopUpMatcher.findMutuallyUniquePairs(candidates)) {
+            val outcome = TransactionAssembler.assembleCardTopUp(pair) as? TransactionAssembler.Outcome.Assembled ?: continue
+            if (!save(outcome.transaction, outcome.rawSmsIds)) continue
+            cardTopUps += outcome.rawSmsIds.sorted()
+            posted += outcome.rawSmsIds
+        }
+        return posted
+    }
+
+    /** A stored row a card top-up may replace: one raw SMS, an expense or an outside deposit, not a removed notice. */
+    private fun LedgerRow.joinsCardTopUp(): Boolean =
+        rawSmsIds.size == 1 && !removed(this) && transaction.type in CARD_TOP_UP_REPLACES
 
     private fun assemble(record: LedgerEvidence, open: MutableList<TransferMatchCandidate>) {
         val event = record.event
@@ -562,6 +614,8 @@ private class Projection(
     private fun replaces(row: LedgerRow, derived: LedgerRow?): Boolean {
         derived ?: return false
         if (derived.rawSmsIds == row.rawSmsIds) return !changesTypeOrAmount(row.transaction, derived.transaction)
+        // (d) a card top-up joins the stored expense of its purchase and the stored outside deposit of its top-up.
+        if (derived.rawSmsIds in cardTopUps && derived.rawSmsIds.containsAll(row.rawSmsIds) && row.joinsCardTopUp()) return true
         val joinable = row.transaction.type == FinancialTransactionType.EXTERNAL_TRANSFER_OUT ||
             row.transaction.type == FinancialTransactionType.EXTERNAL_TRANSFER_IN || row.transaction.isSingleLegSelfTransfer()
         return joinable && derived.transaction.type == FinancialTransactionType.SELF_TRANSFER &&

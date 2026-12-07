@@ -232,7 +232,8 @@
                   "ايداع رواتب",
                   "إيداع راتب",
                   "Credit transfer",
-                  "incoming transfer"
+                  "incoming transfer",
+                  "Money Added to your Barq wallet"
                 ],
                 "excludes": [],
                 "labels": {
@@ -250,7 +251,9 @@
                   "SOURCE_ACCOUNT": [
                     "من حساب",
                     "حساب المرسل",
-                    "from a/c"
+                    "from a/c",
+                    "البطاقة",
+                    "card number"
                   ],
                   "DESTINATION_ACCOUNT": [
                     "لحساب",
@@ -281,7 +284,8 @@
                     "سريع",
                     "Local",
                     "SARIE",
-                    "إضافة أموال لمحفظة"
+                    "إضافة أموال لمحفظة",
+                    "Money Added to your Barq wallet"
                   ],
                   "income.salary": [
                     "ايداع رواتب",
