@@ -57,8 +57,7 @@ class LedgerProjectorPropertyTest {
             val corpus = corpus(Random(seed))
             val expected = corpus.project()
             rows += expected.rows.size
-            topUps += expected.rows.count { it.transaction.sourceContainerId?.startsWith("card:") == true &&
-                it.transaction.type == FinancialTransactionType.SELF_TRANSFER }
+            topUps += expected.rows.count { it.isCardTopUp(corpus) }
             assertEquals(expected, corpus.project(), "seed $seed")
             assertEquals(expected, corpus.project(corpus.events.shuffled(Random(seed + 1))), "seed $seed")
             assertEquals(expected, corpus.project(decisions = corpus.decisions.entries.shuffled(Random(seed)).associate { it.toPair() }), "seed $seed")
@@ -146,7 +145,7 @@ class LedgerProjectorPropertyTest {
                     (derived.transaction.type == row.transaction.type ||
                         row.transaction.type == FinancialTransactionType.FEE && derived.transaction.type == FinancialTransactionType.LOAN_REPAYMENT)
                 // (d) a card top-up also joins the stored expense of its purchase.
-                val cardTopUp = derived != null && derived.transaction.sourceContainerId?.startsWith("card:") == true &&
+                val cardTopUp = derived != null && derived.isCardTopUp(corpus) &&
                     row.transaction.type == FinancialTransactionType.EXPENSE
                 val joinable = row.transaction.type in setOf(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, FinancialTransactionType.EXTERNAL_TRANSFER_IN) ||
                     row.isSingleLegSelf() || cardTopUp
@@ -334,6 +333,10 @@ class LedgerProjectorPropertyTest {
             singles.any { other -> other != id && TransactionMatcher.hasPendingIntraBankCounterpart(eligible.getValue(id), listOf(eligible.getValue(other))) }
         }
     }
+
+    /** A purchase and the top-up it paid, posted as one self-transfer (from the card or the purchase's account). */
+    private fun LedgerRow.isCardTopUp(corpus: Corpus) = transaction.type == FinancialTransactionType.SELF_TRANSFER &&
+        corpus.events.any { it.event.rawSmsId in rawSmsIds && it.event.messageFamily == MessageFamily.PURCHASE }
 
     private fun LedgerRow.isSingleLegSelf() =
         rawSmsIds.size == 1 && transaction.type == FinancialTransactionType.SELF_TRANSFER && transaction.linkedParsedEventIds.size == 1

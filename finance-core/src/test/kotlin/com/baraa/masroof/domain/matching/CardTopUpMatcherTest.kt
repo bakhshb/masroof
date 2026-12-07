@@ -38,6 +38,14 @@ class CardTopUpMatcherTest {
     }
 
     @Test
+    fun aDebitPurchaseTopUpComesFromItsAccountAsThePurchaseWouldHave() {
+        val debit = purchase("p").let { it.copy(event = it.event.copy(sourceAccountRef = AccountReference(Bank.BANK_ALJAZIRA, "3001"))) }
+        val pair = CardTopUpMatcher.findMutuallyUniquePairs(listOf(debit, topUp("t"))).single()
+        val tx = (TransactionAssembler.assembleCardTopUp(pair) as TransactionAssembler.Outcome.Assembled).transaction
+        assertEquals("account:BANK_ALJAZIRA:3001", tx.sourceContainerId)
+    }
+
+    @Test
     fun anotherCardAmountOrTimeOrAnUnownedSideIsNoPair() {
         val cases = mapOf(
             "other card" to topUp("t", card = "1111"),

@@ -345,15 +345,17 @@ object TransactionAssembler {
 
     /**
      * A card purchase that paid a top-up of the user's own account ([CardTopUpMatcher]) is one movement between the
-     * user's own containers: a [FinancialTransactionType.SELF_TRANSFER] from the card to the topped-up account, not
-     * an expense and an outside deposit. Its time is the purchase's.
+     * user's own containers: a [FinancialTransactionType.SELF_TRANSFER] from the card (a debit purchase: its account)
+     * to the topped-up account, not an expense and an outside deposit. Its time is the purchase's.
      */
     fun assembleCardTopUp(pair: CardTopUpPair): Outcome {
         if (!CardTopUpMatcher.compatible(pair.purchase, pair.topUp)) return Outcome.NeedsReview(listOf("card_top_up_not_compatible"))
         val purchase = pair.purchase.event
         val topUp = pair.topUp.event
         val amount = purchase.amount ?: return Outcome.NeedsReview(listOf("missing_amount"))
-        val sourceId = purchase.cardRef?.let(FinancialContainerIdFactory::cardId)
+        // As a purchase posts: a mada/debit purchase debits its account, a credit-card-only one the card.
+        val sourceId = purchase.sourceAccountRef?.let(FinancialContainerIdFactory::accountId)
+            ?: purchase.cardRef?.let(FinancialContainerIdFactory::cardId)
             ?: return Outcome.NeedsReview(listOf("card_top_up_card_not_durable"))
         val destinationId = topUp.destinationAccountRef?.let(FinancialContainerIdFactory::accountId)
             ?: return Outcome.NeedsReview(listOf("card_top_up_destination_not_durable"))
