@@ -123,6 +123,8 @@ object TransactionMatcher {
         EXACT_LOCAL_TIME,
         EXACT_RECEIPT,
         WINDOW,
+        /** Bridged only by the holder's name ([hasSameHolderBridge]): every other bridge wins over it, whatever the time. */
+        HOLDER,
     }
 
     private data class RankedPair(
@@ -136,6 +138,7 @@ object TransactionMatcher {
         incoming: TransferMatchCandidate,
     ): PairRank? {
         if (!compatiblePair(outgoing, incoming)) return null
+        if (referencesConflict(outgoing, incoming) || !hasStrongBridge(outgoing, incoming)) return PairRank.HOLDER
         val outRef = normalizedReference(outgoing.transactionReference)
         val inRef = normalizedReference(incoming.transactionReference)
         if (outRef.isNotEmpty() && outRef == inRef) return PairRank.REFERENCE
@@ -176,11 +179,31 @@ object TransactionMatcher {
 
         if (outgoing.sourceOwnership != OwnershipStatus.OWNED) return false
         if (incoming.destinationOwnership != OwnershipStatus.OWNED) return false
-        if (referencesConflict(outgoing, incoming)) return false
+        // Two banks number one movement each in their own way; the holder's name bridges such a pair instead.
+        val holder = holderBridge(outgoing, incoming)
+        if (referencesConflict(outgoing, incoming) && !holder) return false
 
         if (!withinWindow(outgoing, incoming)) return false
-        if (!hasStrongBridge(outgoing, incoming)) return false
-        return true
+        return holder || hasStrongBridge(outgoing, incoming)
+    }
+
+    /** [hasSameHolderBridge] for an incoming leg that did not arrive before the money left (one minute of clock skew). */
+    private fun holderBridge(
+        outgoing: TransferMatchCandidate,
+        incoming: TransferMatchCandidate,
+    ): Boolean {
+        if (!hasSameHolderBridge(outgoing.event, incoming.event)) return false
+        val outLocal = outgoing.occurredAtLocal
+        val inLocal = incoming.occurredAtLocal
+        val delta = when {
+            outLocal != null && inLocal != null -> java.time.Duration.between(outLocal, inLocal)
+            outLocal == null && inLocal == null -> java.time.Duration.between(outgoing.receivedAt, incoming.receivedAt)
+            else -> java.time.Duration.between(
+                outgoing.effectiveOccurredAt ?: return false,
+                incoming.effectiveOccurredAt ?: return false,
+            )
+        }
+        return delta >= HOLDER_CLOCK_SKEW.negated()
     }
 
     private fun withinWindow(
@@ -218,6 +241,63 @@ object TransactionMatcher {
         val inSuffix = inDest.maskedNumber?.trim().orEmpty()
         if (outSuffix.isEmpty() || inSuffix.isEmpty()) return false
         return outSuffix == inSuffix
+    }
+
+    /**
+     * An inter-bank transfer whose beneficiary on the OUT leg is the sender on the IN leg, e.g. AlJazira
+     * "to: FIRST PERS**" and the STC wallet's "From FIRST PERSON" a minute later. With the OUT source and the IN
+     * destination both owned (the caller's check) that person holds both accounts, so it is a move between the
+     * user's own accounts. The two banks differ and neither leg names a bank the other contradicts; one name may be
+     * masked with trailing `*`, its visible part a prefix of the other, written in full. Short or single-word names
+     * never bridge, and neither do two masked ones.
+     */
+    fun hasSameHolderBridge(
+        outgoing: ParsedEvent,
+        incoming: ParsedEvent,
+    ): Boolean {
+        if (outgoing.messageFamily != MessageFamily.TRANSFER_OUT) return false
+        if (incoming.messageFamily != MessageFamily.TRANSFER_IN) return false
+        if (outgoing.bankNetworkType != BankNetworkType.INTER_BANK) return false
+        if (incoming.bankNetworkType == BankNetworkType.INTRA_BANK) return false
+        if (outgoing.bank == Bank.UNKNOWN || incoming.bank == Bank.UNKNOWN || outgoing.bank == incoming.bank) return false
+        val outDestinationBank = outgoing.destinationAccountRef?.bank
+        if (outDestinationBank != null && outDestinationBank != Bank.UNKNOWN && outDestinationBank != incoming.bank) return false
+        val inSourceBank = incoming.sourceAccountRef?.bank
+        if (inSourceBank != null && inSourceBank != Bank.UNKNOWN && inSourceBank != outgoing.bank) return false
+        val beneficiary = HolderName.of(outgoing.counterparty) ?: return false
+        val sender = HolderName.of(incoming.counterparty) ?: return false
+        return when {
+            beneficiary.masked && sender.masked -> false
+            beneficiary.masked -> beneficiary.isStartOf(sender.visible)
+            sender.masked -> sender.isStartOf(beneficiary.visible)
+            else -> beneficiary.visible == sender.visible
+        }
+    }
+
+    private val HOLDER_CLOCK_SKEW: Duration = Duration.ofMinutes(1)
+
+    /**
+     * A counterparty name as the holder bridge compares it: upper case, single spaces, trailing `*` mask removed.
+     * At least 8 visible characters in two words, the last of them 3 letters or more ("FIRST PERS**", not "FIRST P**").
+     */
+    private data class HolderName(val visible: String, val masked: Boolean, val maskedWholeWords: Boolean) {
+        /** A masked name starts [full]; a mask after a space hides whole words, so "FIRST PERSON **" is not "FIRST PERSONA". */
+        fun isStartOf(full: String): Boolean =
+            full == visible || full.startsWith(if (maskedWholeWords) "$visible " else visible)
+
+        companion object {
+            private const val MIN_VISIBLE = 8
+            private const val MIN_LAST_WORD = 3
+            private val SPACES = Regex("\\s+")
+
+            fun of(raw: String?): HolderName? {
+                val text = raw?.trim()?.uppercase(Locale.ROOT)?.replace(SPACES, " ") ?: return null
+                val visible = text.trimEnd('*', ' ')
+                if (visible.length < MIN_VISIBLE || ' ' !in visible || '*' in visible) return null
+                if (visible.substringAfterLast(' ').length < MIN_LAST_WORD) return null
+                return HolderName(visible, masked = visible.length != text.length, maskedWholeWords = text.trimEnd('*').endsWith(' '))
+            }
+        }
     }
 
     /**
