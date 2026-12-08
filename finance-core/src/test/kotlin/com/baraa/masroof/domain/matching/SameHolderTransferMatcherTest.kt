@@ -80,6 +80,32 @@ class SameHolderTransferMatcherTest {
         assertTrue(TransactionMatcher.findMutuallyUniquePairs(listOf(out, first, second)).isEmpty())
     }
 
+    @Test
+    fun aShortOrWordCutMaskNeverBridges() {
+        assertFalse(TransactionMatcher.compatiblePair(outgoing("SECONDNAME A**"), incoming("SECONDNAME AHMED")))
+        assertFalse(TransactionMatcher.compatiblePair(outgoing("FIRST PERSON **"), incoming("FIRST PERSONA OTHER")))
+        assertTrue(TransactionMatcher.compatiblePair(outgoing("FIRST PERSON **"), incoming("FIRST PERSON OTHER")))
+    }
+
+    @Test
+    fun anIncomingLegFromBeforeTheMoneyLeftOrFromInsideTheWalletBankNeverBridges() {
+        val out = outgoing("FIRST PERS**")
+        assertFalse(TransactionMatcher.compatiblePair(out, incoming("FIRST PERSON", localTime = T.minusMinutes(5))))
+        assertTrue(TransactionMatcher.compatiblePair(out, incoming("FIRST PERSON", localTime = T.minusMinutes(1))))
+        val intra = incoming("FIRST PERSON").let { it.copy(event = it.event.copy(bankNetworkType = BankNetworkType.INTRA_BANK)) }
+        assertFalse(TransactionMatcher.compatiblePair(out, intra))
+    }
+
+    /** An account-suffix bridge outranks the name, even when only the named leg has the same minute. */
+    @Test
+    fun everyOtherBridgeWinsOverTheHoldersName() {
+        val out = outgoing("FIRST PERS**", destination = AccountReference(Bank.UNKNOWN, "2002"))
+        val suffix = incoming(null, id = "in-suffix", localTime = T.plusMinutes(3), reference = null, bank = Bank("D360"),
+            destination = AccountReference(Bank("D360"), "2002"))
+        val named = incoming("FIRST PERSON", id = "in-named")
+        assertEquals(listOf(TransferMatchPair(out, suffix)), TransactionMatcher.findMutuallyUniquePairs(listOf(out, suffix, named)))
+    }
+
     private fun outgoing(
         name: String?,
         reference: String? = "2BTMS00000000001",
