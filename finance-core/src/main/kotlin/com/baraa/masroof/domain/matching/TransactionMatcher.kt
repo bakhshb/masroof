@@ -176,7 +176,8 @@ object TransactionMatcher {
 
         if (outgoing.sourceOwnership != OwnershipStatus.OWNED) return false
         if (incoming.destinationOwnership != OwnershipStatus.OWNED) return false
-        if (referencesConflict(outgoing, incoming)) return false
+        // Two banks number one movement each in their own way; the holder's name bridges such a pair instead.
+        if (referencesConflict(outgoing, incoming) && !hasSameHolderBridge(outgoing.event, incoming.event)) return false
 
         if (!withinWindow(outgoing, incoming)) return false
         if (!hasStrongBridge(outgoing, incoming)) return false
@@ -208,6 +209,7 @@ object TransactionMatcher {
         if (outRef.isNotEmpty() && outRef == inRef) return true
 
         if (hasIntraBankAccountBridge(outgoing, incoming)) return true
+        if (hasSameHolderBridge(outgoing.event, incoming.event)) return true
 
         // UNKNOWN-side suffix bridge: outgoing UNKNOWN dest masked ↔ incoming known dest masked
         val outDest = outgoing.event.destinationAccountRef ?: return false
@@ -218,6 +220,50 @@ object TransactionMatcher {
         val inSuffix = inDest.maskedNumber?.trim().orEmpty()
         if (outSuffix.isEmpty() || inSuffix.isEmpty()) return false
         return outSuffix == inSuffix
+    }
+
+    /**
+     * An inter-bank transfer whose beneficiary on the OUT leg is the sender on the IN leg, e.g. AlJazira
+     * "to: FIRST PERS**" and the STC wallet's "From FIRST PERSON" a minute later. With the OUT source and the IN
+     * destination both owned (the caller's check) that person holds both accounts, so it is a move between the
+     * user's own accounts. The two banks differ and neither leg names a bank the other contradicts; one name may be
+     * masked with trailing `*`, its visible part a prefix of the other, written in full. Short or single-word names
+     * never bridge, and neither do two masked ones.
+     */
+    fun hasSameHolderBridge(
+        outgoing: ParsedEvent,
+        incoming: ParsedEvent,
+    ): Boolean {
+        if (outgoing.messageFamily != MessageFamily.TRANSFER_OUT) return false
+        if (incoming.messageFamily != MessageFamily.TRANSFER_IN) return false
+        if (outgoing.bankNetworkType != BankNetworkType.INTER_BANK) return false
+        if (outgoing.bank == Bank.UNKNOWN || incoming.bank == Bank.UNKNOWN || outgoing.bank == incoming.bank) return false
+        val outDestinationBank = outgoing.destinationAccountRef?.bank
+        if (outDestinationBank != null && outDestinationBank != Bank.UNKNOWN && outDestinationBank != incoming.bank) return false
+        val inSourceBank = incoming.sourceAccountRef?.bank
+        if (inSourceBank != null && inSourceBank != Bank.UNKNOWN && inSourceBank != outgoing.bank) return false
+        val beneficiary = HolderName.of(outgoing.counterparty) ?: return false
+        val sender = HolderName.of(incoming.counterparty) ?: return false
+        return when {
+            beneficiary.masked && sender.masked -> false
+            beneficiary.masked -> sender.visible.startsWith(beneficiary.visible)
+            sender.masked -> beneficiary.visible.startsWith(sender.visible)
+            else -> beneficiary.visible == sender.visible
+        }
+    }
+
+    /** A counterparty name as the holder bridge compares it: upper case, single spaces, trailing `*` mask removed. */
+    private data class HolderName(val visible: String, val masked: Boolean) {
+        companion object {
+            private const val MIN_VISIBLE = 8
+
+            fun of(raw: String?): HolderName? {
+                val text = raw?.trim()?.uppercase(Locale.ROOT)?.replace(Regex("\\s+"), " ") ?: return null
+                val visible = text.trimEnd('*', ' ')
+                if (visible.length < MIN_VISIBLE || ' ' !in visible || '*' in visible) return null
+                return HolderName(visible, masked = visible.length != text.length)
+            }
+        }
     }
 
     /**
