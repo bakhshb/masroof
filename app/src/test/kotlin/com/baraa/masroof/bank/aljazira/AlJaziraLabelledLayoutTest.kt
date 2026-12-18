@@ -261,4 +261,31 @@ class AlJaziraLabelledLayoutTest {
         assertTrue("$result", result is ParseResult.ReviewRequired)
         assertNotEquals(BankNetworkType.INTER_BANK, requireNotNull((result as ParseResult.ReviewRequired).draft).bankNetworkType)
     }
+
+    /** The owner's 18 Dec 2026 top-up of his Barq wallet from his credit card, card number masked, spelling and spacing kept. */
+    private val visaBalanceTransfer = "تحويل رصيد فيزا\nبطاقة إئتمانية: 4821\nمن: barq\nبمبلغ: 250.00 SAR \nفي: 11:15 18-12-2026"
+
+    @Test
+    fun visaBalanceTransfer_isACreditCardPaymentToTheNamedWallet() = senders.forEach { sender ->
+        val result = success(visaBalanceTransfer, sender)
+        assertEquals(MessageFamily.PURCHASE, result.event.messageFamily)
+        assertEquals(Money.of("250.00", Currency.SAR), result.event.amount)
+        assertEquals("4821", result.event.cardRef?.last4)
+        assertEquals("barq", result.event.merchant)
+        assertNull(result.event.sourceAccountRef)
+        assertEquals(LocalDateTime.parse("2026-12-18T11:15"), result.details.occurredAtLocal)
+    }
+
+    @Test
+    fun visaBalanceTransfer_withHamzaOrPlainSpelling_readsTheSame() = senders.forEach { sender ->
+        val plain = success(visaBalanceTransfer.replace("إئتمانية", "ائتمانية"), sender)
+        assertEquals("4821", plain.event.cardRef?.last4)
+        assertEquals("barq", plain.event.merchant)
+    }
+
+    @Test
+    fun visaBalanceTransfer_withAnotherTransferCue_isNotPosted() = senders.forEach { sender ->
+        val result = parse(visaBalanceTransfer + "\nحوالة صادرة", sender)
+        assertFalse("a second transfer cue still conflicts: $result", result is ParseResult.Success)
+    }
 }

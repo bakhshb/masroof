@@ -44,7 +44,8 @@
                   "شراء",
                   "purchase",
                   "credit card purchase",
-                  "debit card purchase"
+                  "debit card purchase",
+                  "تحويل رصيد فيزا"
                 ],
                 "excludes": [
                   "ضحية الاحتيال",
@@ -89,7 +90,8 @@
                   "MERCHANT": [
                     "لدى",
                     "merchant",
-                    "at"
+                    "at",
+                    "من"
                   ],
                   "AVAILABLE_BALANCE": [
                     "الرصيد المتاح",
@@ -169,6 +171,9 @@
                     "online",
                     "internet",
                     "عبر الانترنت"
+                  ],
+                  "transfer.title": [
+                    "تحويل رصيد فيزا"
                   ]
                 }
               }
