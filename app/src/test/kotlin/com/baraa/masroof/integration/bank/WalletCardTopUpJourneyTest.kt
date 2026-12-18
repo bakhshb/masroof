@@ -74,26 +74,26 @@ class WalletCardTopUpJourneyTest {
         }
     }
 
-    /** AlJazira's 18 Dec 2026 wording of the same top-up: «تحويل رصيد فيزا … من: barq», card masked. */
-    private val visaBalanceTransfer = "تحويل رصيد فيزا\nبطاقة إئتمانية: 4821\nمن: barq\nبمبلغ: 250.00 SAR \nفي: 11:15 18-12-2026"
-    private val moneyAdded250 = "Money Added to your Barq wallet\namount: 250.0 SAR\nvia: Card\ncard number: **4821, visa\n2026-12-18 11:15"
+    /** AlJazira's December 2026 wording of the same top-up: «تحويل رصيد فيزا … من: barq»; card, amount and time invented. */
+    private val visaBalanceTransfer = "تحويل رصيد فيزا\nبطاقة إئتمانية: 4821\nمن: barq\nبمبلغ: 180.00 SAR \nفي: 21:40 03-12-2026"
+    private val moneyAdded180 = "Money Added to your Barq wallet\namount: 180.0 SAR\nvia: Card\ncard number: **4821, visa\n2026-12-03 21:40"
 
     @Test fun aVisaBalanceTransferToBarqAndBarqsMoneyAddedAreOneTransferWhicheverArrivesFirst() = runBlocking {
         for (barqFirst in listOf(false, true)) fixture { c ->
             ownedCard(c)
             linkWallet(c, "BANK_BARQ", "barq.transfer-in", PatternOperation.TRANSFER_IN, arabicTopUp)
             val legs = listOf(
-                listOf("aj-visa", "Jazira Bank", visaBalanceTransfer, "2026-12-18T08:15:10Z"),
-                listOf("barq-250", "barq app", moneyAdded250, "2026-12-18T08:15:20Z"),
+                listOf("aj-visa", "Jazira Bank", visaBalanceTransfer, "2026-12-03T18:40:10Z"),
+                listOf("barq-180", "barq app", moneyAdded180, "2026-12-03T18:40:20Z"),
             )
             for ((id, sender, body, at) in if (barqFirst) legs.reversed() else legs) ingest(c, id, sender, body, at)
 
             val event = c.storage.parsedEventRepository.findByRawSmsId("aj-visa")!!.event
             assertEquals("barqFirst=$barqFirst", ParseStatus.SUCCESS, event.parseStatus)
             val row = c.storage.financialTransactionRepository.findByRawSmsId("aj-visa")!!
-            assertEquals("barqFirst=$barqFirst", row, c.storage.financialTransactionRepository.findByRawSmsId("barq-250"))
+            assertEquals("barqFirst=$barqFirst", row, c.storage.financialTransactionRepository.findByRawSmsId("barq-180"))
             assertEquals("barqFirst=$barqFirst", FinancialTransactionType.SELF_TRANSFER, row.type)
-            assertEquals(0, row.amount.amount.compareTo(java.math.BigDecimal("250.00")))
+            assertEquals(0, row.amount.amount.compareTo(java.math.BigDecimal("180.00")))
             assertEquals("card:BANK_ALJAZIRA:4821", row.sourceContainerId)
             assertEquals("account:BANK_BARQ:5555", row.destinationContainerId)
         }
@@ -103,7 +103,7 @@ class WalletCardTopUpJourneyTest {
         fixture { c ->
             ownedCard(c)
             linkWallet(c, "BANK_BARQ", "barq.transfer-in", PatternOperation.TRANSFER_IN, arabicTopUp)
-            ingest(c, "aj-alone", "Jazira Bank", visaBalanceTransfer, "2026-12-18T08:15:10Z")
+            ingest(c, "aj-alone", "Jazira Bank", visaBalanceTransfer, "2026-12-03T18:40:10Z")
 
             val row = c.storage.financialTransactionRepository.findByRawSmsId("aj-alone")!!
             assertEquals(FinancialTransactionType.EXPENSE, row.type)

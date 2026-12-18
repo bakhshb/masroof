@@ -18,7 +18,6 @@ import com.baraa.masroof.domain.model.FinancialTransactionType
 import com.baraa.masroof.domain.model.MessageFamily
 import com.baraa.masroof.domain.model.ParseStatus
 import com.baraa.masroof.domain.model.RawSms
-import com.baraa.masroof.engine.bank.ExtractionField
 import com.baraa.masroof.sms.hash.SmsBodyHasher
 import com.baraa.masroof.testsupport.ingest
 import com.baraa.masroof.testsupport.runOffMainThread
@@ -35,7 +34,7 @@ import org.robolectric.annotation.Config
 import java.time.Instant
 
 /**
- * The owner's «تحويل رصيد فيزا» top-up of 18 Dec 2026 reached an install whose AlJazira purchase rule did not know
+ * An AlJazira «تحويل رصيد فيزا» top-up (December 2026 wording; card, amount and time invented) reached an install whose AlJazira purchase rule did not know
  * that wording, so it waited in review with Barq's «Money Added» posted alone. After the update the next start
  * upgrades the built-in rule and the refresh after start re-reads the undecided message: the two become one transfer between his accounts.
  */
@@ -43,8 +42,8 @@ import java.time.Instant
 @Config(sdk = [28])
 class AlJaziraVisaTopUpUpgradeJourneyTest {
     private val title = "تحويل رصيد فيزا"
-    private val visaBalanceTransfer = "تحويل رصيد فيزا\nبطاقة إئتمانية: 4821\nمن: barq\nبمبلغ: 250.00 SAR \nفي: 11:15 18-12-2026"
-    private val moneyAdded = "Money Added to your Barq wallet\namount: 250.0 SAR\nvia: Card\ncard number: **4821, visa\n2026-12-18 11:15"
+    private val visaBalanceTransfer = "تحويل رصيد فيزا\nبطاقة إئتمانية: 4821\nمن: barq\nبمبلغ: 180.00 SAR \nفي: 21:40 03-12-2026"
+    private val moneyAdded = "Money Added to your Barq wallet\namount: 180.0 SAR\nvia: Card\ncard number: **4821, visa\n2026-12-03 21:40"
     private val arabicTopUp = "إضافة اموال لمحفظة برق\nالمبلغ: 300.0 SAR\nالبطاقة: **4821\nفي: 2026-11-26 18:18"
 
     @Before fun workManager() {
@@ -69,20 +68,19 @@ class AlJaziraVisaTopUpUpgradeJourneyTest {
                     if (bank.bankId != "BANK_ALJAZIRA") bank else bank.copy(patterns = bank.patterns.map { p ->
                         val profile = p.roleProfile
                         if (p.id != "bank.purchase" || profile == null) p else p.copy(roleProfile = profile.copy(rules = profile.rules.map { r ->
-                            r.copy(phrases = r.phrases - title, observations = r.observations - "transfer.title",
-                                labels = r.labels.mapValues { (field, labels) -> if (field == ExtractionField.MERCHANT) labels - "من" else labels })
+                            r.copy(phrases = r.phrases - title, observations = r.observations - "transfer.title")
                         }))
                     })
                 })))
-                ingest(c, "aj-visa", "Jazira Bank", visaBalanceTransfer, "2026-12-18T08:15:10Z")
-                ingest(c, "barq-250", "barq app", moneyAdded, "2026-12-18T08:15:20Z")
+                ingest(c, "aj-visa", "Jazira Bank", visaBalanceTransfer, "2026-12-03T18:40:10Z")
+                ingest(c, "barq-180", "barq app", moneyAdded, "2026-12-03T18:40:20Z")
 
                 val waiting = c.storage.parsedEventRepository.findByRawSmsId("aj-visa")!!.event
                 assertEquals(MessageFamily.UNKNOWN, waiting.messageFamily)
                 assertNull(c.storage.financialTransactionRepository.findByRawSmsId("aj-visa"))
                 assertNotNull(c.storage.reviewRepository.findByRawSmsId("aj-visa"))
                 assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_IN,
-                    c.storage.financialTransactionRepository.findByRawSmsId("barq-250")!!.type)
+                    c.storage.financialTransactionRepository.findByRawSmsId("barq-180")!!.type)
             }
             open(context) { c ->
                 c.maintenance.runStartupMaintenance()
@@ -102,7 +100,7 @@ class AlJaziraVisaTopUpUpgradeJourneyTest {
                 assertEquals(ParseStatus.SUCCESS, event.parseStatus)
                 assertEquals(MessageFamily.PURCHASE, event.messageFamily)
                 val row = c.storage.financialTransactionRepository.findByRawSmsId("aj-visa")!!
-                assertEquals(row, c.storage.financialTransactionRepository.findByRawSmsId("barq-250"))
+                assertEquals(row, c.storage.financialTransactionRepository.findByRawSmsId("barq-180"))
                 assertEquals(FinancialTransactionType.SELF_TRANSFER, row.type)
                 assertEquals("card:BANK_ALJAZIRA:4821", row.sourceContainerId)
                 assertEquals("account:BANK_BARQ:5555", row.destinationContainerId)

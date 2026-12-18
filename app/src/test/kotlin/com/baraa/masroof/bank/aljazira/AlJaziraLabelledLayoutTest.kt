@@ -262,18 +262,18 @@ class AlJaziraLabelledLayoutTest {
         assertNotEquals(BankNetworkType.INTER_BANK, requireNotNull((result as ParseResult.ReviewRequired).draft).bankNetworkType)
     }
 
-    /** The owner's 18 Dec 2026 top-up of his Barq wallet from his credit card, card number masked, spelling and spacing kept. */
-    private val visaBalanceTransfer = "تحويل رصيد فيزا\nبطاقة إئتمانية: 4821\nمن: barq\nبمبلغ: 250.00 SAR \nفي: 11:15 18-12-2026"
+    /** AlJazira's credit-card top-up of a Barq wallet as the owner received it (Dec 2026): wording, spelling and spacing kept; card, amount and time invented. */
+    private val visaBalanceTransfer = "تحويل رصيد فيزا\nبطاقة إئتمانية: 4821\nمن: barq\nبمبلغ: 180.00 SAR \nفي: 21:40 03-12-2026"
 
     @Test
     fun visaBalanceTransfer_isACreditCardPaymentToTheNamedWallet() = senders.forEach { sender ->
         val result = success(visaBalanceTransfer, sender)
         assertEquals(MessageFamily.PURCHASE, result.event.messageFamily)
-        assertEquals(Money.of("250.00", Currency.SAR), result.event.amount)
+        assertEquals(Money.of("180.00", Currency.SAR), result.event.amount)
         assertEquals("4821", result.event.cardRef?.last4)
         assertEquals("barq", result.event.merchant)
         assertNull(result.event.sourceAccountRef)
-        assertEquals(LocalDateTime.parse("2026-12-18T11:15"), result.details.occurredAtLocal)
+        assertEquals(LocalDateTime.parse("2026-12-03T21:40"), result.details.occurredAtLocal)
     }
 
     @Test
@@ -287,5 +287,11 @@ class AlJaziraLabelledLayoutTest {
     fun visaBalanceTransfer_withAnotherTransferCue_isNotPosted() = senders.forEach { sender ->
         val result = parse(visaBalanceTransfer + "\nحوالة صادرة", sender)
         assertFalse("a second transfer cue still conflicts: $result", result is ParseResult.Success)
+    }
+
+    @Test
+    fun purchaseWithAFromLine_keepsItsMerchant_fromIsAPayeeOnlyUnderTheTopUpTitle() = senders.forEach { sender ->
+        val result = success("شراء عبر الانترنت\nبطاقة ائتمانية: 4821\nبمبلغ: 40.00 SAR\nلدى: TEST SHOP\nمن خلال: Apple Pay\nفي: 10:00 01-12-2026", sender)
+        assertEquals("TEST SHOP", result.event.merchant)
     }
 }
