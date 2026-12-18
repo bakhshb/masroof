@@ -44,7 +44,8 @@
                   "شراء",
                   "purchase",
                   "credit card purchase",
-                  "debit card purchase"
+                  "debit card purchase",
+                  "تحويل رصيد فيزا"
                 ],
                 "excludes": [
                   "ضحية الاحتيال",
@@ -169,6 +170,9 @@
                     "online",
                     "internet",
                     "عبر الانترنت"
+                  ],
+                  "transfer.title": [
+                    "تحويل رصيد فيزا"
                   ]
                 }
               }

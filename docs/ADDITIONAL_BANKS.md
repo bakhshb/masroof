@@ -23,6 +23,7 @@ when the message title contains one of the listed phrases:
 - `amount.title`: `<title> ب|بمبلغ 100 SAR` on the first line.
 - `amount.standalone`: a bare `100 SAR` line.
 - `label.suffix`: `value : label` lines (EmiratesNBD fee and financing layouts).
+- `transfer.title`: a listed title whose own transfer word belongs to this family (AlJazira «تحويل رصيد فيزا», a credit-card wallet top-up read as a purchase); only then is «من» a merchant label; any other transfer cue in the message still conflicts.
 - `network.sourceBankRole` / `network.destinationBankRole`: extra bank-name labels.
 
 ## Shared grammar (all banks)

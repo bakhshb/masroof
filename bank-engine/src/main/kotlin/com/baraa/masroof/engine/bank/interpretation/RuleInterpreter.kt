@@ -159,9 +159,15 @@ class RuleInterpreter(schema: BankRuleSchema, private val familyAssist: FamilyAs
         if (family !in INFORMATIONAL && hasUnprovenExecution(source)) problem("EXECUTION_NOT_PROVEN")
         if (hasNoticeContext(source) && family !in setOf(MessageFamily.NON_FINANCIAL, MessageFamily.BALANCE_NOTICE))
             problem("MOVEMENT_NOTICE_CONFLICT", Blocker.CONFLICTING_FACTS)
+        // Opt-in rule capabilities apply only when the message title carries one of the rule's listed phrases.
+        fun titleOptIn(key: String) = matching.flatMap { it.observations[key].orEmpty() }.filter { source.phrase(it).containsMatchIn(title) }
+        // `transfer.title`: a listed title that names a transfer for this family («تحويل رصيد فيزا», a card-paid
+        // wallet top-up) consumes its own transfer word, and «من» names its payee; any other transfer cue still conflicts.
+        val transferTitleSpans = titleOptIn("transfer.title").flatMap { source.phrase(it).findAll(title).map { m -> (lineStart + leading + m.range.first)..(lineStart + leading + m.range.last) }.toList() }
+        fun transferCue(term: String) = source.phrase(term).findAll(source.text).any { m -> transferTitleSpans.none { m.range.first >= it.first && m.range.last <= it.last } }
         if ((family == MessageFamily.TRANSFER_IN && OUTGOING.any(::contains)) ||
             (family == MessageFamily.TRANSFER_OUT && INCOMING.any(::contains)) ||
-            (family !in setOf(MessageFamily.TRANSFER_IN, MessageFamily.TRANSFER_OUT, MessageFamily.UNKNOWN) && TRANSFER_CONTEXT.any(::contains)))
+            (family !in setOf(MessageFamily.TRANSFER_IN, MessageFamily.TRANSFER_OUT, MessageFamily.UNKNOWN) && TRANSFER_CONTEXT.any(::transferCue)))
             problem("TRANSFER_CONTEXT_CONFLICT", Blocker.CONFLICTING_FACTS)
         val supported = family in SUPPORTED
         if (!supported) problem("FAMILY_NOT_IMPLEMENTED", Blocker.UNSUPPORTED_RULE_SCHEMA)
@@ -177,10 +183,10 @@ class RuleInterpreter(schema: BankRuleSchema, private val familyAssist: FamilyAs
                 sets.drop(1).fold(sets.firstOrNull().orEmpty().toSet()) {common,next->common.intersect(next.toSet())}.toList()
             // Built in like TIME_LABELS: stored bank definitions are never rewritten, so common Arabic
             // amount roles (ب١٠٠ريال, بقيمة 100 ريال) must reach existing installs through the engine.
-            else (sets.flatten() + if (field == ExtractionField.AMOUNT) AMOUNT_ROLES else emptyList()).distinct()
+            // A `transfer.title` purchase names its payee after «من» (AlJazira «تحويل رصيد فيزا … من: barq»); only then.
+            else (sets.flatten() + (if (field == ExtractionField.AMOUNT) AMOUNT_ROLES else emptyList()) +
+                if (field == ExtractionField.MERCHANT && transferTitleSpans.isNotEmpty()) TRANSFER_TITLE_PAYEE else emptyList()).distinct()
         }
-        // Opt-in rule capabilities apply only when the message title carries one of the rule's listed phrases.
-        fun titleOptIn(key: String) = matching.flatMap { it.observations[key].orEmpty() }.filter { source.phrase(it).containsMatchIn(title) }
         val suffixLabels = titleOptIn("label.suffix").isNotEmpty()
         val currencies = RoleLineReader(source, mapOf("principalCurrency" to listOf("العملة", "currency")), evidence, roleLabels, suffixLabels)
             .read("principalCurrency")
@@ -267,6 +273,7 @@ class RuleInterpreter(schema: BankRuleSchema, private val familyAssist: FamilyAs
         private val TRANSFER_CONTEXT = INCOMING + OUTGOING + listOf("fund transfer", "حوالة", "تحويل")
         private val SECONDARY = listOf("رسوم:", "available balance", "balance", "الرصيد المتاح", "الرصيد", "due amount", "outstanding balance", "المبلغ المستحق", "fee amount", "مبلغ الرسوم", "tax amount", "مبلغ الضريبة", "minimum amount", "minimum payment", "الحد الادني للسداد", "foreign amount", "المبلغ الاجنبي", "international fee", "رسوم العمليات الدولية")
         private val AMOUNT_ROLES = listOf("ب", "بقيمة", "بمبلغ")
+        private val TRANSFER_TITLE_PAYEE = listOf("من")
         private val AMOUNT = CompiledPatterns.of(MoneyGrammar.VALUE)
         private val AMOUNT_HINT = CompiledPatterns.of("(?<![\\p{N}.,])[0-9][0-9,]*\\.[0-9]{1,2}(?![\\p{N}.])|(?<![\\p{L}\\p{N}_])(?:بمبلغ|بقيمه|بقيمة|مبلغ|amount|of) *:? *[0-9]")
         private val INFORMATIONAL = setOf(MessageFamily.NON_FINANCIAL, MessageFamily.BALANCE_NOTICE)
