@@ -168,9 +168,6 @@ class ReconciliationCharacterizationFixture private constructor(
         )
     }
 
-    suspend fun storedDirections(): Map<String, MoneyDirection?> =
-        parsedRepo.listAll().associate { it.event.id to it.event.direction }
-
     suspend fun seedReviewRequiredPurchase() {
         confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, CORRECTION_CARD))
         persist(
