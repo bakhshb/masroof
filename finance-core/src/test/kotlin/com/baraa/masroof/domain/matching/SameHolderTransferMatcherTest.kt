@@ -85,6 +85,8 @@ class SameHolderTransferMatcherTest {
         assertFalse(TransactionMatcher.compatiblePair(outgoing("SECONDNAME A**"), incoming("SECONDNAME AHMED")))
         assertFalse(TransactionMatcher.compatiblePair(outgoing("FIRST PERSON **"), incoming("FIRST PERSONA OTHER")))
         assertTrue(TransactionMatcher.compatiblePair(outgoing("FIRST PERSON **"), incoming("FIRST PERSON OTHER")))
+        // Eight visible letters in two words are just enough.
+        assertTrue(TransactionMatcher.compatiblePair(outgoing("SARA ALI**"), incoming("SARA ALIYAH")))
     }
 
     @Test

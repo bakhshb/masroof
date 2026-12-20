@@ -107,7 +107,7 @@ class TransactionMatcherTest {
     }
 
     @Test
-    fun matchesIntraBankMovementWithoutSharedReference() {
+    fun matchesIntraBankMovementWithoutSharedReference_onlyBetweenTheSameAccounts() {
         val outgoing = outgoing(
             reference = null,
             source = AccountReference(Bank.BANK_ALJAZIRA, "1001"),
@@ -122,6 +122,13 @@ class TransactionMatcherTest {
         )
 
         assertTrue(TransactionMatcher.compatiblePair(outgoing, incoming))
+        val fromAnotherAccount = incoming(
+            reference = null,
+            source = AccountReference(Bank.BANK_ALJAZIRA, "1009"),
+            destination = AccountReference(Bank.BANK_ALJAZIRA, "2002"),
+            network = BankNetworkType.INTRA_BANK,
+        )
+        assertFalse(TransactionMatcher.compatiblePair(outgoing, fromAnotherAccount))
     }
 
     @Test

@@ -16,6 +16,7 @@ import com.baraa.masroof.domain.model.ReviewKind
 import com.baraa.masroof.domain.model.UserDecision
 import com.baraa.masroof.domain.model.UserDecisionKind
 import java.math.BigDecimal
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -222,6 +223,21 @@ class LedgerProjectorTest {
         )
     }
 
+    /**
+     * in2 makes out and in1 ambiguous, so all three wait. A correction closure keeps in2 out of the upgrade, where out
+     * and in1 are then unique, but the upgrade joins only a posted external or single-leg self-transfer leg: neither
+     * is posted, so they stay pending.
+     */
+    @Test
+    fun theUpgradeNeverPairsTwoLegsThatAreBothUnposted() {
+        val result = project(
+            listOf(intraBank("out", MessageFamily.TRANSFER_OUT), intraBank("in1", MessageFamily.TRANSFER_IN), intraBank("in2", MessageFamily.TRANSFER_IN)),
+            registry = owned, stored = StoredFacts(correctionClosedRawSmsIds = setOf("in2")),
+        )
+        assertEquals(emptyList<LedgerRow>(), result.rows)
+        assertEquals(listOf("in1", "in2", "out"), result.reviewCandidates.map { it.rawSmsId })
+    }
+
     @Test
     fun aFinancingInstallmentRepaysAPreConfirmedLoan_whateverTheOrder() {
         val loan = LoanReference(AJ, LoanType.PERSONAL)
@@ -299,6 +315,54 @@ class LedgerProjectorTest {
         assertEquals(listOf(listOf("a")), result.rows.map { it.rawSmsIds })
         assertEquals(setOf("b"), result.retryRawSmsIds)
         assertEquals(setOf("a"), result.settledRawSmsIds)
+    }
+
+    /** "a" is left to automatic assembly by a later bare decision, but b's pair already linked it: its row conflicts. */
+    @Test
+    fun anAutomaticRowThatConflictsWithADecidedPairIsRetried() {
+        val posted = Instant.parse("2026-07-31T21:00:00Z")
+        val decisions = fold(
+            listOf(
+                UserDecision(
+                    "b", UserDecisionKind.SELF_TRANSFER_PAIR, T0, pairedRawSmsId = "a",
+                    transactionType = FinancialTransactionType.SELF_TRANSFER, occurredAt = posted, occurredAtZone = "UTC",
+                ),
+                UserDecision("a", UserDecisionKind.FINANCIAL_TYPE, T0),
+            ),
+        )
+        val result = project(listOf(purchase("a"), purchase("b")), decisions, owned)
+        assertEquals(listOf(listOf("a", "b")), result.rows.map { it.rawSmsIds })
+        assertEquals(setOf("a"), result.retryRawSmsIds)
+    }
+
+    /**
+     * Legs without an SMS-local time pair on receipt times, inclusive of the window's end, even when their parsed
+     * times lie further apart; the scope of one leg must then reach the other.
+     */
+    @Test
+    fun theScopeReachesALegReceivedExactlyOneWindowLater() {
+        val window = Duration.ofMinutes(10)
+        fun leg(id: String, family: MessageFamily, received: Instant, parsed: Instant) =
+            intraBank(id, family, received).let { it.copy(event = it.event.copy(occurredAt = parsed)) }
+        val events = listOf(
+            leg("out", MessageFamily.TRANSFER_OUT, T0, T0),
+            leg("in", MessageFamily.TRANSFER_IN, T0.plus(window), T0.plus(window).plusSeconds(60)),
+        )
+        assertEquals(listOf(listOf("in", "out")), project(events, registry = owned).rows.map { it.rawSmsIds })
+        assertEquals(setOf("in", "out"), LedgerProjector.scope(listOf("out"), events, emptyMap()))
+    }
+
+    /** A decided pair takes the counterparty of the decision's subject first; a subject leg of zero rebuilds no row. */
+    @Test
+    fun aDecidedPairNamesTheSubjectsCounterparty_andAZeroAmountRebuildsNothing() {
+        val decision = UserDecision(
+            "out", UserDecisionKind.SELF_TRANSFER_PAIR, T0, pairedRawSmsId = "in",
+            transactionType = FinancialTransactionType.SELF_TRANSFER, occurredAt = T0, occurredAtZone = "Asia/Riyadh",
+        )
+        val out = intraBank("out", MessageFamily.TRANSFER_OUT).event.copy(counterparty = "FIRST PERS**")
+        val inn = intraBank("in", MessageFamily.TRANSFER_IN).event.copy(counterparty = "FIRST PERSON")
+        assertEquals("FIRST PERS**", LedgerProjector.decidedRow(decision, listOf(out, inn))?.transaction?.counterparty)
+        assertEquals(null, LedgerProjector.decidedRow(decision, listOf(out.copy(amount = sar("0")), inn)))
     }
 
     /** A backfilled decision of a row with no stored zone rebuilds that row from nothing, still without a zone. */
