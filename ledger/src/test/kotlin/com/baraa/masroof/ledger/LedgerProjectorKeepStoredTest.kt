@@ -434,6 +434,24 @@ class LedgerProjectorKeepStoredTest {
     }
 
     /**
+     * Once the release leaves a merged row with two linked events, a leg stays unless it lies more than the match
+     * window from the row's time: b, exactly ten minutes after it, stays with a1.
+     */
+    @Test
+    fun aLegExactlyOneMatchWindowFromAMergedPairsTimeStays() {
+        val net = BankNetworkType.INTRA_BANK
+        val row = storedRow("a1", "a2", "b", type = FinancialTransactionType.SELF_TRANSFER, zone = "UTC")
+        fun at(seconds: Long, id: String, family: MessageFamily) = T0.plusSeconds(seconds).let {
+            evidence(event(id, family, source = ownedA, destination = ownedB, network = net, occurredAt = it), it)
+        }
+        val result = project(
+            listOf(at(0, "a1", MessageFamily.TRANSFER_OUT), at(86_400 * 30L, "a2", MessageFamily.TRANSFER_OUT), at(600, "b", MessageFamily.TRANSFER_IN)),
+            registry = owned, stored = StoredFacts(rows = listOf(row)),
+        )
+        assertEquals(listOf("a1", "b"), result.rows.firstOrNull { it.transaction.id == row.transaction.id }?.rawSmsIds)
+    }
+
+    /**
      * A merged self-transfer the release leaves with one leg is a posted single-leg self-transfer, and the upgrade
      * joins it with its released counterpart.
      */

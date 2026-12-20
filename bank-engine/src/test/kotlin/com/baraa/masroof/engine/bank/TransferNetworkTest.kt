@@ -102,6 +102,15 @@ class TransferNetworkTest {
         assertEquals(ParseStatus.REVIEW_REQUIRED, parse(body.replace("Remote Bank", "Unknown"), config).status)
     }
 
+    @Test fun aStrayBracketBlocksEvenWhenALabelledRoleNamesTheBank() {
+        val config = schema.copy(network = schema.network.copy(standaloneDestinationBrackets = true))
+        val labelled = "$incoming\nSource bank: Remote Bank"
+        assertEquals(ParseStatus.SUCCESS, parse(labelled, config).status)
+        val stray = parse(labelled.replace("Incoming transfer", "Incoming transfer\n[Remote Bank]"), config)
+        assertEquals(ParseStatus.REVIEW_REQUIRED, stray.status)
+        assertTrue(stray.diagnostics.any { it.code == "UNBOUND_BANK_BRACKET" })
+    }
+
     @Test fun originalArabicEvidenceAndEqualLast4AcrossBanksStayDistinct() {
         val body = "😀\r\nحوالة صادرة\r\nبمبلغ: ١٠٠ SAR\r\nمن حساب: ١٢٣٤\r\nإلى حساب: ١٢٣٤\r\nبنك المستفيد: البنك الآخر\r\n٢٠٢٦-١٠-١٨ ١٣:٠٠"
         val r = parse(body)

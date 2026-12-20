@@ -309,6 +309,19 @@ class TransactionClassifierTest {
         assertFalse(classified.impact.countsAsExpense)
     }
 
+    /** Paying another person's card, or into an account, is not a payment of the user's own card. */
+    @Test
+    fun cardPaymentEvidence_needsTheUsersOwnCardAsDestination() {
+        val externalCard = ResolvedContainerFacts(kind = ContainerKind.CARD, ownership = OwnershipStatus.EXTERNAL)
+        for (destination in listOf(externalCard, ownedAccount)) {
+            val result = TransactionClassifier.classify(
+                ClassificationEvidence(messageFamily = MessageFamily.CARD_PAYMENT, source = ownedAccount, destination = destination),
+            )
+            assertTrue(result is ClassificationResult.NeedsReview, "$destination: $result")
+            assertEquals(listOf("card_payment_family_without_owned_account_to_credit_card_shape"), result.reasons)
+        }
+    }
+
     @Test
     fun transferFamily_requiresKnownCreditTypeForCardPaymentShape() {
         val withoutType = TransactionClassifier.classify(

@@ -1,5 +1,6 @@
 package com.baraa.masroof.core.money
 
+import org.junit.jupiter.api.Assertions.assertDoesNotThrow
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -26,6 +27,15 @@ class MoneyTest {
     fun subtraction_sameCurrency() {
         val result = Money.of("10.00", Currency.SAR) - Money.of("2.50", Currency.SAR)
         assertEquals(Money.of("7.50", Currency.SAR), result)
+        val toZero = assertDoesNotThrow<Money> { Money.of("2.50", Currency.SAR) - Money.of("2.50", Currency.SAR) }
+        assertEquals(Money.zero(Currency.SAR), toZero)
+    }
+
+    @Test
+    fun subtraction_rejectsAnotherCurrency() {
+        assertThrows(IllegalArgumentException::class.java) {
+            Money.of("10.00", Currency.SAR) - Money.of("2.50", Currency.USD)
+        }
     }
 
     @Test

@@ -176,6 +176,28 @@ class PatternFactInterpreterTest {
         assertTrue(pending.diagnostics.any { it.code == "PATTERN_EXECUTION_NOT_PROVEN" })
     }
 
+    @Test fun aTaughtFactThatCannotBeReadBlocksInsteadOfPostingWithoutIt() {
+        fun read(text: String, vararg fields: String, durable: Boolean = true): Interpretation {
+            val p = SavedMessagePattern.fromChoices("taught", bank.value, input.sender, "PURCHASE", text,
+                fields.map { pair -> pair.split("=", limit = 2).let { (field, value) ->
+                    FieldChoice(field, text.indexOf(value), text.indexOf(value) + value.length) } })
+                .copy(factContract = PatternFactContract(MessageFamily.PURCHASE, MoneyDirection.OUTGOING))
+            return PatternFactInterpreter(configuration(p)).interpretRouted(input.copy(body = text, durableSmsReceipt = durable), bank)
+        }
+        val base = "Payment\nAmount:10SAR\nMerchant:Shop"
+        assertEquals(ParseStatus.SUCCESS, read(base, "amount=10SAR", "merchant=Shop").status)
+        listOf(
+            read(base, "amount=10SAR", "merchant=Shop", durable = false) to "PATTERN_RECEIPT_NOT_DURABLE",
+            read("Payment\nMerchant:Shop", "merchant=Shop") to "PATTERN_AMOUNT_MISSING",
+            read("Payment\nAmount:10SAR\nBalance:100", "amount=10SAR", "available_balance=100") to "PATTERN_MONEY_INCOMPLETE",
+            read("Payment\nAmount:10SAR\nCard:1234", "amount=10SAR", "card=1234") to "PATTERN_CARD_REFERENCE_UNRESOLVED",
+            read("Payment\nAmount:10SAR\nDate:15/10/2026", "amount=10SAR", "occurred_at=15/10/2026") to "PATTERN_TIME_INCOMPLETE",
+        ).forEach { (result, code) ->
+            assertEquals(ParseStatus.REVIEW_REQUIRED, result.status, code)
+            assertEquals(listOf(code), result.diagnostics.map { it.code })
+        }
+    }
+
     @Test fun fingerprintsAreOrderIndependentButChangeOnDisableContractSenderAndRestore() {
         val p = pattern().copy(factContract = contract)
         val config = configuration(p, p.copy(id = "second"))
