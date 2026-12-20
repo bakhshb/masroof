@@ -84,8 +84,11 @@ object CreditCardOverviewBuilder {
         val salaryPeriodStart = FinancialPeriodPolicy.toInclusiveStartInstant(salaryPeriod.startDate, zoneId)
         val salaryPeriodLabel = dayMonth.format(salaryPeriod.startDate)
 
-        val latestStatementByCard = snapshotCandidates
-            .filter { it.isStatement && it.updatedAt.isBefore(periodEndExclusive) }
+        // A statement older than the stale floor (a closed or replaced card) sets no due, due date or label.
+        val freshStatements = snapshotCandidates.filter {
+            it.isStatement && it.updatedAt.isBefore(periodEndExclusive) && !it.updatedAt.isBefore(windows.floor)
+        }
+        val latestStatementByCard = freshStatements
             .groupBy { it.cardId }
             .mapValues { (_, candidates) -> candidates.maxBy { it.updatedAt } }
 
@@ -132,9 +135,7 @@ object CreditCardOverviewBuilder {
             )
         }.sortedBy { it.last4 }
 
-        val latestStatement = snapshotCandidates
-            .filter { it.isStatement && it.updatedAt.isBefore(periodEndExclusive) }
-            .maxByOrNull { it.updatedAt }
+        val latestStatement = freshStatements.maxByOrNull { it.updatedAt }
 
         val aggregateStatementLabel = latestStatement?.updatedAt?.let {
             dayMonth.format(it.atZone(zoneId).toLocalDate())

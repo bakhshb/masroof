@@ -134,7 +134,8 @@ object LedgerProjector {
         val occurredAt = decision.occurredAt ?: return null
         if (legs.isEmpty()) return null
         val ids = legs.map { it.rawSmsId }.sorted()
-        val amount = legs.first().amount?.takeIf { it.amount.signum() > 0 } ?: return null
+        if (legs.any { (it.amount?.amount?.signum() ?: 0) <= 0 }) return null
+        val amount = legs.first().amount ?: return null
         val single = FinancialTransaction.fromSingleEvent(
             legs.first(), type, occurredAt, decision.sourceContainerId, decision.destinationContainerId, decision.occurredAtZone,
         )
