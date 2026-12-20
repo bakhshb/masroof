@@ -150,7 +150,8 @@ class CreditCardOverviewBuilderTest {
 
     /**
      * A facility whose cards have only stale statements (a closed card) is left out of the home due total and the
-     * all-paid check; a fresh statement without an outstanding balance still leaves the total unknown.
+     * all-paid check; a fresh statement without an outstanding balance, alone or beside a stale card of the same
+     * facility, still leaves the total unknown.
      */
     @Test
     fun aFacilityWithOnlyStaleStatementsIsLeftOutOfTheHomeDueTotal() {
@@ -167,7 +168,7 @@ class CreditCardOverviewBuilderTest {
         )
         val noDueRecord = ParsedEventRecord(parsedEvent("pe-8332-stmt", noDue, card8332, freshAt, MessageFamily.NON_FINANCIAL),
             statementDetails(null, LocalDate.parse("2026-09-07")))
-        fun facilities(records: List<ParsedEventRecord>) = CreditFacilityOverviewBuilder.build(
+        fun facilities(records: List<ParsedEventRecord>, parentOf8332: String? = null) = CreditFacilityOverviewBuilder.build(
             CreditCardOverviewBuilder.build(
                 salaryPeriod = salaryPeriod,
                 cardTransactions = emptyList(),
@@ -176,9 +177,17 @@ class CreditCardOverviewBuilderTest {
                 zoneId = zone,
             ),
             records.map { record ->
+                val last4 = record.event.cardRef!!.last4!!
+                val role = when {
+                    parentOf8332 == null -> CardRole.STANDALONE
+                    last4 == "8332" -> CardRole.SUPPLEMENTARY
+                    last4 == parentOf8332 -> CardRole.PRIMARY
+                    else -> CardRole.STANDALONE
+                }
                 CardRegistryEntry.forTest(
-                    bank = Bank.BANK_ALJAZIRA, last4 = record.event.cardRef!!.last4!!, ownership = OwnershipStatus.OWNED,
-                    cardType = CardType.CREDIT, cardRole = CardRole.STANDALONE, firstSeenRawSmsId = "sms", lastSeenRawSmsId = "sms",
+                    bank = Bank.BANK_ALJAZIRA, last4 = last4, ownership = OwnershipStatus.OWNED, cardType = CardType.CREDIT,
+                    cardRole = role, parentCardLast4 = parentOf8332.takeIf { last4 == "8332" },
+                    firstSeenRawSmsId = "sms", lastSeenRawSmsId = "sms",
                 )
             },
         )
@@ -191,6 +200,7 @@ class CreditCardOverviewBuilderTest {
         assertEquals(Money.of("0", Currency.SAR), paid.unpaidFacilityDue)
         assertTrue(paid.allFacilityDuesPaid)
         assertNull(facilities(records + noDueRecord).totalFacilityDue)
+        assertNull(facilities(records + noDueRecord, parentOf8332 = "7271").totalFacilityDue)
     }
 
     @Test
