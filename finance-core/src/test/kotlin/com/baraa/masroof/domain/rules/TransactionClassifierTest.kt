@@ -318,6 +318,7 @@ class TransactionClassifierTest {
                 ClassificationEvidence(messageFamily = MessageFamily.CARD_PAYMENT, source = ownedAccount, destination = destination),
             )
             assertTrue(result is ClassificationResult.NeedsReview, "$destination: $result")
+            assertEquals(listOf("card_payment_family_without_owned_account_to_credit_card_shape"), result.reasons)
         }
     }
 
