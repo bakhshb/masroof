@@ -248,4 +248,68 @@ class SelfTransferDeduplicatorTest {
 
     assertEquals(setOf("self", "external-out"), filtered.map { it.id }.toSet())
   }
+
+  @Test
+  fun selfAndExternalOutSharingEvidence_keepOnlyTheSelfTransfer() {
+    val account1 = "account:bank_aljazira:3001"
+    val account2 = "account:bank_aljazira:3002"
+    val selfTransfer = tx(
+      id = "self",
+      type = FinancialTransactionType.SELF_TRANSFER,
+      amount = "2000.00",
+      source = account1,
+      dest = account2,
+      linked = listOf("evt-shared"),
+    )
+    val external = tx(
+      id = "external-out",
+      type = FinancialTransactionType.EXTERNAL_TRANSFER_OUT,
+      amount = "2000.00",
+      source = account1,
+      dest = null,
+      linked = listOf("evt-shared"),
+    )
+
+    val filtered = SelfTransferDeduplicator.filter(listOf(selfTransfer, external), parsedRecords = emptyList())
+
+    assertEquals(listOf("self"), filtered.map { it.id })
+  }
+
+  @Test
+  fun selfTransferToAnotherAccount_doesNotUnhideTheExternalDuplicate() {
+    val account1 = "account:bank_aljazira:3001"
+    val account2 = "account:bank_aljazira:3002"
+    val account3 = "account:bank_aljazira:3003"
+    val selfTransfer = tx(
+      id = "self",
+      type = FinancialTransactionType.SELF_TRANSFER,
+      amount = "2000.00",
+      source = account1,
+      dest = account2,
+      linked = listOf("evt-a"),
+    )
+    val external = tx(
+      id = "external-b",
+      type = FinancialTransactionType.EXTERNAL_TRANSFER_OUT,
+      amount = "2000.00",
+      source = account1,
+      dest = account3,
+      linked = listOf("evt-a", "evt-b"),
+    )
+    val duplicate = tx(
+      id = "external-c",
+      type = FinancialTransactionType.EXTERNAL_TRANSFER_OUT,
+      amount = "2000.00",
+      source = account1,
+      dest = account3,
+      linked = listOf("evt-b"),
+    )
+
+    val filtered = SelfTransferDeduplicator.filter(
+      transactions = listOf(selfTransfer, external, duplicate),
+      parsedRecords = emptyList(),
+    )
+
+    assertEquals(listOf("self", "external-b"), filtered.map { it.id })
+  }
 }

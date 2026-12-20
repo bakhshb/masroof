@@ -183,6 +183,31 @@ class AccountFlowClassifierTest {
     }
 
     @Test
+    fun refund_debitCardSmsOnACardMissingFromTheRegistry_stillCreditsTheLinkedAccount() {
+        val debitCardId = "card:bank_aljazira:2210"
+        val tx = tx("mada-refund", FinancialTransactionType.REFUND, "20", dest = debitCardId, linked = listOf("evt-mada"))
+        val context = AccountFlowClassifier.buildContext(
+            parsedRecords = listOf(
+                parsedRecord(
+                    "evt-mada",
+                    MessageFamily.REFUND,
+                    cardLast4 = "2210",
+                    cardSmsChannel = CardSmsChannel.DEBIT,
+                    direction = MoneyDirection.INCOMING,
+                ),
+            ),
+            primaryCurrency = Currency.SAR,
+            sarEquivalents = emptyMap(),
+        )
+        val linkedOnly = scope.copy(debitCardLinkedAccountIds = mapOf(debitCardId to accountId))
+
+        assertEquals(
+            listOf(FlowAssignment.Income(FlowIncomeCategory.ACCOUNT_REFUND)),
+            AccountFlowClassifier.classify(tx, linkedOnly, context),
+        )
+    }
+
+    @Test
     fun selfTransfer_onOwnedBothSides_emitsInAndOut() {
         val tx = tx(
             "xfer",

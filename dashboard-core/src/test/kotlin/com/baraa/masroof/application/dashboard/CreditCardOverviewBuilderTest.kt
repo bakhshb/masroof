@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.Locale
 
 class CreditCardOverviewBuilderTest {
     private val zone = ZoneId.of("Asia/Riyadh")
@@ -105,6 +106,51 @@ class CreditCardOverviewBuilderTest {
             statementDetails(Money.of("10.00", Currency.SAR), LocalDate.parse("2025-04-01"))))
         val start = CreditCardOverviewBuilder.resolveStatementSpendingStart(records, mapOf(old.id to old), zone, end)
         assertTrue(start.isAfter(Instant.parse("2026-05-01T00:00:00Z")))
+    }
+
+    @Test
+    fun staleOwnStatementDoesNotWidenTheCardsStatementWindow() {
+        val staleAt = Instant.parse("2026-03-05T09:00:00Z")
+        val stale = rawSms("sms-stale", "Synthetic old statement", staleAt)
+        val purchaseAt = Instant.parse("2026-08-20T12:00:00Z")
+        val purchase = rawSms("sms-7271", "Synthetic purchase", purchaseAt)
+        val overview = CreditCardOverviewBuilder.build(
+            salaryPeriod = salaryPeriod,
+            cardTransactions = listOf(
+                cardExpense("tx-april", cardId7271, "30.00", Instant.parse("2026-04-10T12:00:00Z")),
+                cardExpense("tx-august", cardId7271, "20.00", purchaseAt),
+            ),
+            parsedRecords = listOf(
+                ParsedEventRecord(parsedEvent("pe-stale", stale, card7271, staleAt, MessageFamily.NON_FINANCIAL),
+                    statementDetails(Money.of("10.00", Currency.SAR), LocalDate.parse("2026-04-01"))),
+                ParsedEventRecord(parsedEvent("pe-7271", purchase, card7271, purchaseAt), creditPurchaseDetails()),
+            ),
+            rawSmsById = listOf(stale, purchase).associateBy { it.id },
+            zoneId = zone,
+        )
+        assertEquals("20.00", overview.cards.single().statementSpendingNet.amount.toPlainString())
+    }
+
+    @Test
+    fun statementAfterThePeriodDoesNotNameTheAggregateStatementPeriod() {
+        val inPeriodAt = Instant.parse("2026-08-03T09:00:00Z")
+        val inPeriod = rawSms("sms-7271-stmt", "Synthetic statement", inPeriodAt)
+        val laterAt = Instant.parse("2026-09-08T09:00:00Z")
+        val later = rawSms("sms-3478-stmt", "Synthetic later statement", laterAt)
+        val overview = CreditCardOverviewBuilder.build(
+            salaryPeriod = salaryPeriod,
+            cardTransactions = emptyList(),
+            parsedRecords = listOf(
+                ParsedEventRecord(parsedEvent("pe-7271-stmt", inPeriod, card7271, inPeriodAt, MessageFamily.NON_FINANCIAL),
+                    statementDetails(Money.of("10.00", Currency.SAR), LocalDate.parse("2026-09-01"))),
+                ParsedEventRecord(parsedEvent("pe-3478-stmt", later, card3478, laterAt, MessageFamily.NON_FINANCIAL),
+                    statementDetails(Money.of("5.00", Currency.SAR), LocalDate.parse("2026-10-01"))),
+            ),
+            rawSmsById = listOf(inPeriod, later).associateBy { it.id },
+            zoneId = zone,
+            displayLocale = Locale.ENGLISH,
+        )
+        assertEquals("3 August", overview.aggregateStatementPeriodLabel)
     }
 
     @Test

@@ -372,6 +372,27 @@ class TransactionSarEquivalentResolverTest {
     }
 
     @Test
+    fun completePair_addsTheSmsFeeOnlyToAnSmsRate() = runBlocking {
+        val at = riyadh("2026-10-08T10:00")
+        val smsRate = purchase(id = "tx-sms", eventId = "pe-sms", at = at)
+            .copy(appliedExchangeRate = BigDecimal("3.75"), exchangeRateSource = ExchangeRateSource.SMS)
+        val datedRate = purchase(id = "tx-dated", eventId = "pe-dated", at = at)
+            .copy(appliedExchangeRate = BigDecimal("3.75"), exchangeRateSource = ExchangeRateSource.HISTORICAL_MERCHANT)
+        fun withFee(transaction: FinancialTransaction) = record(transaction, rate = null).let {
+            it.copy(details = it.details.copy(internationalFee = Money.of("1.99", Currency.SAR)))
+        }
+
+        val resolved = TransactionSarEquivalentResolver(noMarketRate).resolve(
+            transactions = listOf(smsRate, datedRate),
+            parsedRecords = listOf(withFee(smsRate), withFee(datedRate)),
+            rawSmsById = emptyMap(),
+        )
+
+        assertEquals(Money.of("39.49", Currency.SAR), resolved["tx-sms"]!!.sarAmount)
+        assertEquals(Money.of("37.50", Currency.SAR), resolved["tx-dated"]!!.sarAmount)
+    }
+
+    @Test
     fun marketRate_usesTheBankZoneNotTheHandsetZone() = runBlocking {
         val previous = TimeZone.getDefault()
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
