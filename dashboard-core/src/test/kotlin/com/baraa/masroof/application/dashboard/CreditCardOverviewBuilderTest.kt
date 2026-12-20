@@ -6,11 +6,15 @@ import com.baraa.masroof.domain.ids.FinancialContainerIdFactory
 import com.baraa.masroof.domain.model.AccountReference
 import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.domain.model.CardReference
+import com.baraa.masroof.domain.model.CardRegistryEntry
+import com.baraa.masroof.domain.model.CardRole
+import com.baraa.masroof.domain.model.CardType
 import com.baraa.masroof.domain.model.Confidence
 import com.baraa.masroof.domain.model.FinancialTransaction
 import com.baraa.masroof.domain.model.FinancialTransactionType
 import com.baraa.masroof.domain.model.MessageFamily
 import com.baraa.masroof.domain.model.MoneyDirection
+import com.baraa.masroof.domain.model.OwnershipStatus
 import com.baraa.masroof.domain.model.ParseStatus
 import com.baraa.masroof.domain.model.ParsedEvent
 import com.baraa.masroof.domain.model.RawSms
@@ -19,6 +23,7 @@ import com.baraa.masroof.parsing.model.CardSmsChannel
 import com.baraa.masroof.parsing.model.ParsedEventDetails
 import com.baraa.masroof.parsing.repository.ParsedEventRecord
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -141,6 +146,51 @@ class CreditCardOverviewBuilderTest {
         assertNull(card.snapshot?.dueDate)
         assertEquals(Money.of("14569.09", Currency.SAR), card.snapshot?.availableBalance)
         assertEquals("10 August", overview.aggregateStatementPeriodLabel)
+    }
+
+    /**
+     * A facility whose cards have only stale statements (a closed card) is left out of the home due total and the
+     * all-paid check; a fresh statement without an outstanding balance still leaves the total unknown.
+     */
+    @Test
+    fun aFacilityWithOnlyStaleStatementsIsLeftOutOfTheHomeDueTotal() {
+        val freshAt = Instant.parse("2026-08-10T09:00:00Z")
+        val fresh = rawSms("sms-3478-stmt", "Synthetic statement", freshAt)
+        val staleAt = Instant.parse("2026-03-05T09:00:00Z")
+        val stale = rawSms("sms-7271-stmt", "Synthetic old statement", staleAt)
+        val noDue = rawSms("sms-8332-stmt", "Synthetic statement without a due", freshAt)
+        val records = listOf(
+            ParsedEventRecord(parsedEvent("pe-3478-stmt", fresh, card3478, freshAt, MessageFamily.NON_FINANCIAL),
+                statementDetails(Money.of("1000.00", Currency.SAR), LocalDate.parse("2026-09-07"))),
+            ParsedEventRecord(parsedEvent("pe-7271-stmt", stale, card7271, staleAt, MessageFamily.NON_FINANCIAL),
+                statementDetails(Money.of("10.00", Currency.SAR), LocalDate.parse("2026-04-01"))),
+        )
+        val noDueRecord = ParsedEventRecord(parsedEvent("pe-8332-stmt", noDue, card8332, freshAt, MessageFamily.NON_FINANCIAL),
+            statementDetails(null, LocalDate.parse("2026-09-07")))
+        fun facilities(records: List<ParsedEventRecord>) = CreditFacilityOverviewBuilder.build(
+            CreditCardOverviewBuilder.build(
+                salaryPeriod = salaryPeriod,
+                cardTransactions = emptyList(),
+                parsedRecords = records,
+                rawSmsById = listOf(fresh, stale, noDue).associateBy { it.id },
+                zoneId = zone,
+            ),
+            records.map { record ->
+                CardRegistryEntry.forTest(
+                    bank = Bank.BANK_ALJAZIRA, last4 = record.event.cardRef!!.last4!!, ownership = OwnershipStatus.OWNED,
+                    cardType = CardType.CREDIT, cardRole = CardRole.STANDALONE, firstSeenRawSmsId = "sms", lastSeenRawSmsId = "sms",
+                )
+            },
+        )
+        val overview = facilities(records)
+        assertEquals(Money.of("1000.00", Currency.SAR), overview.totalFacilityDue)
+        assertEquals(Money.of("1000.00", Currency.SAR), overview.unpaidFacilityDue)
+        assertFalse(overview.allFacilityDuesPaid)
+        val paid = overview.withPaidDues(setOf("${Bank.BANK_ALJAZIRA.id}:3478"))
+        assertEquals(Money.of("1000.00", Currency.SAR), paid.totalFacilityDue)
+        assertEquals(Money.of("0", Currency.SAR), paid.unpaidFacilityDue)
+        assertTrue(paid.allFacilityDuesPaid)
+        assertNull(facilities(records + noDueRecord).totalFacilityDue)
     }
 
     @Test

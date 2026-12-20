@@ -364,6 +364,36 @@ class LedgerProjectorTest {
         assertEquals("FIRST PERS**", LedgerProjector.decidedRow(decision, listOf(out, inn))?.transaction?.counterparty)
         assertEquals(null, LedgerProjector.decidedRow(decision, listOf(out.copy(amount = sar("0")), inn)))
         assertEquals(null, LedgerProjector.decidedRow(decision, listOf(out, inn.copy(amount = sar("0")))))
+        assertEquals(null, LedgerProjector.decidedRow(decision, listOf(out, inn.copy(amount = null))))
+    }
+
+    /**
+     * A decided pair refused for a leg of zero sends both its SMS to review; neither is left to automatic matching,
+     * where the subject leg would pair with a third transfer of the same amount.
+     */
+    @Test
+    fun aDecidedPairWithAZeroLegSendsBothLegsToReview() {
+        val decisions = fold(
+            listOf(
+                UserDecision(
+                    "out", UserDecisionKind.SELF_TRANSFER_PAIR, T0, pairedRawSmsId = "in",
+                    transactionType = FinancialTransactionType.SELF_TRANSFER, occurredAt = T0, occurredAtZone = "Asia/Riyadh",
+                ),
+            ),
+        )
+        val zeroIn = intraBank("in", MessageFamily.TRANSFER_IN).let { it.copy(event = it.event.copy(amount = sar("0"))) }
+        val result = project(
+            listOf(intraBank("out", MessageFamily.TRANSFER_OUT), zeroIn, intraBank("other-in", MessageFamily.TRANSFER_IN)),
+            decisions, owned,
+        )
+        assertEquals(emptyList<List<String>>(), result.rows.map { it.rawSmsIds }.filter { "out" in it || "in" in it })
+        assertEquals(
+            listOf(
+                LedgerReviewCandidate("in", ReviewKind.NEEDS_REVIEW, listOf("needs_review")),
+                LedgerReviewCandidate("out", ReviewKind.NEEDS_REVIEW, listOf("needs_review")),
+            ),
+            result.reviewCandidates.filter { it.rawSmsId == "in" || it.rawSmsId == "out" },
+        )
     }
 
     /** A backfilled decision of a row with no stored zone rebuilds that row from nothing, still without a zone. */
