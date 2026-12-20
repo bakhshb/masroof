@@ -352,9 +352,9 @@ class LedgerProjectorTest {
         assertEquals(setOf("in", "out"), LedgerProjector.scope(listOf("out"), events, emptyMap()))
     }
 
-    /** A decided pair takes the counterparty of the decision's subject first; a subject leg of zero rebuilds no row. */
+    /** A decided pair takes the counterparty of the decision's subject first; a leg of zero, either one, rebuilds no row. */
     @Test
-    fun aDecidedPairNamesTheSubjectsCounterparty_andAZeroAmountRebuildsNothing() {
+    fun aDecidedPairNamesTheSubjectsCounterparty_andAZeroAmountOnAnyLegRebuildsNothing() {
         val decision = UserDecision(
             "out", UserDecisionKind.SELF_TRANSFER_PAIR, T0, pairedRawSmsId = "in",
             transactionType = FinancialTransactionType.SELF_TRANSFER, occurredAt = T0, occurredAtZone = "Asia/Riyadh",
@@ -363,6 +363,7 @@ class LedgerProjectorTest {
         val inn = intraBank("in", MessageFamily.TRANSFER_IN).event.copy(counterparty = "FIRST PERSON")
         assertEquals("FIRST PERS**", LedgerProjector.decidedRow(decision, listOf(out, inn))?.transaction?.counterparty)
         assertEquals(null, LedgerProjector.decidedRow(decision, listOf(out.copy(amount = sar("0")), inn)))
+        assertEquals(null, LedgerProjector.decidedRow(decision, listOf(out, inn.copy(amount = sar("0")))))
     }
 
     /** A backfilled decision of a row with no stored zone rebuilds that row from nothing, still without a zone. */

@@ -108,8 +108,13 @@ class CreditCardOverviewBuilderTest {
         assertTrue(start.isAfter(Instant.parse("2026-05-01T00:00:00Z")))
     }
 
+    /**
+     * A statement older than the stale floor (period ends 27 Aug, cycle starts 10 Aug, floor 10 May) neither widens
+     * the card's window nor sets its due, due date or the aggregate statement label; the recent available balance
+     * still shows.
+     */
     @Test
-    fun staleOwnStatementDoesNotWidenTheCardsStatementWindow() {
+    fun staleOwnStatementSetsNeitherTheCardsWindowNorItsDueNorTheStatementLabel() {
         val staleAt = Instant.parse("2026-03-05T09:00:00Z")
         val stale = rawSms("sms-stale", "Synthetic old statement", staleAt)
         val purchaseAt = Instant.parse("2026-08-20T12:00:00Z")
@@ -123,12 +128,19 @@ class CreditCardOverviewBuilderTest {
             parsedRecords = listOf(
                 ParsedEventRecord(parsedEvent("pe-stale", stale, card7271, staleAt, MessageFamily.NON_FINANCIAL),
                     statementDetails(Money.of("10.00", Currency.SAR), LocalDate.parse("2026-04-01"))),
-                ParsedEventRecord(parsedEvent("pe-7271", purchase, card7271, purchaseAt), creditPurchaseDetails()),
+                ParsedEventRecord(parsedEvent("pe-7271", purchase, card7271, purchaseAt),
+                    creditPurchaseDetails(availableBalance = Money.of("14569.09", Currency.SAR))),
             ),
             rawSmsById = listOf(stale, purchase).associateBy { it.id },
             zoneId = zone,
+            displayLocale = Locale.ENGLISH,
         )
-        assertEquals("20.00", overview.cards.single().statementSpendingNet.amount.toPlainString())
+        val card = overview.cards.single()
+        assertEquals("20.00", card.statementSpendingNet.amount.toPlainString())
+        assertNull(card.snapshot?.dueAmount)
+        assertNull(card.snapshot?.dueDate)
+        assertEquals(Money.of("14569.09", Currency.SAR), card.snapshot?.availableBalance)
+        assertEquals("10 August", overview.aggregateStatementPeriodLabel)
     }
 
     @Test
