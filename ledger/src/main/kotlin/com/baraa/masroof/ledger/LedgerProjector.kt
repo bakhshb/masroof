@@ -134,7 +134,7 @@ object LedgerProjector {
         val occurredAt = decision.occurredAt ?: return null
         if (legs.isEmpty()) return null
         val ids = legs.map { it.rawSmsId }.sorted()
-        if (legs.any { (it.amount?.amount?.signum() ?: 0) <= 0 }) return null
+        if (lacksPositiveAmount(legs)) return null
         val amount = legs.first().amount ?: return null
         val single = FinancialTransaction.fromSingleEvent(
             legs.first(), type, occurredAt, decision.sourceContainerId, decision.destinationContainerId, decision.occurredAtZone,
@@ -148,6 +148,10 @@ object LedgerProjector {
         )
         return LedgerRow(transaction, ids)
     }
+
+    /** True when a leg has no amount or one not above zero: [decidedRow] rebuilds no row from such legs. */
+    internal fun lacksPositiveAmount(legs: List<ParsedEvent>): Boolean =
+        legs.any { (it.amount?.amount?.signum() ?: 0) <= 0 }
 
     /**
      * Where every transfer leg [mayPair] accepts for [evidence] lies: its receipt time, its event time, or its
@@ -336,6 +340,8 @@ private class Projection(
             rawSmsId in links -> settled += rawSmsId
             posting != null -> if (!save(posting.transaction, posting.rawSmsIds)) retry += rawSmsId
             decided.outcome?.kind == UserDecisionKind.EXTERNAL_TRANSFER -> settled += rawSmsId
+            // A decided pair refused for a leg without a positive amount goes to review, not to automatic matching.
+            isRefusedPair(decided) -> reviews += LedgerReviewCandidate(rawSmsId, ReviewKind.NEEDS_REVIEW, listOf("needs_review"))
             else -> return true
         }
         return false
@@ -343,8 +349,20 @@ private class Projection(
 
     private fun decidedPosting(decided: EffectiveUserDecisions): LedgerRow? {
         val decision = decided.outcome ?: return null
-        return LedgerProjector.decidedRow(decision, decision.legs().map { byRawSmsId[it]?.event ?: return null })
+        return LedgerProjector.decidedRow(decision, decidedLegs(decision) ?: return null)
     }
+
+    /** A pair decision with its type, time and every leg's evidence, that [LedgerProjector.decidedRow] refuses for an amount. */
+    private fun isRefusedPair(decided: EffectiveUserDecisions): Boolean {
+        val decision = decided.outcome ?: return false
+        if (decision.transactionType == null || decision.occurredAt == null) return false
+        val legs = decidedLegs(decision) ?: return false
+        return legs.size > 1 && LedgerProjector.lacksPositiveAmount(legs)
+    }
+
+    /** The evidence of every leg of [decision], or null when one is missing from the scope. */
+    private fun decidedLegs(decision: UserDecision): List<ParsedEvent>? =
+        decision.legs().map { byRawSmsId[it]?.event ?: return null }
 
     /**
      * The pre-pass that replaces the old in-loop `maybeAutoConfirmLoanOwnership`: an eligible installment paid from

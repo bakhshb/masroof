@@ -85,9 +85,8 @@ object CreditCardOverviewBuilder {
         val salaryPeriodLabel = dayMonth.format(salaryPeriod.startDate)
 
         // A statement older than the stale floor (a closed or replaced card) sets no due, due date or label.
-        val freshStatements = snapshotCandidates.filter {
-            it.isStatement && it.updatedAt.isBefore(periodEndExclusive) && !it.updatedAt.isBefore(windows.floor)
-        }
+        val statements = snapshotCandidates.filter { it.isStatement && it.updatedAt.isBefore(periodEndExclusive) }
+        val freshStatements = statements.filter { !it.updatedAt.isBefore(windows.floor) }
         val latestStatementByCard = freshStatements
             .groupBy { it.cardId }
             .mapValues { (_, candidates) -> candidates.maxBy { it.updatedAt } }
@@ -132,6 +131,7 @@ object CreditCardOverviewBuilder {
                     latestAvailable = latestAvailableByCard[cardId],
                     latestStatement = latestStatementByCard[cardId],
                 ),
+                staleStatementOnly = cardId !in latestStatementByCard && statements.any { it.cardId == cardId },
             )
         }.sortedBy { it.last4 }
 

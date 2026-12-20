@@ -33,6 +33,14 @@ data class CreditFacilityOverview(
 
     val primaryLast4: String get() = primary.last4
 
+    /**
+     * No due only because this facility's statements are all stale (a closed card): no card has a fresh statement and
+     * one has stale ones. The home totals skip it.
+     */
+    val dueIsStale: Boolean
+        get() = facilityDue == null && allCards.any { it.staleStatementOnly } &&
+            allCards.none { it.snapshot?.statementIssuedAt != null }
+
     private val cardContainerIds: Set<String> by lazy {
         allCards.map { FinancialContainerIdFactory.cardId(it.bank, it.last4) }.toSet()
     }
@@ -51,13 +59,17 @@ data class CreditFacilitiesOverview(
 ) {
     val cardCount: Int get() = facilities.sumOf { it.allCards.size } + debitCards.size
 
+    /** The facilities the home due totals count: a facility whose statements are all stale is left out. */
+    private val dueFacilities: List<CreditFacilityOverview>
+        get() = facilities.filterNot { it.dueIsStale }
+
     /** Every facility contributes once. Unknown or mixed-currency dues are not guessed. */
     val totalFacilityDue: Money?
-        get() = sumDues(facilities.distinctBy { it.facilityKey })
+        get() = sumDues(dueFacilities.distinctBy { it.facilityKey })
 
     /** Like [totalFacilityDue], over the facilities whose statement due is not paid yet. */
     val unpaidFacilityDue: Money?
-        get() = facilities.distinctBy { it.facilityKey }.filterNot { it.facilityDuePaid }
+        get() = dueFacilities.distinctBy { it.facilityKey }.filterNot { it.facilityDuePaid }
             .let { unpaid -> if (unpaid.isEmpty()) Money.of("0", currency) else sumDues(unpaid) }
 
     private fun sumDues(distinct: List<CreditFacilityOverview>): Money? {
@@ -70,9 +82,9 @@ data class CreditFacilitiesOverview(
     val hasContent: Boolean
         get() = facilities.isNotEmpty() || debitCards.isNotEmpty()
 
-    /** True only when every facility has a statement due and each one is paid. */
+    /** True only when every counted facility has a statement due and each one is paid. */
     val allFacilityDuesPaid: Boolean
-        get() = facilities.isNotEmpty() && facilities.all { it.facilityDue != null && it.facilityDuePaid }
+        get() = dueFacilities.let { counted -> counted.isNotEmpty() && counted.all { it.facilityDue != null && it.facilityDuePaid } }
 
     fun withPaidDues(paidFacilityKeys: Set<String>): CreditFacilitiesOverview =
         copy(facilities = facilities.map { it.copy(facilityDuePaid = it.facilityKey in paidFacilityKeys) })

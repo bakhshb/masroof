@@ -403,7 +403,7 @@ Why the store equals the old reads: every writer that sets a review's user resol
 | Read | Decision source now |
 |---|---|
 | `TransactionReconciliationService`: skip a non-financial SMS, keep an external transfer, lift the gate for a financial decision, `preservesExplicitUserDecision`, transfer candidates | `outcome` |
-| `TransactionReconciliationService`: an SMS with a posting decision (`UserDecision.posting` columns) and no posted row | rebuilds the user's row from the decision and the effective evidence (`LedgerProjector.decidedRow`); a pair rebuilds one movement for both legs. Only an emptied ledger reaches it: every path that removes a decided row appends a superseding outcome. A rebuilt external transfer or pair still passes the automatic write guard: with stale pattern or inference evidence it is rejected on every pass and stays incomplete |
+| `TransactionReconciliationService`: an SMS with a posting decision (`UserDecision.posting` columns) and no posted row | rebuilds the user's row from the decision and the effective evidence (`LedgerProjector.decidedRow`); a pair rebuilds one movement for both legs, and a pair with a leg whose amount is missing or not above zero rebuilds no row: the projector reports both its SMS as `needs_review` candidates and leaves neither to automatic matching (a review the user already resolved stays resolved, `ReviewItemDao` never reopens one). Only an emptied ledger reaches it: every path that removes a decided row appends a superseding outcome. A rebuilt external transfer or pair still passes the automatic write guard: with stale pattern or inference evidence it is rejected on every pass and stays incomplete |
 | `AutomaticInterpretationWriteGuard` (protected posted SMS, financial decision) | `outcome` |
 | `ProcessingRecovery`, `ProcessingRetryDao`, `ParsedEventDao.markHistoricalIntent`, `PatternEvidenceProtection` (non-financial) | `isNonFinancial` |
 | `ProcessStoredSmsUseCase` reprocessing order, `PendingPatternsWorkflow` bank | `selectedBankId` |
@@ -527,7 +527,10 @@ Entity summaries share one card shell with type-specific facts:
 - Account: calculated inflow/outflow/net movement.
 - Credit: recorded available balance, facility amount due and due date from the same
   statement; supplementary cards share the facility due, counted once in totals. A missing
-  latest date shows as unavailable, never filled from an older statement.
+  latest date shows as unavailable, never filled from an older statement. A statement older
+  than three statement cycles before the current one is stale (a closed or replaced card): it
+  sets no card due, due date or statement label, and a facility whose statements are all stale
+  is left out of the home due total, the unpaid total and the all-paid check.
 - Debit: linked account and net purchases/refunds, with no credit due.
 - Loan: recorded remaining balance, latest installment and its recorded date.
 

@@ -23,6 +23,8 @@ data class CreditCardDashboardRow(
     val salaryPeriodSpendingNet: SignedMoneyAmount,
     val statementPeriodLabel: String?,
     val snapshot: CreditCardBalanceSnapshot?,
+    /** The card has statements in range, all older than the stale floor (a closed or replaced card). */
+    val staleStatementOnly: Boolean = false,
 )
 
 /**
