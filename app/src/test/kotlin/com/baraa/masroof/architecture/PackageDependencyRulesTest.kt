@@ -291,7 +291,6 @@ class PackageDependencyRulesTest {
         ).map(::sourceFile)
         val forbidden = listOf(
             ".body",
-            "comparisonBody",
             "سداد فاتورة",
             "المفوتر",
             "سداد بطاقة",

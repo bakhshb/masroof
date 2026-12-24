@@ -41,6 +41,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import java.math.BigDecimal
+import java.text.Normalizer
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -324,8 +325,10 @@ class AlJaziraFixtureParserTest(private val fixture: AlJaziraFixture) {
             ),
         )
 
-    private fun folded(value: String?): String? =
-        value?.let(com.baraa.masroof.core.text.ArabicTextFolding::foldForComparison)
+    /** A name without the typography [typographyVariants] changes. */
+    private fun folded(value: String?): String? = value?.let {
+        Normalizer.normalize(it, Normalizer.Form.NFKD).replace(Regex("[\\p{Mn}\\p{Cf}\u0640]"), "").replace('ى', 'ي')
+    }
 
     private fun typographyVariants(body: String): List<Pair<String, String>> = listOf(
         "bare_alef" to body.replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا'),
