@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.baraa.masroof.testsupport.putPatterns
 import com.baraa.masroof.application.patterns.MessagePatternsWorkflow
 import com.baraa.masroof.data.patterns.MessagePatternConfigurationCodec
 import com.baraa.masroof.data.patterns.MessagePatternStore
@@ -34,7 +35,7 @@ class MessagePatternBackupTest {
         val store = MessagePatternStore(database)
         val workflow = MessagePatternsWorkflow(store, gate, Dispatchers.Unconfined, appLogService = NoOpAppLog)
         val original = patternArchive("STC", withBindings = true)
-        store.restoreRaw(original)
+        database.putPatterns(original)
         val snapshotReady = CountDownLatch(1)
         val continueExport = CountDownLatch(1)
         val secret = "synthetic-pattern-backup".toCharArray()

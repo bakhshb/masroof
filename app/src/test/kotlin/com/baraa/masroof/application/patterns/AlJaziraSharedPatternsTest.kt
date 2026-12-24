@@ -1,7 +1,8 @@
 package com.baraa.masroof.application.patterns
 
+import com.baraa.masroof.testsupport.patternDocument
+import com.baraa.masroof.testsupport.putPatterns
 import com.baraa.masroof.testsupport.correction
-import com.baraa.masroof.data.patterns.MessagePatternStore
 import com.baraa.masroof.data.room.MasroofDatabase
 import com.baraa.masroof.testsupport.latestCorrectionFor
 import com.baraa.masroof.testsupport.saveCorrection
@@ -93,12 +94,12 @@ class AlJaziraSharedPatternsTest {
     @Test fun loadingInstalledDefinitionsIsReadOnlyInsideAdmittedFinancialWork() = runBlocking {
         fixture { c ->
             val store = c.storage.messagePatternStore
-            val before = store.captureRaw()
+            val before = c.storage.database.patternDocument()
             val generation = store.load().generation
             c.storage.databaseAccessGate.withAccess {
                 assertEquals(generation, c.patterns.messagePatternsWorkflow.load().generation)
             }
-            assertEquals(before, store.captureRaw())
+            assertEquals(before, c.storage.database.patternDocument())
         }
     }
 
@@ -109,7 +110,7 @@ class AlJaziraSharedPatternsTest {
             listOf(FieldChoice("amount", 11, 16)))
         MasroofDatabase.builder(context, MasroofDatabase::class.java, MasroofDatabase.NAME).build().let { seeded ->
             try {
-                MessagePatternStore(seeded).restoreRaw(MessagePatternConfigurationCodec.encode(MessagePatternConfiguration(1,
+                seeded.putPatterns(MessagePatternConfigurationCodec.encode(MessagePatternConfiguration(1,
                     listOf(BankMessagePatterns(bankId, listOf("AlJazira"), "My bank", listOf(taught))))))
             } finally { seeded.close() }
         }
@@ -126,11 +127,11 @@ class AlJaziraSharedPatternsTest {
                 c = AppContainer(context)
                 try {
                     val store = c.storage.messagePatternStore
-                    val before = store.captureRaw()
+                    val before = c.storage.database.patternDocument()
                     val bank = c.patterns.messagePatternsWorkflow.load().banks.single { it.bankId == bankId }
                     assertFalse(bank.currentPatterns.single { it.id == "bank.purchase" }.enabled)
                     assertEquals(2, bank.patterns.count { it.id == "bank.purchase" })
-                    assertEquals(before, store.captureRaw())
+                    assertEquals(before, c.storage.database.patternDocument())
                     assertEquals(store.load(), MessagePatternConfigurationCodec.decode(MessagePatternConfigurationCodec.encode(store.load())))
                 } finally { c.close() }
             }

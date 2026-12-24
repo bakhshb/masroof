@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
+import com.baraa.masroof.testsupport.putPatterns
 import com.baraa.masroof.application.AppContainer
 import com.baraa.masroof.application.interpretation.ModelRefreshWorkflow
 import com.baraa.masroof.application.maintenance.StartupMaintenanceOutcome
@@ -64,7 +65,7 @@ class AlJaziraVisaTopUpUpgradeJourneyTest {
                 // The AlJazira purchase rule as the previous version shipped it, without the «تحويل رصيد فيزا» wording.
                 val store = c.storage.messagePatternStore
                 val stored = store.load()
-                store.restoreRaw(MessagePatternConfigurationCodec.encode(stored.copy(banks = stored.banks.map { bank ->
+                c.storage.database.putPatterns(MessagePatternConfigurationCodec.encode(stored.copy(banks = stored.banks.map { bank ->
                     if (bank.bankId != "BANK_ALJAZIRA") bank else bank.copy(patterns = bank.patterns.map { p ->
                         val profile = p.roleProfile
                         if (p.id != "bank.purchase" || profile == null) p else p.copy(roleProfile = profile.copy(rules = profile.rules.map { r ->

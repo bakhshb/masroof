@@ -1,5 +1,6 @@
 package com.baraa.masroof.application.interpretation
 
+import com.baraa.masroof.testsupport.putPatterns
 import com.baraa.masroof.testsupport.saveCorrection
 import com.baraa.masroof.testsupport.correction
 import android.content.Context
@@ -54,9 +55,9 @@ class AutomaticPatternWriteGuardTest {
             val changed = snapshot.copy(banks = listOf(definition.copy(patterns = definition.patterns.map {
                 if (it.id == purchase.id) it.copy(revision = 2, enabled = false) else it
             })))
-            store.restoreRaw(com.baraa.masroof.data.patterns.MessagePatternConfigurationCodec.encode(changed))
+            db.putPatterns(com.baraa.masroof.data.patterns.MessagePatternConfigurationCodec.encode(changed))
             assertFalse(policy.isCurrent(record))
-            store.restoreRaw(com.baraa.masroof.data.patterns.MessagePatternConfigurationCodec.encode(snapshot))
+            db.putPatterns(com.baraa.masroof.data.patterns.MessagePatternConfigurationCodec.encode(snapshot))
             assertTrue(policy.isCurrent(record))
             // A posted leg survives an unrelated save or a new enabled revision, but not a disable.
             val next = store.saveBank(snapshot.generation, definition.copy(patterns = listOf(purchase.copy(revision = 2))))
@@ -129,7 +130,7 @@ class AutomaticPatternWriteGuardTest {
             val saved = store.load()
             val changed = saved.copy(banks = saved.banks.map { it.copy(patterns = listOf(pattern.copy(
                 factContract = pattern.factContract!!.copy(currency = Currency.USD)))) })
-            gate.withRestore { store.restoreRaw(com.baraa.masroof.data.patterns.MessagePatternConfigurationCodec.encode(changed)) }
+            gate.withRestore { fixtureDatabase.putPatterns(com.baraa.masroof.data.patterns.MessagePatternConfigurationCodec.encode(changed)) }
             var wrote = false
             assertTrue(guard.write(listOf(record)) { wrote = true; FinancialTransactionSaveResult.Saved } is FinancialTransactionSaveResult.Conflict)
             gate.withRestore { fixtureDatabase.writePatternRow("{broken") }

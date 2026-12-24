@@ -1,5 +1,6 @@
 package com.baraa.masroof.application.patterns
 
+import com.baraa.masroof.testsupport.clearPatterns
 import com.baraa.masroof.testsupport.withPatternDatabase
 import com.baraa.masroof.testsupport.bundledPatterns
 import com.baraa.masroof.data.patterns.MessagePatternConfigurationCodec
@@ -92,7 +93,7 @@ class StcBundledPatternsTest {
             assertEquals(seeded, workflow.load())
             workflow.setEnabled(1, "BANK_STC", "stc-qattah", false)
             assertFalse(workflow.load().banks.single().currentPatterns.single { it.id == "stc-qattah" }.enabled)
-            store.restoreRaw(null)
+            db.clearPatterns()
             store.saveBank(0, BankMessagePatterns("USER_STC", listOf("STC Bank"), "My bank"))
             assertEquals(listOf("USER_STC"), workflow.load().banks.map { it.bankId })
             assertEquals(1L, store.load().generation)
