@@ -22,11 +22,15 @@ import com.baraa.masroof.domain.model.TransferOwnershipType
 import com.baraa.masroof.parsing.fixtures.AlJaziraFixture
 import com.baraa.masroof.parsing.fixtures.AlJaziraFixtureLoader
 import com.baraa.masroof.parsing.detector.BankDetector
+import com.baraa.masroof.parsing.finalize.ParseFinalizer
+import com.baraa.masroof.parsing.model.AmountCandidate
+import com.baraa.masroof.parsing.model.AmountSourceKind
 import com.baraa.masroof.parsing.model.BankDetectionResult
 import com.baraa.masroof.parsing.model.ParseResult
 import com.baraa.masroof.domain.model.LoanType
 import com.baraa.masroof.parsing.model.CardSmsChannel
 import com.baraa.masroof.parsing.model.ParsedEventDetails
+import com.baraa.masroof.parsing.model.ParsedEventDraft
 import com.baraa.masroof.parsing.model.SmsParseInput
 import com.baraa.masroof.parsing.validator.AutomaticUsePolicy
 import com.baraa.masroof.parsing.validator.DefaultParsedEventValidator
@@ -220,12 +224,12 @@ class AlJaziraFixtureParserTest(private val fixture: AlJaziraFixture) {
 
     @Test
     fun validationFirewall_appliesStricterConfidencePolicy() {
-        val strict = pipelineWith(DefaultParsedEventValidator(AutomaticUsePolicy(minFinancialConfidence = 0.99)))
+        val strict = DefaultParsedEventValidator(AutomaticUsePolicy(minFinancialConfidence = 0.99))
         val baseline = pipeline.parse(input())
         if (baseline is ParseResult.Success && baseline.event.confidence.score >= 0.99) {
-            assertEquals(unpack(baseline), unpack(strict.parse(input())))
+            assertEquals(unpack(baseline), unpack(finalizedWith(strict)))
         } else {
-            assertFirewall(strict.parse(input()), blockingCode = "V-012")
+            assertFirewall(finalizedWith(strict), blockingCode = "V-012")
         }
     }
 
@@ -233,8 +237,7 @@ class AlJaziraFixtureParserTest(private val fixture: AlJaziraFixture) {
     fun validationFirewall_blocksDatedSuccessWhenSmsTimeIsImplausible() {
         assumeTrue("${fixture.id} has no SMS time", fixture.expected.occurredAt != null)
         val clockBeforeSms = Clock.fixed(Instant.parse("2020-01-01T00:00:00Z"), ZoneOffset.UTC)
-        val pipeline = pipelineWith(DefaultParsedEventValidator(clock = clockBeforeSms))
-        assertFirewall(pipeline.parse(input()), blockingCode = "V-015")
+        assertFirewall(finalizedWith(DefaultParsedEventValidator(clock = clockBeforeSms)), blockingCode = "V-015")
     }
 
     /** SUCCESS fixtures must become REVIEW_REQUIRED (same facts); other outcomes must not change. */
@@ -253,9 +256,33 @@ class AlJaziraFixtureParserTest(private val fixture: AlJaziraFixture) {
         assertEquals(fixture.id, (baseline as ParseResult.Success).event.copy(parseStatus = ParseStatus.REVIEW_REQUIRED), event)
     }
 
-    private fun pipelineWith(validator: DefaultParsedEventValidator) = EngineFixtureParser(
-        validator = validator,
-    )
+    /** The facts the production pipeline reads from this fixture, finalized again behind [validator]. */
+    private fun finalizedWith(validator: DefaultParsedEventValidator): ParseResult {
+        val (parsed, details) = unpack(pipeline.parse(input()))
+        val event = requireNotNull(parsed) { "${fixture.id} produced no event" }
+        val selected = event.amount?.let { AmountCandidate(it, "fixture", AmountSourceKind.TRANSACTION_AMOUNT) }
+        val draft = ParsedEventDraft(
+            rawSmsId = event.rawSmsId,
+            bank = event.bank,
+            messageFamily = event.messageFamily,
+            direction = event.direction,
+            amount = event.amount,
+            purchaseChannel = event.purchaseChannel,
+            sourceAccountRef = event.sourceAccountRef,
+            destinationAccountRef = event.destinationAccountRef,
+            cardRef = event.cardRef,
+            merchant = event.merchant,
+            counterparty = event.counterparty,
+            occurredAt = event.occurredAt,
+            bankNetworkType = event.bankNetworkType,
+            confidence = event.confidence,
+            parseStatus = event.parseStatus,
+            details = details ?: ParsedEventDetails(),
+            amountCandidates = listOfNotNull(selected),
+            selectedAmount = selected,
+        )
+        return ParseFinalizer(validator).finalize(draft, event.id)
+    }
 
     private fun input() = SmsParseInput(
         rawSmsId = fixture.id,

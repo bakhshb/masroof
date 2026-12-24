@@ -25,7 +25,7 @@ class InterpretationContractTest {
         }
         val unresolved = Interpretation("sms-1", version, null, Facts(MessageFamily.UNKNOWN),
             ParseStatus.REVIEW_REQUIRED, null, emptyList(),
-            setOf(Blocker.AMBIGUOUS_BANK, Blocker.UNKNOWN_FAMILY))
+            setOf(Blocker.UNKNOWN_BANK, Blocker.UNKNOWN_FAMILY))
         assertEquals(2, unresolved.blockers.size)
     }
 }

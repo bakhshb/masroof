@@ -148,6 +148,34 @@ class PatternProcessingMilestoneTest {
         }
     }
 
+    @Test fun approvalReadsEverySpellingOfACardOrAccountReferenceAsTheSameDigits() = runBlocking {
+        fixture { c ->
+            val w = c.patterns.messagePatternsWorkflow
+            val bankId = "SPELLING_BANK"
+            w.addBank(w.catalog().generation, "Spelling bank", "SpellingBank", bankId)
+            val card = requireNotNull(c.storage.cardRegistryRepository.get(c.dashboard.settingsRegistryWorkflow.addCard(bankId, "8219", null,
+                CardConfiguration(CardNetwork.VISA, CardType.CREDIT, CardRole.STANDALONE))))
+            fun purchase(card: String) = "Purchase\nCard: $card\nAmount:10SAR\nMerchant:SHOP\nAt:2026-10-15 12:30"
+            val taughtBody = purchase("*8219")
+            w.saveTeaching(w.teach(w.catalog().generation, bankId, "SpellingBank", PatternOperation.PURCHASE, taughtBody,
+                bindings(taughtBody, listOf("card" to "*8219", "amount" to "10SAR", "merchant" to "SHOP", "occurred_at" to "2026-10-15 12:30"))))
+            val patternId = w.catalog().banks.single { it.bankId == bankId }.currentPatterns.single().id
+            val cards = listOf("*8219", "**\u0668\u0662\u0661\u0669", "\u06F8\u06F2\u06F1\u06F9", "XX8219", "(8219)", "8219**", "\u200F8219\u200E", "82\u064019")
+            assertEquals(cards.associateWith { "8219" }, cards.associateWith { spelling -> runCatching {
+                w.previewFinancial(w.catalog().generation, bankId, patternId, PatternOperation.PURCHASE,
+                    null, purchase(spelling), null, emptySet(), cardId = card.id).cardLast4
+            }.getOrElse { it.toString() } })
+
+            val account = w.confirmPatternAccount("BANK_STC", "4321")
+            val references = listOf("321", "\u0663\u0662\u0661", "\u200F321")
+            assertEquals(references.associateWith { "321" }, references.associateWith { spelling -> runCatching {
+                w.previewFinancial(w.load().generation, "BANK_STC", "stc-internal-in", PatternOperation.TRANSFER_IN,
+                    account.id, incoming.replace("Acc:321", "Acc:$spelling"), "account_reference", emptySet())
+                    .pattern.factContract!!.accountBindings.single().observedValue
+            }.getOrElse { it.toString() } })
+        }
+    }
+
     @Test fun manualStcCardLearnsAPurchasePatternWithAMaskedCardNumber() = runBlocking {
         fixture { c ->
             val w = c.patterns.messagePatternsWorkflow

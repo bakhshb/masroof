@@ -36,7 +36,6 @@ import com.baraa.masroof.domain.model.ReviewStatus
 import com.baraa.masroof.testsupport.correction
 import com.baraa.masroof.domain.ownership.OwnershipResolver
 import com.baraa.masroof.domain.repository.NoOpLoanRegistryRepository
-import com.baraa.masroof.parsing.model.ParseResult
 import com.baraa.masroof.testsupport.SmsParseGateway
 import com.baraa.masroof.sms.hash.SmsBodyHasher
 import com.baraa.masroof.sms.time.InstantClock
@@ -130,9 +129,10 @@ class StoredSmsReprocessorTest {
 
     @Test
     fun previouslyUnsupported_recoversAndAutoResolvesIngestionReview() = runBlocking {
+        // As an older version stored it: the evidence and a direct review, no parsed event.
         val raw = purchase("android-sms:was-unsupported")
-        val unsupported = useCase(SmsParseGateway { ParseResult.Unsupported("old_parser") })
-        assertTrue(unsupported.ingest(raw) is SmsIngestionResult.Unsupported)
+        rawRepo.insertIfAbsent(raw)
+        ingestionReviews.requireReview(raw.id, IngestionReviewService.REASON_UNSUPPORTED_FORMAT)
         assertEquals(ReviewStatus.REQUIRED, reviewRepo.findByRawSmsId(raw.id)!!.status)
 
         reprocessor(EngineFixtureParser()).reprocessAll()

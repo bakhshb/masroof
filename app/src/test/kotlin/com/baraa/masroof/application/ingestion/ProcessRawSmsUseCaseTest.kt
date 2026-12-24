@@ -636,10 +636,7 @@ class ProcessRawSmsUseCaseTest {
     @Test
     fun directIngestionReview_survivesFullReconcileRefresh() = runBlocking {
         val reviewRepo = com.baraa.masroof.data.repository.RoomReviewRepository(db.reviewItemDao())
-        val svc = reviewingUseCase(
-            SmsParseGateway { com.baraa.masroof.parsing.model.ParseResult.Unsupported("unsupported_test") },
-            reviewRepo,
-        )
+        val svc = reviewingUseCase(SmsParseGateway { throw IllegalStateException("boom") }, reviewRepo)
         val raw = aljaziraPurchase(id = "android-sms:survive", deviceId = "survive")
         svc.ingest(raw)
         val accounts = RoomAccountRegistryRepository.from(db)
@@ -656,7 +653,7 @@ class ProcessRawSmsUseCaseTest {
         )
         ReviewQueueUpdater(reviewRepo, ftRepo, InstantClock.System)
             .applyReport(reconciliation.reconcileStoredEventsDetailed())
-        assertDirectReview(reviewRepo, raw.id, "unsupported_bank_message_format")
+        assertDirectReview(reviewRepo, raw.id, "processing_error")
     }
 
     @Test
@@ -797,7 +794,7 @@ class ProcessRawSmsUseCaseTest {
         val reasons = reviewRepo.findByRawSmsId(raw.id)!!.reasons
         assertTrue(reasons.contains(ExplicitBankSelection.REASON_AMBIGUOUS_BANK_ROUTE))
         assertEquals(lookalike.bank.id, com.baraa.masroof.data.repository.RoomUserDecisionRepository(db).effectiveFor(raw.id).selectedBankId)
-        assertTrue(reasons.contains("unsupported_bank_message_format"))
+        assertTrue(reasons.contains("processing_error"))
     }
 
     @Test

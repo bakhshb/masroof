@@ -60,7 +60,7 @@ class ObservationRulesTest {
         listOf("Card type: credit\nCard type: debit", "Card type: unknown", "Purchase channel: online\nChannel: pos",
             "Channel: unsupported", "Loan type: auto", "Income type: salary", "Card type=credit").forEach { role ->
             val r = parse("$purchase\n$role")
-            assertEquals(ParseStatus.REVIEW_REQUIRED, r.status, role); assertNull(r.facts.executionState)
+            assertEquals(ParseStatus.REVIEW_REQUIRED, r.status, role); assertTrue(r.blockers.isNotEmpty(), role)
         }
         assertEquals(ParseStatus.REVIEW_REQUIRED, parse("$loan\nLoan type: auto\nLoan type: personal").status)
         assertEquals(ParseStatus.REVIEW_REQUIRED, parse("$incoming\nCard type: credit").status)

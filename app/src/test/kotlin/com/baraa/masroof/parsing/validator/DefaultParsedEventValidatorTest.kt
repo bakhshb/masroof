@@ -189,6 +189,20 @@ class DefaultParsedEventValidatorTest {
     }
 
     @Test
+    fun amountWithoutSelectedEvidence_isV006() {
+        assertBlocked(validPurchase().copy(selectedAmount = null), "V-006")
+        assertTrue(finalizer.finalize(validPurchase().copy(selectedAmount = null), "evt-1") is ParseResult.ReviewRequired)
+    }
+
+    @Test
+    fun amountWithUnprovenEvidence_isV006() {
+        val unproven = AmountCandidate(Money.of("51.99", Currency.SAR), "engine:unproven-amount", AmountSourceKind.OTHER)
+        val draft = validPurchase().copy(amountCandidates = listOf(unproven), selectedAmount = unproven)
+        assertBlocked(draft, "V-006")
+        assertTrue(finalizer.finalize(draft, "evt-1") is ParseResult.ReviewRequired)
+    }
+
+    @Test
     fun finalizer_neverEmitsSuccessWithValidationErrors_andKeepsEventVisible() {
         val blocked = listOf(
             validPurchase().copy(direction = MoneyDirection.INCOMING),
