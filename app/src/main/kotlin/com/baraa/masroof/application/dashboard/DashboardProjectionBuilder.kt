@@ -119,10 +119,7 @@ class DashboardProjectionBuilder(
             rawSmsById = evidence.rawSmsById,
             primaryCurrency = primaryCurrency,
         )
-        val displayedTransactions = SelfTransferDeduplicator.filter(
-            transactions = AppliedExchangeRateSyncer.applyInMemory(enrichedTransactions, sarResolutions),
-            parsedRecords = evidence.parsedRecords,
-        )
+        val displayedTransactions = AppliedExchangeRateSyncer.applyInMemory(enrichedTransactions, sarResolutions)
         val ownedAccounts = accountRegistryRepository.listAll()
             .filter { it.bank != Bank.UNKNOWN && it.ownership == OwnershipStatus.OWNED }
         return DashboardProjectionContext(
