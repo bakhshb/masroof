@@ -22,7 +22,6 @@ object AppLogFormatting {
             append(" parsed=${result.parsed}")
             append(" review=${result.reviewRequired}")
             append(" non_financial=${result.nonFinancial}")
-            append(" unsupported=${result.unsupported}")
             append(" not_relevant=${result.notRelevant}")
             append(" skipped=${result.skippedMalformed}")
             append(" failed=${result.failed}")

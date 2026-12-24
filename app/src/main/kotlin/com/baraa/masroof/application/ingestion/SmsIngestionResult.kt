@@ -2,7 +2,6 @@ package com.baraa.masroof.application.ingestion
 
 import com.baraa.masroof.domain.model.ParsedEvent
 import com.baraa.masroof.parsing.model.ParsedEventDetails
-import com.baraa.masroof.parsing.validator.ValidationFinding
 
 /**
  * Correctness-blocking work after a ParsedEvent is already durable.
@@ -16,11 +15,11 @@ enum class DerivedProcessingStage {
 
 /**
  * Explicit outcome of ingesting one [com.baraa.masroof.domain.model.RawSms] / provider SMS.
- * Expected duplicate / unsupported cases are not exceptions.
+ * Expected duplicate / unrecognized cases are not exceptions.
  *
  * Recognized-bank outcomes without an automatically usable ParsedEvent
- * ([Unsupported], [Invalid], [ReviewRequired] with `event == null`, and [Failed]
- * after RawSms persistence) are backed by a durable REQUIRED review row keyed by
+ * ([ReviewRequired] with `event == null`, and [Failed] after RawSms persistence)
+ * are backed by a durable REQUIRED review row keyed by
  * rawSmsId (see [com.baraa.masroof.application.review.IngestionReviewService]).
  */
 sealed interface SmsIngestionResult {
@@ -54,6 +53,7 @@ sealed interface SmsIngestionResult {
 
     data class ReviewRequired(
         val rawSmsId: String,
+        /** Null only when the bank route is held for review, so nothing was parsed. */
         val event: ParsedEvent?,
         val details: ParsedEventDetails,
         val reasons: List<String>,
@@ -61,20 +61,9 @@ sealed interface SmsIngestionResult {
 
     data class NonFinancial(
         val rawSmsId: String,
-        val event: ParsedEvent?,
+        val event: ParsedEvent,
         val details: ParsedEventDetails,
         val reason: String,
-    ) : SmsIngestionResult
-
-    /** Recognized bank, unsupported format. [rawSmsId] is the persisted evidence row. */
-    data class Unsupported(
-        val rawSmsId: String?,
-        val reason: String,
-    ) : SmsIngestionResult
-
-    data class Invalid(
-        val rawSmsId: String,
-        val findings: List<ValidationFinding>,
     ) : SmsIngestionResult
 
     /**

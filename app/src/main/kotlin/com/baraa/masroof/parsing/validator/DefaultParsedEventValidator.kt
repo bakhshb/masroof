@@ -38,7 +38,7 @@ class DefaultParsedEventValidator(
         val findings = mutableListOf<ValidationFinding>()
         val family = draft.messageFamily
 
-        if (family != null && family.isFinancialFamily) {
+        if (family.isFinancialFamily) {
             findings += validateFinancialStructure(draft, family)
         }
 
@@ -81,8 +81,8 @@ class DefaultParsedEventValidator(
             findings += finding("V-011", "Direction $direction is inconsistent with family $family (expected $allowed)")
         }
 
-        val score = draft.confidence?.score
-        if (score != null && score < policy.minFinancialConfidence) {
+        val score = draft.confidence.score
+        if (score < policy.minFinancialConfidence) {
             findings += finding(
                 "V-012",
                 "Classification confidence $score is below the automatic-use minimum ${policy.minFinancialConfidence}",
@@ -114,13 +114,13 @@ class DefaultParsedEventValidator(
         }
     }
 
-    private fun validateConflictingFacts(draft: ParsedEventDraft, family: MessageFamily?): List<ValidationFinding> {
+    private fun validateConflictingFacts(draft: ParsedEventDraft, family: MessageFamily): List<ValidationFinding> {
         val findings = mutableListOf<ValidationFinding>()
         val source = draft.sourceAccountRef
         if (source?.maskedNumber != null && source == draft.destinationAccountRef) {
             findings += finding("V-016", "Source and destination are the same account reference")
         }
-        if (draft.purchaseChannel != null && family != null && family != MessageFamily.PURCHASE) {
+        if (draft.purchaseChannel != null && family != MessageFamily.PURCHASE) {
             findings += finding("V-017", "Purchase channel ${draft.purchaseChannel} conflicts with family $family")
         }
         return findings

@@ -1,11 +1,9 @@
 package com.baraa.masroof.bank.contract
 
-import com.baraa.masroof.testsupport.eventOrNull
 import com.baraa.masroof.bank.BankSmsAdapter
 import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.domain.model.MessageFamily
 import com.baraa.masroof.domain.model.ParseStatus
-import com.baraa.masroof.domain.model.ParsedEvent
 import com.baraa.masroof.parsing.model.BankDetectionResult
 import com.baraa.masroof.parsing.model.ParseResult
 import com.baraa.masroof.parsing.model.SmsParseInput
@@ -92,8 +90,6 @@ object BankSmsAdapterContract {
             ),
         )
 
-    fun parsedEvent(result: ParseResult): ParsedEvent? = result.eventOrNull()
-
     private fun verifyFixtureCoverage(adapter: BankSmsAdapter, samples: BankSmsAdapterContractSamples) {
         val bank = adapter.bank.id
         assertTrue("$bank: at least one positive sender sample", samples.positiveSenders.isNotEmpty())
@@ -144,7 +140,7 @@ object BankSmsAdapterContract {
             "${sms.label}: non-financial sample must stay non-financial, got $result",
             result is ParseResult.NonFinancial,
         )
-        parsedEvent(result)?.let { event ->
+        result.event.let { event ->
             assertEquals(sms.label, adapter.bank, event.bank)
             assertEquals(sms.label, ParseStatus.NON_FINANCIAL, event.parseStatus)
         }
@@ -156,7 +152,7 @@ object BankSmsAdapterContract {
             "${sms.label}: unsupported/ambiguous sample must not produce automatic financial output, got $result",
             result is ParseResult.Success,
         )
-        parsedEvent(result)?.let { event ->
+        result.event.let { event ->
             assertEquals(sms.label, adapter.bank, event.bank)
             assertTrue(
                 "${sms.label}: event must not be automation-eligible, was ${event.parseStatus}",
@@ -167,7 +163,7 @@ object BankSmsAdapterContract {
 
     private fun verifyArbitraryInputStaysInBank(adapter: BankSmsAdapter) {
         val result = parse(adapter, ContractSms("arbitrary", "contract-sender", "contract body"))
-        parsedEvent(result)?.let { event ->
+        result.event.let { event ->
             assertEquals("parsed event bank must equal adapter bank", adapter.bank, event.bank)
         }
         assertFalse("arbitrary text must not parse SUCCESS", result is ParseResult.Success)

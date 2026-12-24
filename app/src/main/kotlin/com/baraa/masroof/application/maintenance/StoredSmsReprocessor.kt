@@ -10,8 +10,8 @@ import com.baraa.masroof.domain.repository.RawSmsRepository
 
 /**
  * Bulk parser refresh driven by stored RawSms evidence (not by existing
- * ParsedEvent rows), so messages that previously ended Unsupported / Invalid /
- * failed are retried after parser improvements.
+ * ParsedEvent rows), so messages that previously ended without a ParsedEvent
+ * are retried after parser improvements.
  *
  * Each row goes through [ProcessRawSmsUseCase.reparseAndStore], which replaces the
  * ParsedEvent keyed by rawSmsId without duplicating RawSms and deliberately skips

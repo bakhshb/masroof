@@ -8,9 +8,8 @@ import com.baraa.masroof.sms.time.InstantClock
 
 /**
  * Durable review rows for recognized-bank RawSms that ingestion could not turn
- * into an automatically usable ParsedEvent (Unsupported, Invalid, ReviewRequired
- * without an event, an ambiguous bank route, or a processing failure after RawSms
- * persistence).
+ * into a ParsedEvent (an ambiguous or suspected bank route, or a processing
+ * failure after RawSms persistence). Older rows may hold other reasons.
  *
  * Keyed by rawSmsId like every other review; RESOLVED rows are never reopened.
  * Never parses text or assembles transactions. Reconciliation only
@@ -30,9 +29,6 @@ class IngestionReviewService(
         )
 
     companion object {
-        const val REASON_UNSUPPORTED_FORMAT = "unsupported_bank_message_format"
-        const val REASON_INVALID_PARSED_EVENT = "invalid_parsed_event"
-        const val REASON_PARSE_REVIEW_REQUIRED = "parse_review_required"
         const val REASON_PROCESSING_ERROR = "processing_error"
         const val REASON_AMBIGUOUS_BANK_ROUTE = ExplicitBankSelection.REASON_AMBIGUOUS_BANK_ROUTE
         const val REASON_SUSPECTED_BANK = ExplicitBankSelection.REASON_SUSPECTED_BANK

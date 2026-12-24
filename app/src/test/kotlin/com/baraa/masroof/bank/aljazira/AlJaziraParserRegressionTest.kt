@@ -148,9 +148,9 @@ class AlJaziraParserRegressionTest {
         )
         assertTrue(result is ParseResult.NonFinancial)
         val nf = result as ParseResult.NonFinancial
-        assertEquals(MessageFamily.OTP, nf.event?.messageFamily)
-        assertEquals(ParseStatus.NON_FINANCIAL, nf.event?.parseStatus)
-        assertNull(nf.event?.amount)
+        assertEquals(MessageFamily.OTP, nf.event.messageFamily)
+        assertEquals(ParseStatus.NON_FINANCIAL, nf.event.parseStatus)
+        assertNull(nf.event.amount)
     }
 
     @Test
@@ -275,9 +275,9 @@ class AlJaziraParserRegressionTest {
         )
         assertTrue(result is ParseResult.NonFinancial)
         val nf = result as ParseResult.NonFinancial
-        assertEquals(MessageFamily.OTP, nf.event?.messageFamily)
-        assertEquals(ParseStatus.NON_FINANCIAL, nf.event?.parseStatus)
-        assertNull(nf.event?.amount)
+        assertEquals(MessageFamily.OTP, nf.event.messageFamily)
+        assertEquals(ParseStatus.NON_FINANCIAL, nf.event.parseStatus)
+        assertNull(nf.event.amount)
     }
 
     @Test
@@ -331,8 +331,8 @@ class AlJaziraParserRegressionTest {
         )
         assertTrue(result is ParseResult.NonFinancial)
         val nf = result as ParseResult.NonFinancial
-        assertEquals(MessageFamily.NON_FINANCIAL, nf.event?.messageFamily)
-        assertNull(nf.event?.amount)
+        assertEquals(MessageFamily.NON_FINANCIAL, nf.event.messageFamily)
+        assertNull(nf.event.amount)
     }
 
     @Test
@@ -349,8 +349,8 @@ class AlJaziraParserRegressionTest {
         )
         assertTrue(result is ParseResult.NonFinancial)
         val nf = result as ParseResult.NonFinancial
-        assertEquals(MessageFamily.NON_FINANCIAL, nf.event?.messageFamily)
-        assertNull(nf.event?.amount)
+        assertEquals(MessageFamily.NON_FINANCIAL, nf.event.messageFamily)
+        assertNull(nf.event.amount)
     }
 
     @Test
@@ -360,9 +360,9 @@ class AlJaziraParserRegressionTest {
         )
         assertTrue(result is ParseResult.NonFinancial)
         val nf = result as ParseResult.NonFinancial
-        assertEquals(MessageFamily.NON_FINANCIAL, nf.event?.messageFamily)
-        assertEquals(ParseStatus.NON_FINANCIAL, nf.event?.parseStatus)
-        assertNull(nf.event?.amount)
+        assertEquals(MessageFamily.NON_FINANCIAL, nf.event.messageFamily)
+        assertEquals(ParseStatus.NON_FINANCIAL, nf.event.parseStatus)
+        assertNull(nf.event.amount)
     }
 
     @Test
@@ -378,9 +378,9 @@ class AlJaziraParserRegressionTest {
         )
         assertTrue(result is ParseResult.NonFinancial)
         val nf = result as ParseResult.NonFinancial
-        assertEquals(MessageFamily.OTP, nf.event?.messageFamily)
-        assertEquals(ParseStatus.NON_FINANCIAL, nf.event?.parseStatus)
-        assertNull(nf.event?.amount)
+        assertEquals(MessageFamily.OTP, nf.event.messageFamily)
+        assertEquals(ParseStatus.NON_FINANCIAL, nf.event.parseStatus)
+        assertNull(nf.event.amount)
     }
 
     @Test
@@ -395,9 +395,9 @@ class AlJaziraParserRegressionTest {
         )
         assertTrue(result is ParseResult.NonFinancial)
         val nf = result as ParseResult.NonFinancial
-        assertEquals(MessageFamily.OTP, nf.event?.messageFamily)
-        assertEquals(ParseStatus.NON_FINANCIAL, nf.event?.parseStatus)
-        assertNull(nf.event?.amount)
+        assertEquals(MessageFamily.OTP, nf.event.messageFamily)
+        assertEquals(ParseStatus.NON_FINANCIAL, nf.event.parseStatus)
+        assertNull(nf.event.amount)
     }
 
     @Test
@@ -413,9 +413,9 @@ class AlJaziraParserRegressionTest {
         )
         assertTrue(result is ParseResult.NonFinancial)
         val nf = result as ParseResult.NonFinancial
-        assertEquals(MessageFamily.OTP, nf.event?.messageFamily)
-        assertEquals(ParseStatus.NON_FINANCIAL, nf.event?.parseStatus)
-        assertNull(nf.event?.amount)
+        assertEquals(MessageFamily.OTP, nf.event.messageFamily)
+        assertEquals(ParseStatus.NON_FINANCIAL, nf.event.parseStatus)
+        assertNull(nf.event.amount)
     }
 
     @Test

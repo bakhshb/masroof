@@ -575,55 +575,6 @@ class ProcessRawSmsUseCaseTest {
     }
 
     @Test
-    fun recognizedBankUnsupported_retainsRawSmsAndCreatesRequiredReview() = runBlocking {
-        val reviewRepo = com.baraa.masroof.data.repository.RoomReviewRepository(db.reviewItemDao())
-        val svc = reviewingUseCase(
-            SmsParseGateway { com.baraa.masroof.parsing.model.ParseResult.Unsupported("unsupported_test") },
-            reviewRepo,
-        )
-        val raw = aljaziraPurchase(id = "android-sms:unsupported", deviceId = "unsupported")
-        val result = svc.ingest(raw)
-        assertTrue(result is SmsIngestionResult.Unsupported)
-        assertEquals(raw, rawRepo.getById(raw.id))
-        assertNull(parsedRepo.findByRawSmsId(raw.id))
-        assertDirectReview(reviewRepo, raw.id, "unsupported_bank_message_format")
-    }
-
-    @Test
-    fun recognizedBankInvalid_retainsRawSmsAndCreatesRequiredReview() = runBlocking {
-        val reviewRepo = com.baraa.masroof.data.repository.RoomReviewRepository(db.reviewItemDao())
-        val svc = reviewingUseCase(
-            SmsParseGateway { com.baraa.masroof.parsing.model.ParseResult.Invalid(findings = emptyList()) },
-            reviewRepo,
-        )
-        val raw = aljaziraPurchase(id = "android-sms:invalid", deviceId = "invalid")
-        assertTrue(svc.ingest(raw) is SmsIngestionResult.Invalid)
-        assertEquals(raw, rawRepo.getById(raw.id))
-        assertDirectReview(reviewRepo, raw.id, "invalid_parsed_event")
-    }
-
-    @Test
-    fun reviewRequiredWithoutEvent_createsRequiredReview() = runBlocking {
-        val reviewRepo = com.baraa.masroof.data.repository.RoomReviewRepository(db.reviewItemDao())
-        val svc = reviewingUseCase(
-            SmsParseGateway {
-                com.baraa.masroof.parsing.model.ParseResult.ReviewRequired(
-                    draft = null,
-                    event = null,
-                    findings = emptyList(),
-                    reasons = listOf("no_event"),
-                )
-            },
-            reviewRepo,
-        )
-        val raw = aljaziraPurchase(id = "android-sms:rr-null", deviceId = "rr-null")
-        val result = svc.ingest(raw)
-        assertTrue(result is SmsIngestionResult.ReviewRequired)
-        assertNull((result as SmsIngestionResult.ReviewRequired).event)
-        assertDirectReview(reviewRepo, raw.id, "parse_review_required")
-    }
-
-    @Test
     fun parserException_afterPersist_createsProcessingErrorReview() = runBlocking {
         val reviewRepo = com.baraa.masroof.data.repository.RoomReviewRepository(db.reviewItemDao())
         val svc = reviewingUseCase(SmsParseGateway { throw IllegalStateException("boom") }, reviewRepo)

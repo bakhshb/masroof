@@ -15,19 +15,11 @@ internal object ParseParity {
                 putAll(fields("event", result.event)); putAll(fields("details", result.details))
                 put("reason", digest(result.reason)); putAll(fields("confidence", result.confidence))
             }
-            is ParseResult.Partial -> {
-                putAll(fields("event", result.event)); putAll(fields("details", result.details))
-                putAll(fields("draft", result.draft)); put("findings", digest(result.findings.map { it.code to it.severity }))
-            }
             is ParseResult.ReviewRequired -> {
                 putAll(fields("event", result.event)); putAll(fields("details", result.details))
                 putAll(fields("draft", result.draft)); put("findings", digest(result.findings.map { it.code to it.severity }))
                 put("reasons", digest(result.reasons))
             }
-            is ParseResult.Invalid -> {
-                putAll(fields("draft", result.draft)); put("findings", digest(result.findings.map { it.code to it.severity }))
-            }
-            is ParseResult.Unsupported -> put("reason", digest(result.reason))
         }
     }.toSortedMap()
 

@@ -215,7 +215,7 @@ class DefaultParsedEventValidatorTest {
             val result = finalizer.finalize(draft, eventId = "evt-1")
             assertTrue("$draft -> $result", result is ParseResult.ReviewRequired)
             result as ParseResult.ReviewRequired
-            assertEquals(ParseStatus.REVIEW_REQUIRED, result.event?.parseStatus)
+            assertEquals(ParseStatus.REVIEW_REQUIRED, result.event.parseStatus)
             assertTrue(result.reasons.isNotEmpty())
         }
 

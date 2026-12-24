@@ -1,8 +1,7 @@
 package com.baraa.masroof.bank.aljazira
 
 import com.baraa.masroof.testsupport.aljaziraSenderDetector
-import com.baraa.masroof.testsupport.detailsOrNull
-import com.baraa.masroof.testsupport.eventOrNull
+import com.baraa.masroof.testsupport.parsedDetails
 import org.junit.Assume.assumeTrue
 import com.baraa.masroof.testsupport.EngineFixtureParser
 import com.baraa.masroof.testsupport.engineFixtureAdapter
@@ -36,7 +35,6 @@ import com.baraa.masroof.parsing.validator.AutomaticUsePolicy
 import com.baraa.masroof.parsing.validator.DefaultParsedEventValidator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -92,10 +90,7 @@ class AlJaziraFixtureParserTest(private val fixture: AlJaziraFixture) {
             ),
         )
         val expected = fixture.expected
-        val (event, details) = unpack(result)
-
-        assertNotNull("expected event for ${fixture.id}, got $result", event)
-        val e = event!!
+        val (e, d) = unpack(result)
 
         assertEquals(fixture.id, Bank.BANK_ALJAZIRA, e.bank)
         assertEquals(fixture.id, MessageFamily.valueOf(expected.messageFamily), e.messageFamily)
@@ -120,7 +115,6 @@ class AlJaziraFixtureParserTest(private val fixture: AlJaziraFixture) {
         assertEquals(fixture.id, expected.merchant, e.merchant)
         assertEquals(fixture.id, expected.counterparty, e.counterparty)
 
-        val d = details ?: ParsedEventDetails()
         assertEquals(fixture.id, expected.biller, d.biller)
         assertEquals(fixture.id, expected.billerCode, d.billerCode)
         assertEquals(fixture.id, expected.transactionReference, d.transactionReference)
@@ -251,15 +245,14 @@ class AlJaziraFixtureParserTest(private val fixture: AlJaziraFixture) {
         assertTrue("${fixture.id} must fail safe to review, got $result", result is ParseResult.ReviewRequired)
         result as ParseResult.ReviewRequired
         assertTrue(fixture.id, result.findings.any { it.code == blockingCode })
-        val event = requireNotNull(result.event) { "${fixture.id} review must keep its event" }
+        val event = result.event
         assertEquals(fixture.id, ParseStatus.REVIEW_REQUIRED, event.parseStatus)
         assertEquals(fixture.id, (baseline as ParseResult.Success).event.copy(parseStatus = ParseStatus.REVIEW_REQUIRED), event)
     }
 
     /** The facts the production pipeline reads from this fixture, finalized again behind [validator]. */
     private fun finalizedWith(validator: DefaultParsedEventValidator): ParseResult {
-        val (parsed, details) = unpack(pipeline.parse(input()))
-        val event = requireNotNull(parsed) { "${fixture.id} produced no event" }
+        val (event, details) = unpack(pipeline.parse(input()))
         val selected = event.amount?.let { AmountCandidate(it, "fixture", AmountSourceKind.TRANSACTION_AMOUNT) }
         val draft = ParsedEventDraft(
             rawSmsId = event.rawSmsId,
@@ -277,7 +270,7 @@ class AlJaziraFixtureParserTest(private val fixture: AlJaziraFixture) {
             bankNetworkType = event.bankNetworkType,
             confidence = event.confidence,
             parseStatus = event.parseStatus,
-            details = details ?: ParsedEventDetails(),
+            details = details,
             amountCandidates = listOfNotNull(selected),
             selectedAmount = selected,
         )
@@ -293,16 +286,11 @@ class AlJaziraFixtureParserTest(private val fixture: AlJaziraFixture) {
 
     @Test
     fun typographyVariants_parseLikeCanonicalFixture() {
-        val (canonical, canonicalDetails) = unpack(parseBody(fixture.body))
-        val expected = requireNotNull(canonical) { "canonical ${fixture.id} produced no event" }
-        val expectedDetails = canonicalDetails ?: ParsedEventDetails()
+        val (expected, expectedDetails) = unpack(parseBody(fixture.body))
         for ((variantName, body) in typographyVariants(fixture.body)) {
             if (body == fixture.body) continue
             val label = "${fixture.id}[$variantName]"
-            val (event, details) = unpack(parseBody(body))
-            assertNotNull("$label produced no event", event)
-            val e = event!!
-            val d = details ?: ParsedEventDetails()
+            val (e, d) = unpack(parseBody(body))
             assertEquals(label, expected.messageFamily, e.messageFamily)
             assertEquals(label, expected.parseStatus, e.parseStatus)
             assertEquals(label, expected.direction, e.direction)
@@ -348,12 +336,7 @@ class AlJaziraFixtureParserTest(private val fixture: AlJaziraFixture) {
         "colon_variant" to body.replace(':', '\uFE55'),
     )
 
-    private fun unpack(result: ParseResult): Pair<ParsedEvent?, ParsedEventDetails?> = when (result) {
-        is ParseResult.Invalid -> result.draft?.let {
-            runCatching { it.copy(parseStatus = it.parseStatus ?: ParseStatus.INVALID).toParsedEvent("evt-${fixture.id}") }.getOrNull()
-        } to result.draft?.details
-        else -> result.eventOrNull() to result.detailsOrNull()
-    }
+    private fun unpack(result: ParseResult): Pair<ParsedEvent, ParsedEventDetails> = result.event to result.parsedDetails()
 
     companion object {
         /** Arabic letter runs of 3+ (hamza..yeh), where tatweel / harakat are typographically plausible. */

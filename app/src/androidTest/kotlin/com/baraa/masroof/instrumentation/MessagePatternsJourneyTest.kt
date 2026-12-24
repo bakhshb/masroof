@@ -1,5 +1,6 @@
 package com.baraa.masroof.instrumentation
 
+import com.baraa.masroof.domain.assembly.TransactionAssembler
 import com.baraa.masroof.data.room.MasroofDatabase
 import androidx.room.Room
 import androidx.activity.ComponentActivity
@@ -190,7 +191,7 @@ class MessagePatternsJourneyTest {
                 val text = body.replace("10SAR", "${amount}SAR")
                 raw.insertIfAbsent(com.baraa.masroof.domain.model.RawSms("pending-$index", "STC Bank", text,
                     java.time.Instant.parse("2026-08-01T00:00:00Z"), "pending-$index", com.baraa.masroof.sms.hash.SmsBodyHasher.sha256Hex(text)))
-                ingestion.requireReview("pending-$index", com.baraa.masroof.application.review.IngestionReviewService.REASON_UNSUPPORTED_FORMAT)
+                ingestion.requireReview("pending-$index", TransactionAssembler.REASON_UNSUPPORTED_FORMAT)
             }
             val workflow = MessagePatternsWorkflow(store, gate, pendingPreview = com.baraa.masroof.application.patterns.PendingPatternsWorkflow(
                 store, gate, reviews, raw, com.baraa.masroof.data.repository.RoomParsedEventRepository(db.parsedEventDao()),

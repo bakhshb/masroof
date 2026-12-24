@@ -60,7 +60,7 @@ class FamilyLearningTest {
         val invalid=body.replace("SAR 20","SAR 0.00")
         val result=com.baraa.masroof.bank.InterpretationDraftMapper().map(input(invalid),parse(invalid,classifier),com.baraa.masroof.domain.model.Bank.BANK_ALJAZIRA)
         assertTrue(result.toString(), result is com.baraa.masroof.parsing.model.ParseResult.ReviewRequired)
-        val event=requireNotNull((result as com.baraa.masroof.parsing.model.ParseResult.ReviewRequired).event)
+        val event=(result as com.baraa.masroof.parsing.model.ParseResult.ReviewRequired).event
         val provenance=com.baraa.masroof.application.interpretation.InterpretationProvenanceWorkflow.project(com.baraa.masroof.parsing.repository.ParsedEventRecord(event,result.details))
         assertEquals(com.baraa.masroof.application.interpretation.InterpretationOrigin.HUMAN_TEMPLATE,provenance.origin)
         assertTrue(provenance.pendingReview)
