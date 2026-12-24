@@ -26,7 +26,7 @@ class AnalyticsReadModelsTest {
         val view = AnalysisUiState(purchasePeriods = history).purchaseHistory(3)
         assertEquals(history.takeLast(3).sumOf { it.actual!! }, view.total)
         assertEquals(3, view.available)
-        assertEquals(3, view.chartPeriods.size)
+        assertEquals(history.takeLast(3), view.periods)
         assertFalse(history.any { start in it.start until it.end })
     }
     @Test fun unavailableIsNotZeroAndPartialPeriodsBreakChartContinuity() {
@@ -45,7 +45,8 @@ class AnalyticsReadModelsTest {
         val view = AnalysisUiState(purchasePeriods = history).purchaseHistory(6)
         assertEquals(2, view.available)
         assertEquals(0L, view.total)
-        assertEquals(listOf(history.last()), view.chartPeriods)
+        assertEquals(history, view.periods)
+        assertNull(view.latestChange)
     }
     @Test fun negativeRefundTotalsRemainNegativeInHistory() {
         val current = FinancialPeriodPolicy.periodContaining(LocalDate.of(2026, 10, 21))
@@ -85,7 +86,7 @@ class AnalyticsReadModelsTest {
         val periods = listOf(AnalysisPeriod(0, 30, 3000, 30, 30), AnalysisPeriod(30, 60, 9999, 10, 30),
             AnalysisPeriod(60, 90, 6000, 30, 30))
         val view = AnalysisUiState(purchasePeriods = periods).purchaseHistory(3)
-        assertEquals(2, view.completeCount); assertEquals(4500L, view.average); assertNull(view.latestChange)
+        assertEquals(4500L, view.average); assertNull(view.latestChange)
         val next = AnalysisUiState(purchasePeriods = periods + AnalysisPeriod(90, 120, 4500, 30, 30)).purchaseHistory(3)
         assertEquals(-1500L, next.latestChange); assertEquals(5250L, next.average)
     }

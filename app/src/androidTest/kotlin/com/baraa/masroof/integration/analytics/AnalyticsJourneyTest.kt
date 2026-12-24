@@ -101,7 +101,7 @@ class AnalyticsJourneyTest {
                     val actual = container.dashboard.dashboardService.loadOverview(period).spendingTrends!!.purchases.totalSpending.amount.movePointRight(2).longValueExact()
                     assertEquals("Historical periods use the existing purchases scope", actual, past.actual)
                 }
-                assertEquals(workflow.state.value.snapshot!!.total, workflow.state.value.snapshot!!.chart().sumOf { it.amount }.movePointRight(2).longValueExact())
+                assertEquals(workflow.state.value.snapshot!!.total, AnalysisPresentationBuilder.dailyBars(workflow.state.value.snapshot!!).sumOf { it.amount ?: 0 })
                 val rows = container.storage.financialTransactionRepository.listAll()
                 val changed = rows.first { it.id == "cash" }
                 val priorHash = workflow.state.value.snapshot!!.sourceHash

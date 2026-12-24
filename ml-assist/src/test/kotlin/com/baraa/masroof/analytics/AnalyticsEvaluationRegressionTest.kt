@@ -26,6 +26,23 @@ class AnalyticsEvaluationRegressionTest {
         assertEquals(result.actual + 90000, largerToday.actual)
     }
 
+    @Test fun paymentsAfterTheForecastDayNeverChangeThePrediction() {
+        fun run(later: Long) = PurchaseForecaster.forecast(
+            data(180, { if (it > 150) later else 10000 + (it % 7) * 500L }),
+            start + 145, start + 176, start + 150, 5, { ((it - start) % 30).toInt() })
+        val original = run(10000)
+        val changed = run(1000000)
+        assertNotEquals(original.actual, changed.actual)
+        assertEquals(original.baseline, changed.baseline)
+        assertEquals(original.points, changed.points)
+        assertNotNull(original.model)
+        assertEquals(original.model, changed.model)
+        assertEquals(original.remaining, changed.remaining)
+        assertEquals(original.evaluations, changed.evaluations)
+        assertEquals(original.wholeDaysLower, changed.wholeDaysLower)
+        assertEquals(original.wholeDaysUpper, changed.wholeDaysUpper)
+    }
+
     @Test fun gapsNeverBecomeZeroValidationDays() {
         val cleaned = data(100, gaps = setOf(start + 80))
         val result = forecast(cleaned, 100)
