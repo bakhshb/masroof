@@ -313,7 +313,7 @@ class PatternFactInterpreter(private val source: MessagePatternConfiguration) {
             val diagnostics = result.diagnostics.filterNot { it.code in satisfied }
             val open = diagnostics.any { it.severity != DiagnosticSeverity.INFO }
             if (open || result.blockers != setOf(Blocker.VALIDATION_ERROR)) return result.copy(facts = facts, diagnostics = diagnostics)
-            return result.copy(facts = facts.copy(executionState = "EXECUTED"), diagnostics = diagnostics,
+            return result.copy(facts = facts, diagnostics = diagnostics,
                 blockers = emptySet(), status = ParseStatus.SUCCESS)
         }
         private val SOURCE_LINKED = setOf(MessageFamily.TRANSFER_OUT, MessageFamily.WITHDRAWAL, MessageFamily.CARD_PAYMENT,
