@@ -67,7 +67,7 @@ object AnalysisPeriodHistoryCalculator {
         val complete = periods.filter { it.complete && it.actual != null }
         val connected = periods.takeLastWhile { it.complete && it.actual != null }
         return com.baraa.masroof.application.analytics.AnalysisHistoryView(periods, amounts.size,
-            amounts.takeIf { it.isNotEmpty() }?.fold(0L, Math::addExact), connected, complete.size,
+            amounts.takeIf { it.isNotEmpty() }?.fold(0L, Math::addExact),
             complete.takeIf { it.isNotEmpty() }?.let {
                 BigDecimal(it.fold(0L) { sum, p -> Math.addExact(sum, p.actual!!) }).divide(BigDecimal(it.size), 0, RoundingMode.HALF_EVEN).longValueExact()
             }, connected.takeIf { it.size >= 2 }?.let { Math.subtractExact(it.last().actual!!, it[it.lastIndex - 1].actual!!) })
