@@ -586,7 +586,6 @@
     <string name="nav_settings">الإعدادات</string>
     <string name="commitments">الالتزامات</string>
     <string name="total_expenses">إجمالي المصاريف</string>
-    <string name="expense_basis">تشمل المشتريات والفواتير والرسوم وأقساط القروض والسحب النقدي والحوالات الصادرة، بعد خصم الاستردادات. تستبعد التحويلات بين حساباتك وسداد البطاقة لتجنب تكرار احتساب المشتريات.</string>
     <string name="average_basis">أيام احتساب المتوسط: %1$d، مع احتساب الأيام دون مصاريف.</string>
     <string name="guidance_title">توضيح</string>
     <string name="guidance_about">توضيح: %1$s</string>
