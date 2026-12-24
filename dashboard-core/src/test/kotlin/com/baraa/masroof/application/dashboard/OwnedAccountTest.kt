@@ -16,10 +16,10 @@ class OwnedAccountTest {
             selfIn = "5000",
             selfOut = "2000",
         )
-        assertEquals(Money.of("10500.00", Currency.SAR), account.externalIn)
-        assertEquals(Money.of("3000.00", Currency.SAR), account.externalOut)
-        assertEquals(SignedMoneyAmount.of(Money.of("7500.00", Currency.SAR)), account.remaining)
-        assertEquals(SignedMoneyAmount.of(Money.of("10500.00", Currency.SAR)), account.cashPosition)
+        assertEquals(Money.of("10500.00", Currency.SAR), account.flow.externalIn)
+        assertEquals(Money.of("3000.00", Currency.SAR), account.flow.externalOut)
+        assertEquals(SignedMoneyAmount.of(Money.of("7500.00", Currency.SAR)), account.flow.externalSummary().remaining)
+        assertEquals(SignedMoneyAmount.of(Money.of("10500.00", Currency.SAR)), account.flow.accountSummary().remaining)
     }
 
     @Test
@@ -28,8 +28,8 @@ class OwnedAccountTest {
             cardPayment = "15000",
             pos = "90",
         )
-        assertEquals(Money.of("15000.00", Currency.SAR), account.creditCardPayment)
-        assertEquals(Money.of("15090.00", Currency.SAR), account.externalOut)
+        assertEquals(Money.of("15000.00", Currency.SAR), account.flow.creditCardPayments)
+        assertEquals(Money.of("15090.00", Currency.SAR), account.flow.externalOut)
     }
 
     @Test
@@ -85,12 +85,6 @@ class OwnedAccountTest {
             fees = Money.zero(Currency.SAR),
             loanRepayments = Money.zero(Currency.SAR),
         )
-        return OwnedAccount(
-            id = id,
-            bank = Bank.BANK_ALJAZIRA,
-            maskedNumber = id,
-            containerId = "account:bank_aljazira:$id",
-            summary = summary,
-        )
+        return OwnedAccount.from(bank = Bank.BANK_ALJAZIRA, maskedNumber = id, summary = summary)
     }
 }

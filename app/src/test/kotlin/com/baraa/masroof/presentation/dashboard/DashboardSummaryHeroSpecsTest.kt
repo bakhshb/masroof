@@ -96,12 +96,6 @@ class DashboardSummaryHeroSpecsTest {
             fees = Money.zero(Currency.SAR),
             loanRepayments = Money.zero(Currency.SAR),
         )
-        return OwnedAccount(
-            id = "3001",
-            bank = Bank.BANK_ALJAZIRA,
-            maskedNumber = "3001",
-            containerId = "account:bank_aljazira:3001",
-            summary = summary,
-        )
+        return OwnedAccount.from(bank = Bank.BANK_ALJAZIRA, maskedNumber = "3001", summary = summary)
     }
 }

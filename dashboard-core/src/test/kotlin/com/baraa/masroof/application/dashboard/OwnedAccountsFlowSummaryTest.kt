@@ -66,7 +66,7 @@ class OwnedAccountsFlowSummaryTest {
       SignedMoneyAmount.of(Money.of("3000.00", Currency.SAR)),
       fleet.externalSummary()?.remaining,
     )
-    assertEquals(fleet.totalRemaining, fleet.accounts.map { it.cashPosition }.reduce { acc, position -> acc.plus(position) })
+    assertEquals(fleet.totalRemaining, fleet.accounts.map { it.flow.accountSummary().remaining }.reduce { acc, position -> acc.plus(position) })
   }
 
   @Test

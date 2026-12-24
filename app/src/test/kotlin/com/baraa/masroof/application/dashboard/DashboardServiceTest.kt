@@ -41,6 +41,8 @@ import java.time.ZoneId
 class DashboardServiceTest {
     private val zone = ZoneId.of("Asia/Riyadh")
     private val clock = Clock.fixed(Instant.parse("2026-08-11T08:00:00Z"), zone)
+    private val account = "account:bank_aljazira:3001"
+    private val otherAccount = "account:bank_aljazira:3002"
 
     @Test
     fun visaPurchaseAndCardPayment_regression() = runBlocking {
@@ -49,14 +51,13 @@ class DashboardServiceTest {
         val ftRepo = FakeFinancialTransactionRepository(
             listOf(
                 tx("e1", FinancialTransactionType.EXPENSE, "100", occurredAt = start.plusSeconds(3600)),
-                tx("p1", FinancialTransactionType.CREDIT_CARD_PAYMENT, "100", occurredAt = start.plusSeconds(7200)),
+                tx("p1", FinancialTransactionType.CREDIT_CARD_PAYMENT, "100", source = account, occurredAt = start.plusSeconds(7200)),
             ),
         )
         val service = dashboardService(ftRepo, FakeReviewRepo())
         val overview = service.loadOverview(period)
-        assertEquals(Money.of("100.00", Currency.SAR), overview.summary.spendingGross)
-        assertEquals(SignedMoneyAmount.of(Money.of("100.00", Currency.SAR)), overview.summary.spendingNet)
-        assertEquals(Money.of("100.00", Currency.SAR), overview.summary.creditCardPayments)
+        assertEquals("100.00", overview.shownSpending())
+        assertEquals(Money.of("100.00", Currency.SAR), overview.currentAccount.outflow.creditCardPayments)
         assertEquals(2, overview.summary.transactionCount)
     }
 
@@ -65,13 +66,16 @@ class DashboardServiceTest {
         val period = FinancialPeriodPolicy.periodContaining(LocalDate.parse("2026-08-11"))
         val start = FinancialPeriodPolicy.toInclusiveStartInstant(period.startDate, zone)
         val service = dashboardService(
-            FakeFinancialTransactionRepository(listOf(tx("s1", FinancialTransactionType.SELF_TRANSFER, "500", occurredAt = start.plusSeconds(10)))),
+            FakeFinancialTransactionRepository(
+                listOf(tx("s1", FinancialTransactionType.SELF_TRANSFER, "500", source = account, dest = otherAccount, occurredAt = start.plusSeconds(10))),
+            ),
             FakeReviewRepo(),
         )
         val overview = service.loadOverview(period)
-        assertEquals(Money.of("500.00", Currency.SAR), overview.summary.selfTransfers)
-        assertEquals(Money.zero(Currency.SAR), overview.summary.spendingGross)
-        assertEquals(Money.zero(Currency.SAR), overview.summary.income)
+        assertEquals(Money.of("500.00", Currency.SAR), overview.currentAccount.outflow.selfTransfersOut)
+        assertEquals(Money.of("500.00", Currency.SAR), overview.currentAccount.inflow.selfTransfersIn)
+        assertEquals("0.00", overview.shownSpending())
+        assertEquals(Money.zero(Currency.SAR), overview.currentAccount.inflow.coreTotal)
     }
 
     @Test
@@ -85,6 +89,7 @@ class DashboardServiceTest {
                         id = "w1",
                         type = FinancialTransactionType.EXTERNAL_TRANSFER_IN,
                         amount = "250",
+                        dest = account,
                         occurredAt = start.plusSeconds(10),
                         counterparty = "wife",
                     ),
@@ -93,8 +98,9 @@ class DashboardServiceTest {
             FakeReviewRepo(),
         )
         val overview = service.loadOverview(period)
-        assertEquals(Money.of("250.00", Currency.SAR), overview.summary.externalTransfersIn)
-        assertEquals(Money.zero(Currency.SAR), overview.summary.income)
+        assertEquals(Money.of("250.00", Currency.SAR), overview.currentAccount.inflow.externalTransfersIn)
+        assertEquals(Money.zero(Currency.SAR), overview.currentAccount.inflow.salary)
+        assertEquals(Money.zero(Currency.SAR), overview.currentAccount.inflow.otherIncome)
     }
 
     @Test
@@ -133,7 +139,7 @@ class DashboardServiceTest {
         )
         val overview = service.loadOverview(period)
         assertEquals(2, overview.summary.transactionCount)
-        assertEquals(Money.of("5.00", Currency.SAR), overview.summary.spendingGross)
+        assertEquals("5.00", overview.shownSpending())
         assertEquals(listOf("inside", "start"), overview.transactions.map { it.id })
     }
 
@@ -171,9 +177,9 @@ class DashboardServiceTest {
     }
 
     @Test
-    fun loadCurrentOverview_marksCurrentPeriod() = runBlocking {
+    fun loadOverview_marksCurrentPeriod() = runBlocking {
         val service = dashboardService(FakeFinancialTransactionRepository(emptyList()), FakeReviewRepo())
-        val overview = service.loadCurrentOverview()
+        val overview = service.loadOverview(FinancialPeriodPolicy.periodContaining(LocalDate.now(clock)))
         assertTrue(overview.isCurrentPeriod)
         val previous = FinancialPeriodPolicy.previous(overview.period)
         val older = service.loadOverview(previous)
@@ -223,9 +229,13 @@ class DashboardServiceTest {
         assertEquals("AMAZON", shown.merchant)
         assertEquals(java.math.BigDecimal("3.75"), shown.appliedExchangeRate)
         assertEquals(ExchangeRateSource.SMS, shown.exchangeRateSource)
-        assertEquals(Money.of("37.50", Currency.SAR), projection.summary.spendingGross)
+        assertEquals("37.50", projection.shownSpending())
         assertEquals(0, projection.summary.excludedOtherCurrencyCount)
     }
+
+    /** The total Home prints. */
+    private fun DashboardOverview.shownSpending(): String =
+        spendingTrends!!.overall.totalSpending.amount.toPlainString()
 
     private fun parsedEvent(
         id: String,
