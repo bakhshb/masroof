@@ -18,8 +18,8 @@ class OwnedAccountTest {
         )
         assertEquals(Money.of("10500.00", Currency.SAR), account.flow.externalIn)
         assertEquals(Money.of("3000.00", Currency.SAR), account.flow.externalOut)
-        assertEquals(SignedMoneyAmount.of(Money.of("7500.00", Currency.SAR)), account.flow.externalSummary().remaining)
-        assertEquals(SignedMoneyAmount.of(Money.of("10500.00", Currency.SAR)), account.flow.accountSummary().remaining)
+        assertEquals(SignedMoneyAmount.of(Money.of("7500.00", Currency.SAR)), account.summary.externalMovement().remaining)
+        assertEquals(SignedMoneyAmount.of(Money.of("10500.00", Currency.SAR)), account.summary.cashPosition().remaining)
     }
 
     @Test

@@ -1,6 +1,5 @@
 package com.baraa.masroof.application.dashboard
 
-import com.baraa.masroof.core.money.Currency
 import com.baraa.masroof.core.money.Money
 import com.baraa.masroof.domain.model.Bank
 
@@ -20,9 +19,6 @@ data class AccountsSummary(
     private val fleet: FleetAccountFlow
         get() = FleetAccountFlow(accounts.map { it.flow })
 
-    val currency: Currency?
-        get() = fleet.currency
-
     /** Sum of every account's total in − total out. */
     val totalRemaining: SignedMoneyAmount?
         get() = fleet.accountSummary()?.remaining
@@ -34,10 +30,6 @@ data class AccountsSummary(
     /** Money that left the owned fleet. Excludes transfers between owned accounts. */
     val totalOutflow: Money?
         get() = fleet.externalSummary()?.outflow
-
-    fun accountSummary(): AccountFlowSummary? = fleet.accountSummary()
-
-    fun externalSummary(): AccountFlowSummary? = fleet.externalSummary()
 
     companion object {
         fun fromSummaries(

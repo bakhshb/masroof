@@ -175,9 +175,6 @@ data class AccountFlowSummary(
 data class FleetAccountFlow(
     val accounts: List<AccountFlow>,
 ) {
-    val currency: Currency?
-        get() = accounts.firstOrNull()?.currency
-
     val combined: AccountFlow?
         get() {
             if (accounts.isEmpty()) return null
