@@ -519,19 +519,6 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
     fun comparisonExplanation() = AnalysisPresentationBuilder.comparison(state.value, LocalDate.now(clock).toEpochDay(), clock.zone)
     fun commitmentsView(snapshot: AnalysisSnapshot) = AnalysisPresentationBuilder.commitments(snapshot, LocalDate.now(clock).toEpochDay())
 
-    internal suspend fun replayForecasts(): List<ForecastReplayRow> = withContext(Dispatchers.Default) {
-        mutex.withLock {
-            if (closed) return@withLock emptyList()
-            val input = source()
-            purchasePeriodHistory(input.clean, input.start).filter { it.complete }.map { period ->
-                val origin = period.start + 7
-                ForecastReplay.evaluate(input.clean, period.start, period.end, origin, completedAnalysisPeriods(input.clean, origin),
-                    ::periodOffset,
-                    { day -> completedAnalysisPeriods(input.clean, day) })
-            }
-        }
-    }
-
     fun money(cents: Long): Money = Money(BigDecimal.valueOf(cents, 2), Currency.SAR)
     fun budgetStatus(): String {
         val s = state.value.snapshot ?: return "NONE"
