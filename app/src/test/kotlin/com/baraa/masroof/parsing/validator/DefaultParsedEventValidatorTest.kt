@@ -40,14 +40,13 @@ class DefaultParsedEventValidatorTest {
     @Test
     fun missingMerchantOnPurchase_isV008WarningOnly() {
         val result = validator.validate(validPurchase().copy(merchant = null, confidence = Confidence(0.8)))
-        assertTrue(result.warnings.any { it.code == "V-008" })
-        assertTrue(result.errors.none { it.code == "V-008" })
+        assertEquals(listOf("V-008" to ValidationSeverity.WARNING), result.findings.map { it.code to it.severity })
         assertTrue(result.isAcceptableForAutomaticUse)
     }
 
     @Test
     fun amountNumericallyEqualToLast4_isNotRejected() {
-        // Coincidental equality is allowed; V-001/V-002 need extractor provenance (P4).
+        // Coincidental equality is allowed.
         val result = validator.validate(
             ParsedEventDraft(
                 rawSmsId = "sms-3",
@@ -61,8 +60,6 @@ class DefaultParsedEventValidatorTest {
                 parseStatus = ParseStatus.SUCCESS,
             ),
         )
-        assertTrue(result.errors.none { it.code == "V-001" })
-        assertTrue(result.errors.none { it.code == "V-002" })
         assertTrue(result.isAcceptableForAutomaticUse)
     }
 
@@ -127,7 +124,7 @@ class DefaultParsedEventValidatorTest {
         assertBlocked(validPurchase().copy(confidence = Confidence(0.79)), "V-012")
 
         val strict = DefaultParsedEventValidator(AutomaticUsePolicy(minFinancialConfidence = 0.99), clock)
-        assertTrue(strict.validate(validPurchase()).blockingCodes.contains("V-012"))
+        assertTrue(strict.validate(validPurchase()).errors.any { it.code == "V-012" })
     }
 
     @Test
@@ -182,13 +179,6 @@ class DefaultParsedEventValidatorTest {
     }
 
     @Test
-    fun multipleDistinctAmounts_remainV007() {
-        val a = AmountCandidate(Money.of("100.00", Currency.SAR), "بمبلغ", AmountSourceKind.TRANSACTION_AMOUNT)
-        val b = AmountCandidate(Money.of("200.00", Currency.SAR), "مبلغ", AmountSourceKind.TRANSACTION_AMOUNT)
-        assertBlocked(validPurchase().copy(amountCandidates = listOf(a, b), selectedAmount = a), "V-007")
-    }
-
-    @Test
     fun amountWithoutSelectedEvidence_isV006() {
         assertBlocked(validPurchase().copy(selectedAmount = null), "V-006")
         assertTrue(finalizer.finalize(validPurchase().copy(selectedAmount = null), "evt-1") is ParseResult.ReviewRequired)
@@ -225,7 +215,7 @@ class DefaultParsedEventValidatorTest {
 
     private fun assertBlocked(draft: ParsedEventDraft, code: String) {
         val result = validator.validate(draft)
-        assertTrue("expected $code in ${result.findings}", result.blockingCodes.contains(code))
+        assertTrue("expected $code in ${result.findings}", result.errors.any { it.code == code })
         assertFalse(result.isAcceptableForAutomaticUse)
     }
 

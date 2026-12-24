@@ -19,7 +19,7 @@ import java.time.Instant
  * Must never carry ownership or [com.baraa.masroof.domain.model.FinancialTransactionType].
  *
  * [details] holds typed parse-time facts not modeled on [ParsedEvent].
- * [amountCandidates] / [selectedAmount] preserve extraction provenance for V-001…V-007.
+ * [amountCandidates] / [selectedAmount] preserve extraction provenance for V-006.
  *
  * [occurredAt] ([Instant]) is intentionally unused when only a local SMS timestamp
  * is known; use [ParsedEventDetails.occurredAtLocal] instead.

@@ -10,7 +10,7 @@ import com.baraa.masroof.parsing.model.*
 import com.baraa.masroof.parsing.validator.*
 
 /** Facts only: no ownership inference, financial classification, re-parsing or posting. */
-class InterpretationDraftMapper(private val extraValidator: ParsedEventValidator? = null) {
+class InterpretationDraftMapper {
     fun map(input: MessageInput, interpretation: Interpretation, routedBank: Bank): ParseResult {
         val facts = interpretation.facts
         val blockers = interpretation.blockers.map { "ENGINE_${it.name}" }.toMutableList()
@@ -62,7 +62,6 @@ class InterpretationDraftMapper(private val extraValidator: ParsedEventValidator
         val validator = object : ParsedEventValidator {
             override fun validate(draft: ParsedEventDraft): ValidationResult = ValidationResult((
                 DefaultParsedEventValidator().validate(draft).findings +
-                    extraValidator?.validate(draft)?.findings.orEmpty() +
                     blockers.map { ValidationFinding(it,it,ValidationSeverity.ERROR) }).distinct())
         }
         return ParseFinalizer(validator).finalize(draft,"evt-${input.evidenceId}")

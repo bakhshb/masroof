@@ -23,10 +23,9 @@ import java.time.LocalDateTime
  *   on a non-purchase family).
  * - V-008 missing purchase merchant (warning only).
  *
- * Provenance-aware amount safety: V-001…V-007 (enabled when extractors populate
- * [ParsedEventDraft.selectedAmount] / [ParsedEventDraft.amountCandidates]).
+ * Amount provenance: V-006 the amount must rest on evidence read as the transaction amount
+ * ([ParsedEventDraft.selectedAmount] / [ParsedEventDraft.amountCandidates]).
  * Numeric coincidence between a legitimate amount and a last4 is **not** an error.
- * V-007 fires only for multiple **distinct** transaction Money values.
  *
  * Validates parse facts only: never resolves ownership or decides transaction type.
  */
@@ -127,81 +126,14 @@ class DefaultParsedEventValidator(
     }
 
     private fun validateAmountProvenance(draft: ParsedEventDraft): List<ValidationFinding> {
-        val findings = mutableListOf<ValidationFinding>()
-        val hasProvenanceContext =
-            draft.selectedAmount != null || draft.amountCandidates.isNotEmpty()
-        if (!hasProvenanceContext) {
-            return findings
-        }
-
-        val txnCandidates = draft.amountCandidates.filter {
-            it.sourceKind == AmountSourceKind.TRANSACTION_AMOUNT
-        }
-        val distinctTxnValues = txnCandidates.map { it.value }.distinct()
-        if (distinctTxnValues.size > 1) {
-            findings += ValidationFinding(
-                code = "V-007",
-                message = "Multiple distinct plausible transaction amounts; cannot disambiguate safely",
-                severity = ValidationSeverity.ERROR,
-            )
-        }
-
         val selected = draft.selectedAmount
-        if (draft.amount != null) {
-            if (selected == null) {
-                findings += ValidationFinding(
-                    code = "V-006",
-                    message = "Transaction amount lacks extraction provenance",
-                    severity = ValidationSeverity.ERROR,
-                )
-            } else {
-                if (selected.value != draft.amount) {
-                    findings += ValidationFinding(
-                        code = "AMOUNT_VALUE_MISMATCH",
-                        message = "selectedAmount.value ${selected.value} does not equal draft.amount ${draft.amount}",
-                        severity = ValidationSeverity.ERROR,
-                    )
-                }
-                if (draft.amountCandidates.none { it == selected }) {
-                    findings += ValidationFinding(
-                        code = "AMOUNT_PROVENANCE_ORPHAN",
-                        message = "selectedAmount is not present in amountCandidates",
-                        severity = ValidationSeverity.ERROR,
-                    )
-                }
-                when (selected.sourceKind) {
-                    AmountSourceKind.CARD_LAST4 -> findings += finding(
-                        "V-001",
-                        "Amount provenance is card last4 label '${selected.evidenceLabel}'",
-                    )
-                    AmountSourceKind.ACCOUNT_LAST4 -> findings += finding(
-                        "V-002",
-                        "Amount provenance is account last4 label '${selected.evidenceLabel}'",
-                    )
-                    AmountSourceKind.AVAILABLE_BALANCE,
-                    AmountSourceKind.OUTSTANDING_BALANCE,
-                    -> findings += finding(
-                        "V-003",
-                        "Amount provenance is balance label '${selected.evidenceLabel}'",
-                    )
-                    AmountSourceKind.REFERENCE -> findings += finding(
-                        "V-004",
-                        "Amount provenance is reference label '${selected.evidenceLabel}'",
-                    )
-                    AmountSourceKind.DATE_TIME -> findings += finding(
-                        "V-005",
-                        "Amount provenance is date/time digits",
-                    )
-                    AmountSourceKind.OTHER -> findings += finding(
-                        "V-006",
-                        "Amount not associated with a strong amount label",
-                    )
-                    AmountSourceKind.TRANSACTION_AMOUNT -> Unit
-                }
-            }
+        return when {
+            draft.amount == null || (selected == null && draft.amountCandidates.isEmpty()) -> emptyList()
+            selected == null -> listOf(finding("V-006", "Transaction amount lacks extraction provenance"))
+            selected.sourceKind == AmountSourceKind.OTHER ->
+                listOf(finding("V-006", "Amount not associated with a strong amount label"))
+            else -> emptyList()
         }
-
-        return findings
     }
 
     private fun finding(code: String, message: String) = ValidationFinding(

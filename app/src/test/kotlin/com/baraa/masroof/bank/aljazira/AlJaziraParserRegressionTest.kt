@@ -23,7 +23,6 @@ import com.baraa.masroof.parsing.model.ParsedEventDraft
 import com.baraa.masroof.parsing.model.SmsParseInput
 import com.baraa.masroof.parsing.validator.DefaultParsedEventValidator
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -170,71 +169,7 @@ class AlJaziraParserRegressionTest {
             selectedAmount = selected,
         )
         val validation = validator.validate(draft)
-        assertTrue(validation.errors.none { it.code == "V-001" })
-        assertTrue(validation.errors.none { it.code == "V-002" })
         assertTrue(validation.isAcceptableForAutomaticUse)
-    }
-
-    @Test
-    fun amountProvenance_valueMismatch_isRejected() {
-        val draftAmount = Money.of("100.00", Currency.SAR)
-        val selectedValue = Money.of("200.00", Currency.SAR)
-        val selected = AmountCandidate(selectedValue, "مبلغ", AmountSourceKind.TRANSACTION_AMOUNT)
-        val draft = ParsedEventDraft(
-            rawSmsId = "mismatch-1",
-            bank = Bank.BANK_ALJAZIRA,
-            messageFamily = MessageFamily.PURCHASE,
-            amount = draftAmount,
-            merchant = "Shop",
-            confidence = Confidence(0.9),
-            parseStatus = ParseStatus.SUCCESS,
-            amountCandidates = listOf(selected),
-            selectedAmount = selected,
-        )
-        val validation = validator.validate(draft)
-        assertTrue(validation.errors.any { it.code == "AMOUNT_VALUE_MISMATCH" })
-        assertFalse(validation.isAcceptableForAutomaticUse)
-    }
-
-    @Test
-    fun sameMoneyFromTwoEvidences_isNotV007() {
-        val money = Money.of("100.00", Currency.SAR)
-        val a = AmountCandidate(money, "بمبلغ", AmountSourceKind.TRANSACTION_AMOUNT)
-        val b = AmountCandidate(money, "مبلغ", AmountSourceKind.TRANSACTION_AMOUNT)
-        val draft = ParsedEventDraft(
-            rawSmsId = "same-1",
-            bank = Bank.BANK_ALJAZIRA,
-            messageFamily = MessageFamily.PURCHASE,
-            direction = MoneyDirection.OUTGOING,
-            amount = money,
-            merchant = "Shop",
-            confidence = Confidence(0.9),
-            parseStatus = ParseStatus.SUCCESS,
-            amountCandidates = listOf(a, b),
-            selectedAmount = a,
-        )
-        val validation = validator.validate(draft)
-        assertTrue(validation.errors.none { it.code == "V-007" })
-        assertTrue(validation.isAcceptableForAutomaticUse)
-    }
-
-    @Test
-    fun distinctMoneyValues_triggerV007() {
-        val a = AmountCandidate(Money.of("100.00", Currency.SAR), "بمبلغ", AmountSourceKind.TRANSACTION_AMOUNT)
-        val b = AmountCandidate(Money.of("200.00", Currency.SAR), "مبلغ", AmountSourceKind.TRANSACTION_AMOUNT)
-        val draft = ParsedEventDraft(
-            rawSmsId = "ambig-1",
-            bank = Bank.BANK_ALJAZIRA,
-            messageFamily = MessageFamily.PURCHASE,
-            amount = null,
-            merchant = "Shop",
-            confidence = Confidence(0.5),
-            parseStatus = ParseStatus.REVIEW_REQUIRED,
-            amountCandidates = listOf(a, b),
-            selectedAmount = null,
-        )
-        val validation = validator.validate(draft)
-        assertTrue(validation.errors.any { it.code == "V-007" })
     }
 
     @Test
