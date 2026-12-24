@@ -12,7 +12,7 @@ import com.baraa.masroof.domain.model.Bank
  * destination account is at the same bank.
  * [totalRemaining] is all in − all out per account, summed. Those internal
  * legs cancel across the fleet, so remaining still matches external remaining.
- * Per-account cards use [OwnedAccount.remaining] (external movement only).
+ * Per-account cards use [CurrentAccountSummary.cashPosition] (transfers between owned accounts included).
  */
 data class AccountsSummary(
     val accounts: List<OwnedAccount>,
@@ -47,7 +47,7 @@ data class AccountsSummary(
             require(accounts.size == summaries.size)
             return AccountsSummary(
                 accounts = accounts.zip(summaries) { (bank, masked), summary ->
-                    OwnedAccount.from(bank, masked, summary)
+                    OwnedAccount(bank, masked, summary)
                 },
             )
         }

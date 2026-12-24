@@ -13,7 +13,6 @@ import com.baraa.masroof.domain.repository.CommitmentRepository
 import com.baraa.masroof.domain.repository.LoanRegistryRepository
 import com.baraa.masroof.parsing.repository.ParsedEventRepository
 import java.time.Clock
-import java.time.LocalDate
 import java.time.ZoneId
 
 /**
@@ -71,7 +70,4 @@ class DashboardService(
         )
         projectionBuilder.build(period = period, transactions = transactions)
     }
-
-    suspend fun loadCurrentOverview(): DashboardOverview =
-        loadOverview(FinancialPeriodPolicy.periodContaining(LocalDate.now(clock)))
 }

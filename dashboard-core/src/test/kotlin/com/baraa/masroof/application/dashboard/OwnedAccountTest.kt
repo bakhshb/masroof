@@ -85,6 +85,6 @@ class OwnedAccountTest {
             fees = Money.zero(Currency.SAR),
             loanRepayments = Money.zero(Currency.SAR),
         )
-        return OwnedAccount.from(bank = Bank.BANK_ALJAZIRA, maskedNumber = id, summary = summary)
+        return OwnedAccount(bank = Bank.BANK_ALJAZIRA, maskedNumber = id, summary = summary)
     }
 }

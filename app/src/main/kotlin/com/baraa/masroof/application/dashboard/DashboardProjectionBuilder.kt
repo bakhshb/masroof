@@ -63,7 +63,6 @@ class DashboardProjectionBuilder(
         val creditFacilities = cards.creditFacilities.withPaidDues(commitments.commitmentsOverview.paidCreditFacilityKeys)
         val bankHierarchy = BankHierarchyBuilder.build(
             ownedAccounts = context.ownedAccounts,
-            accountsFleet = accounts.accountsFleet,
             creditFacilities = creditFacilities,
             loans = context.loans,
         )
@@ -79,7 +78,6 @@ class DashboardProjectionBuilder(
             loansOverview = commitments.loansOverview,
             commitmentsOverview = commitments.commitmentsOverview,
             merchantSpending = analysis.merchantSpending,
-            dailySpendingTrend = analysis.dailySpendingTrend,
             spendingTrends = DashboardSpendingTrendsBuilder.build(context, accounts, cards),
             bankHierarchy = bankHierarchy,
             flowDetailGrouping = accounts.flowDetail,

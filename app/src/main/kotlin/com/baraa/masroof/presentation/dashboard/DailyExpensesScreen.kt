@@ -21,7 +21,7 @@ import com.baraa.masroof.ui.theme.MasroofThemeExtras
 
 @Composable
 fun DailyExpensesScreen(state: DashboardUiState, onBack: () -> Unit, onOpenTransaction: (String) -> Unit) {
-    val ordinary = state.spendingTrends?.overall ?: state.dailySpendingTrend ?: return
+    val ordinary = state.spendingTrends?.overall ?: return
     if (ordinary.points.isEmpty()) {
         DashboardSummaryScaffold(stringResource(R.string.reference_daily_title), state, onBack) {
             com.baraa.masroof.presentation.common.MasroofCard(Modifier.fillMaxWidth()) {

@@ -60,19 +60,5 @@ data class CurrentAccountSummary(
                     selfTransfersOut = selfTransfersOut,
                 ),
             )
-
-        fun zero(currency: Currency): CurrentAccountSummary =
-            CurrentAccountSummary(
-                inflow = AccountInflow.zero(currency),
-                outflow = AccountOutflow.zero(currency),
-            )
-
-        fun aggregate(summaries: Collection<CurrentAccountSummary>): CurrentAccountSummary {
-            if (summaries.isEmpty()) return zero(Currency.SAR)
-            return CurrentAccountSummary(
-                inflow = AccountInflow.sum(summaries.map { it.inflow }),
-                outflow = AccountOutflow.sum(summaries.map { it.outflow }),
-            )
-        }
     }
 }

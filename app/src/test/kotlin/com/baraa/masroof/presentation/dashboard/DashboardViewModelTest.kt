@@ -16,6 +16,7 @@ import com.baraa.masroof.application.dashboard.DashboardOverview
 import com.baraa.masroof.application.dashboard.CreditFacilitiesOverview
 import com.baraa.masroof.application.dashboard.CurrentAccountFlowDetailGrouping
 import com.baraa.masroof.application.dashboard.CurrentAccountSummary
+import com.baraa.masroof.application.dashboard.CurrentAccountSummaryCalculator
 import com.baraa.masroof.application.dashboard.DailySpendingPoint
 import com.baraa.masroof.application.dashboard.DailySpendingTrend
 import com.baraa.masroof.application.dashboard.DashboardOverviewLoader
@@ -518,7 +519,7 @@ class DashboardViewModelTest {
             currentPeriod,
             DashboardOverview(
                 period = currentPeriod,
-                summary = MonthlyFinancialSummary.empty(currentPeriod, Currency.SAR),
+                summary = MonthlyFinancialSummary(currentPeriod, transactionCount = 0, reviewRequiredCount = 0),
                 currentAccount = emptyCurrentAccount(),
                 transactions = listOf(tx),
                 creditFacilities = emptyCreditFacilities(),
@@ -614,7 +615,7 @@ class DashboardViewModelTest {
         val trend = DailySpendingTrend(listOf(DailySpendingPoint(period.startDate, amount)), averageDailySpending = amount)
         return DashboardOverview(
             period = period,
-            summary = MonthlyFinancialSummary.empty(period, Currency.SAR).copy(transactionCount = transactionCount),
+            summary = MonthlyFinancialSummary(period, transactionCount = transactionCount, reviewRequiredCount = 0),
             spendingTrends = DashboardSpendingTrends(
                 overall = trend,
                 accounts = trend,
@@ -655,8 +656,8 @@ class DashboardViewModelTest {
         )
 
     companion object {
-        fun emptyCurrentAccount(currency: Currency = Currency.SAR): CurrentAccountSummary =
-            CurrentAccountSummary.zero(currency)
+        fun emptyCurrentAccount(): CurrentAccountSummary =
+            CurrentAccountSummaryCalculator.summarize(transactions = emptyList(), parsedRecords = emptyList())
     }
 
     @Test
@@ -903,7 +904,7 @@ class DashboardViewModelTest {
             return overviews[period]
                 ?: DashboardOverview(
                     period = period,
-                    summary = MonthlyFinancialSummary.empty(period, Currency.SAR),
+                    summary = MonthlyFinancialSummary(period, transactionCount = 0, reviewRequiredCount = 0),
                     currentAccount = DashboardViewModelTest.emptyCurrentAccount(),
                     transactions = emptyList(),
                     creditFacilities = CreditFacilitiesOverview(

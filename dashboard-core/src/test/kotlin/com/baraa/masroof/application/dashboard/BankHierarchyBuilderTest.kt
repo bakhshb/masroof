@@ -27,15 +27,6 @@ class BankHierarchyBuilderTest {
         val ownedAccounts = listOf(
             account(masked = "****3001"),
         )
-        val accountsFleet = AccountsSummary(
-            accounts = listOf(
-                OwnedAccount.from(
-                    bank = bank,
-                    maskedNumber = "****3001",
-                    summary = CurrentAccountSummary.zero(Currency.SAR),
-                ),
-            ),
-        )
         val creditFacilities = CreditFacilitiesOverview(
             facilities = emptyList(),
             debitCards = listOf(
@@ -47,7 +38,6 @@ class BankHierarchyBuilderTest {
 
         val hierarchy = BankHierarchyBuilder.build(
             ownedAccounts = ownedAccounts,
-            accountsFleet = accountsFleet,
             creditFacilities = creditFacilities,
         )
 

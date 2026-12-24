@@ -39,30 +39,14 @@ data class DailySpendingTrend(
         require(points.isNotEmpty() || averageDailySpending.amount.signum() == 0)
         require(points.all { it.spending.currency == averageDailySpending.currency })
     }
-
-    companion object {
-        fun empty(
-            period: FinancialPeriod,
-            currency: Currency = Currency.SAR,
-        ): DailySpendingTrend =
-            DailySpendingTrendBuilder.build(
-                period = period,
-                transactions = emptyList(),
-                parsedRecords = emptyList(),
-                primaryCurrency = currency,
-                sarEquivalents = emptyMap(),
-                zoneId = ZoneId.systemDefault(),
-                today = LocalDate.now(ZoneId.systemDefault()),
-            )
-    }
 }
 
 /**
- * Builds the ordinary-spending trend used in the dashboard analysis section.
+ * Builds the daily spending trend behind a dashboard chart.
  *
- * Spending matches [MonthlyFinancialSummaryCalculator]: expenses, bills, and
- * non-loan fees, less refunds. Transfers, withdrawals, repayments, and card
- * settlements are movements rather than ordinary spending.
+ * Ordinary spending is expenses, bills, and non-loan fees, less refunds.
+ * Transfers, withdrawals, repayments, and card settlements are movements
+ * rather than ordinary spending.
  */
 object DailySpendingTrendBuilder {
     fun build(
