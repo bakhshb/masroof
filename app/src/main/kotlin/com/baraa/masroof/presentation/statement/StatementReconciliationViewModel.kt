@@ -10,6 +10,8 @@ import com.baraa.masroof.application.statement.StatementCurrencyTotal
 import com.baraa.masroof.application.statement.StatementImportResult
 import com.baraa.masroof.application.statement.StatementLineComparison
 import com.baraa.masroof.application.statement.StatementReconciliationWorkflow
+import com.baraa.masroof.domain.model.Bank
+import com.baraa.masroof.domain.model.FinancialTransactionType
 import com.baraa.masroof.domain.statement.StatementComparisonStatus
 import com.baraa.masroof.domain.statement.StatementDirection
 import com.baraa.masroof.domain.statement.StatementRejection
@@ -48,7 +50,7 @@ data class StatementReconciliationUiState(
 )
 
 data class StatementTotalUi(
-    val bankId: String,
+    val bank: Bank,
     val accountMasked: String,
     val periodStart: String,
     val periodEnd: String,
@@ -62,9 +64,14 @@ data class StatementTotalUi(
 )
 
 data class StatementLineUi(
-    val title: String,
+    /** Statement description, or the ledger movement's merchant; null when the message named none. */
+    val title: String?,
+    /** Set for a ledger movement, whose type stands in for a missing title. */
+    val ledgerType: FinancialTransactionType?,
     val amountLabel: String,
-    val detail: String,
+    val bank: Bank,
+    val accountMasked: String,
+    val date: String,
     val direction: StatementDirection,
 )
 
@@ -162,7 +169,7 @@ fun statementReconciliationViewModelFactory(
 
 private fun StatementCurrencyTotal.toUi(): StatementTotalUi =
     StatementTotalUi(
-        bankId = bankId,
+        bank = Bank(bankId),
         accountMasked = accountMasked,
         periodStart = periodStart.toString(),
         periodEnd = periodEnd.toString(),
@@ -178,16 +185,22 @@ private fun StatementCurrencyTotal.toUi(): StatementTotalUi =
 private fun StatementLineComparison.toUi(): StatementLineUi =
     StatementLineUi(
         title = entry.description,
+        ledgerType = null,
         amountLabel = plain(entry.amount.amount, entry.amount.currency.name),
-        detail = "${entry.bank.id} · ${entry.accountMasked} · ${entry.bookedDate}",
+        bank = entry.bank,
+        accountMasked = entry.accountMasked,
+        date = entry.bookedDate.toString(),
         direction = entry.direction,
     )
 
 private fun LedgerLineComparison.toUi(): StatementLineUi =
     StatementLineUi(
-        title = transactionId,
+        title = name,
+        ledgerType = type,
         amountLabel = plain(amount, currency.name),
-        detail = "${bank.id} · $accountMasked · $civilDate",
+        bank = bank,
+        accountMasked = accountMasked,
+        date = civilDate.toString(),
         direction = direction,
     )
 

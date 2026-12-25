@@ -3,6 +3,7 @@ package com.baraa.masroof.presentation.dashboard
 import com.baraa.masroof.application.dashboard.DashboardRegistryWorkflow
 import com.baraa.masroof.application.dashboard.DashboardTransactionFacts
 import com.baraa.masroof.application.dashboard.TransactionLocalDate
+import com.baraa.masroof.application.dashboard.partyName
 import com.baraa.masroof.domain.model.FinancialTransaction
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -13,8 +14,6 @@ internal fun transactionPreview(
     tag: String,
     formatter: DateTimeFormatter,
 ): TransactionPreviewUi {
-    val title = tx.merchant?.takeIf { it.isNotBlank() }
-        ?: tx.counterparty?.takeIf { it.isNotBlank() }
     val localDate = TransactionLocalDate.of(tx.occurredAt)
     val searchText = listOfNotNull(
         tx.merchant?.trim()?.takeIf { it.isNotEmpty() },
@@ -23,7 +22,7 @@ internal fun transactionPreview(
     val effectiveType = facts?.effectiveType ?: tx.type
     return TransactionPreviewUi(
         id = tx.id,
-        title = title,
+        title = tx.partyName(),
         amount = tx.amount,
         localDate = localDate,
         amountLabel = MoneyUiFormatter.format(tx.amount, tag),

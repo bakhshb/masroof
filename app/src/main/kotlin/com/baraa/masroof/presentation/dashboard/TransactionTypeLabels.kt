@@ -11,9 +11,12 @@ fun transactionTypeLabel(type: FinancialTransactionType): String =
 
 /** Purchases and refunds name a merchant; when the SMS gave none, say so instead of repeating the type label. */
 @Composable
-fun transactionTitle(row: TransactionPreviewUi): String =
-    row.title?.takeIf { it.isNotBlank() } ?: if (row.expectsMerchant()) stringResource(com.baraa.masroof.R.string.transaction_unknown_merchant)
-    else transactionTypeLabel(row.typeLabelResHint)
+fun transactionTitle(row: TransactionPreviewUi): String = transactionTitle(row.title, row.type, row.typeLabelResHint)
 
-internal fun TransactionPreviewUi.expectsMerchant() =
-    type == FinancialTransactionType.EXPENSE || type == FinancialTransactionType.REFUND
+@Composable
+fun transactionTitle(name: String?, type: FinancialTransactionType, shownType: FinancialTransactionType = type): String =
+    name?.takeIf { it.isNotBlank() } ?: if (type.expectsMerchant()) stringResource(com.baraa.masroof.R.string.transaction_unknown_merchant)
+    else transactionTypeLabel(shownType)
+
+internal fun FinancialTransactionType.expectsMerchant() =
+    this == FinancialTransactionType.EXPENSE || this == FinancialTransactionType.REFUND

@@ -1,6 +1,7 @@
 package com.baraa.masroof.application.statement
 
 import com.baraa.masroof.application.dashboard.accountBehindMovement
+import com.baraa.masroof.application.dashboard.partyName
 import com.baraa.masroof.core.money.Currency
 import com.baraa.masroof.core.money.Money
 import com.baraa.masroof.domain.assembly.BankTransactionTimePolicy
@@ -201,6 +202,7 @@ class StatementReconciliationService(
             }
             LedgerLineComparison(
                 transactionId = side.transaction.id,
+                name = side.transaction.partyName(),
                 type = side.transaction.type,
                 bank = side.bank,
                 accountMasked = side.accountMasked,

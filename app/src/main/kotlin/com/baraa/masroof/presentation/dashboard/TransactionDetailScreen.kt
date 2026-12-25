@@ -323,7 +323,7 @@ fun TransactionDetailScreen(
                         }
                     }
                     (transaction.title?.takeIf { it.isNotBlank() }
-                        ?: stringResource(R.string.transaction_unknown_merchant).takeIf { transaction.expectsMerchant() })?.let { title ->
+                        ?: stringResource(R.string.transaction_unknown_merchant).takeIf { transaction.type.expectsMerchant() })?.let { title ->
                         IconLabelRow(
                             icon = MasroofIcons.merchant,
                             label = stringResource(R.string.transaction_detail_merchant),

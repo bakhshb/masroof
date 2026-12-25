@@ -30,6 +30,8 @@ import com.baraa.masroof.presentation.common.MasroofAmountText
 import com.baraa.masroof.presentation.common.MasroofCard
 import com.baraa.masroof.presentation.common.MasroofSecondaryScaffold
 import com.baraa.masroof.presentation.common.MasroofSectionHeader
+import com.baraa.masroof.presentation.dashboard.transactionTitle
+import com.baraa.masroof.presentation.settings.settingsBankLabel
 import com.baraa.masroof.ui.theme.MasroofSpacing
 
 const val STATEMENT_RECONCILIATION_PICK_TAG: String = "statement_reconciliation_pick"
@@ -186,7 +188,7 @@ private fun ReportBody(state: StatementReconciliationUiState) {
                 Text(
                     text = stringResource(
                         R.string.settings_statement_total_heading,
-                        total.bankId,
+                        settingsBankLabel(total.bank),
                         total.accountMasked,
                         total.periodStart,
                         total.periodEnd,
@@ -245,13 +247,13 @@ private fun LineSection(
         MasroofCard(modifier = Modifier.testTag(statementLineTag(status, index))) {
             Column(verticalArrangement = Arrangement.spacedBy(MasroofSpacing.inlineGap)) {
                 Text(
-                    text = line.title,
+                    text = line.ledgerType?.let { transactionTitle(line.title, it) } ?: line.title.orEmpty(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 MasroofAmountText(amount = line.amountLabel, role = MasroofAmountRole.List)
                 Text(
-                    text = line.detail + " · " + stringResource(
+                    text = "${settingsBankLabel(line.bank)} · ${line.accountMasked} · ${line.date} · " + stringResource(
                         when (line.direction) {
                             StatementDirection.DEBIT -> R.string.settings_statement_direction_debit
                             StatementDirection.CREDIT -> R.string.settings_statement_direction_credit
