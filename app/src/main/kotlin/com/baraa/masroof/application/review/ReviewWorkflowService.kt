@@ -53,7 +53,7 @@ enum class ExternalTransferDirection(val family: MessageFamily) {
 }
 
 /**
- * Backend review / user-resolution APIs for future UI.
+ * The user's decisions on a review, for the review screen: its type, its values, ownership and dismissal.
  * No Compose. No automatic guessing beyond reconciliation + explicit human decisions.
  */
 class ReviewWorkflowService(
@@ -194,7 +194,12 @@ class ReviewWorkflowService(
             merchant = correctedMerchant,
             counterparty = correctedCounterparty,
         )
-        userDecisionRepository.recordWith(correction, before = { null }) { Unit }
+        var refused: ReviewWorkflowResult.Rejected? = null
+        userDecisionRepository.recordWith(correction, before = { null }) {
+            // Read again inside the write: a pass may have posted it since the check above.
+            openReview(reviewId) { refused = it; return@recordWith null }
+        }
+        refused?.let { return it }
 
         val incomplete = reconcileAffectedAndUpdateReviews(listOf(review.rawSmsId))
         if (incomplete != null) {
