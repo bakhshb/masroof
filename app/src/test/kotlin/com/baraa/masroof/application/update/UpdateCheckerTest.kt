@@ -18,7 +18,7 @@ class UpdateCheckerTest {
             )
         assertTrue(checker.isUpdateAvailable(manifest))
         val availability = checker.evaluate(manifest)
-        assertTrue(availability is UpdateAvailability.Available)
+        assertTrue(availability is UpdateCheckResult.UpdateAvailable)
     }
 
     @Test
@@ -31,6 +31,6 @@ class UpdateCheckerTest {
                 sha256 = "abc",
             )
         assertFalse(checker.isUpdateAvailable(manifest))
-        assertTrue(checker.evaluate(manifest) is UpdateAvailability.UpToDate)
+        assertTrue(checker.evaluate(manifest) is UpdateCheckResult.UpToDate)
     }
 }

@@ -5,7 +5,6 @@ import androidx.test.core.app.ApplicationProvider
 import com.baraa.masroof.application.logging.AppLogService
 import com.baraa.masroof.application.update.AppUpdateService
 import com.baraa.masroof.application.update.GitHubReleaseClient
-import com.baraa.masroof.application.update.UpdateAvailability
 import com.baraa.masroof.application.update.UpdateChannel
 import com.baraa.masroof.application.update.UpdateCheckPreferencesRepository
 import com.baraa.masroof.application.update.UpdateCheckResult
@@ -222,7 +221,7 @@ class SharedPrefsGitHubTokenRepositoryTest {
         // A thrown error is transient: the stored token survives for the next read.
         assertEquals("sealed-payload", prefs.getString(SharedPrefsGitHubTokenRepository.KEY_TOKEN_CIPHERTEXT, null))
         captured.authorizationHeaders.forEach { header -> assertNull(header) }
-        assertTrue(UpdateChecker(installedVersionCode = 1).evaluate(manifest()) is UpdateAvailability.Available)
+        assertTrue(UpdateChecker(installedVersionCode = 1).evaluate(manifest()) is UpdateCheckResult.UpdateAvailable)
     }
 
     @Test

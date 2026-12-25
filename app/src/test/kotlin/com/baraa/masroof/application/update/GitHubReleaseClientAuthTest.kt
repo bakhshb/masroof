@@ -18,7 +18,7 @@ class GitHubReleaseClientAuthTest {
 
     @Test
     fun authorizedRequest_withoutToken_omitsAuthorizationHeader() {
-        val request = client.buildAuthorizedRequestForTest(null)
+        val request = client.authorizedRequest(null)
             .url("https://api.github.com/repos/o/r/releases/latest")
             .get()
             .build()
@@ -28,7 +28,7 @@ class GitHubReleaseClientAuthTest {
 
     @Test
     fun authorizedRequest_withToken_includesAuthorizationHeader() {
-        val request = client.buildAuthorizedRequestForTest("ghp_abc123")
+        val request = client.authorizedRequest("ghp_abc123")
             .url("https://api.github.com/repos/o/r/releases/latest")
             .get()
             .build()
