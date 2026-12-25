@@ -63,7 +63,7 @@
 
 ## البناء والمساهمة
 
-ثبّت JDK 27 لتشغيل Gradle، وJDK 21 للترجمة واختبارات Android المحلية، وAndroid SDK 37 مع Build Tools 37.0.0. اضبط `sdk.dir` في ملف `local.properties` المحلي غير المتتبّع.
+ثبّت JDK 21 وAndroid SDK 37 مع Build Tools 37.0.0. اضبط `sdk.dir` في ملف `local.properties` المحلي غير المتتبّع.
 
 ```bash
 ./gradlew :app:assembleDebug
