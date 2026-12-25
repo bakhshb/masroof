@@ -3,9 +3,11 @@ package com.baraa.masroof.application.backup
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.database.Cursor
+import android.database.MatrixCursor
 import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
+import android.provider.OpenableColumns
 import org.robolectric.Robolectric
 import java.io.File
 import java.io.FileOutputStream
@@ -55,7 +57,8 @@ internal fun writeEncryptedPackage(
 
 /**
  * The document the user picked, behind a provider that empties it only when the open mode has a `t`.
- * [beforeOpen] runs before that, so it can refuse the open.
+ * [beforeOpen] runs before that, so it can refuse the open. [placeholder] is a cloud provider that has not
+ * fetched the document yet: it knows the size, but reading gives an empty file.
  */
 internal class PickedDocument : ContentProvider() {
     override fun onCreate() = true
@@ -64,6 +67,10 @@ internal class PickedDocument : ContentProvider() {
         if (mode != "r") {
             openModes += mode
             beforeOpen()
+        }
+        if (mode == "r" && placeholder) {
+            val empty = File(file.path + ".placeholder").apply { writeBytes(ByteArray(0)) }
+            return ParcelFileDescriptor.open(empty, ParcelFileDescriptor.MODE_READ_ONLY)
         }
         val truncate = if ('t' in mode) ParcelFileDescriptor.MODE_TRUNCATE else 0
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_WRITE or truncate)
@@ -74,7 +81,8 @@ internal class PickedDocument : ContentProvider() {
         return Bundle()
     }
 
-    override fun query(uri: Uri, projection: Array<String>?, selection: String?, args: Array<String>?, order: String?): Cursor? = null
+    override fun query(uri: Uri, projection: Array<String>?, selection: String?, args: Array<String>?, order: String?): Cursor =
+        MatrixCursor(arrayOf(OpenableColumns.SIZE)).apply { addRow(arrayOf(file.length())) }
     override fun getType(uri: Uri): String? = null
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
     override fun delete(uri: Uri, selection: String?, args: Array<String>?) = 0
@@ -85,10 +93,12 @@ internal class PickedDocument : ContentProvider() {
             private set
         val openModes = mutableListOf<String>()
         private var beforeOpen: () -> Unit = {}
+        private var placeholder = false
 
-        fun holding(file: File, content: ByteArray, beforeOpen: () -> Unit = {}): Uri {
+        fun holding(file: File, content: ByteArray, placeholder: Boolean = false, beforeOpen: () -> Unit = {}): Uri {
             this.file = file.apply { writeBytes(content) }
             this.beforeOpen = beforeOpen
+            this.placeholder = placeholder
             openModes.clear()
             Robolectric.buildContentProvider(PickedDocument::class.java).create("picked.documents")
             return Uri.parse("content://picked.documents/document/picked")

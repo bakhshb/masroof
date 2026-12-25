@@ -37,7 +37,7 @@ class ForecastLifecycleTest {
     @Test fun anExistingDayEightPairIsNotReplacedByTheNewLateOriginPolicy() = runOffMainThread {
         forecastJourney(10, legacyPair = true)
     }
-    @Test fun aRefreshNeverDropsWhatTheSpendingTabAlreadyShows() = runOffMainThread {
+    @Test fun aRefreshReplacesTheSpendingObservationsTogetherWithTheirSnapshot() = runOffMainThread {
         shadowOf(ApplicationProvider.getApplicationContext<Application>()).grantPermissions(Manifest.permission.READ_SMS)
         val context=uniqueStorageContext("analysis-refresh")
         val c=startedContainer(context)
@@ -60,11 +60,16 @@ class ForecastLifecycleTest {
             val states=java.util.concurrent.CopyOnWriteArrayList<AnalysisUiState>()
             // Unconfined: the collector runs inside each write, so no state in between is conflated away.
             val collector=kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined).launch { workflow.state.collect { states += it } }
+            val payment=c.storage.financialTransactionRepository.getById("observed-0")!!
+            c.storage.financialTransactionRepository.update(payment.copy(amount=com.baraa.masroof.core.money.Money.of(
+                java.math.BigDecimal("40.00"),payment.amount.currency)))
             workflow.refresh()
             collector.cancel()
-            assertTrue(states.size > 1)
-            states.forEach { assertEquals(Triple(shown.observations,shown.historyActuals,shown.purchasePeriods),
-                Triple(it.observations,it.historyActuals,it.purchasePeriods)) }
+            val replaced=workflow.state.value
+            assertNotEquals(shown.snapshot!!.sourceHash,replaced.snapshot!!.sourceHash)
+            assertTrue(replaced.observations.isEmpty())
+            fun shows(state: AnalysisUiState)=listOf(state.snapshot?.sourceHash,state.observations,state.historyActuals,state.purchasePeriods)
+            states.forEach { assertTrue(shows(it).toString(),shows(it) == shows(shown) || shows(it) == shows(replaced)) }
         } finally { workflow.close();c.close();androidx.work.testing.WorkManagerTestInitHelper.closeWorkDatabase();context.getDatabasePath("masroof.db").parentFile?.deleteRecursively() }
     }
     private suspend fun startedContainer(context: com.baraa.masroof.testsupport.TestStorageContext): AppContainer {

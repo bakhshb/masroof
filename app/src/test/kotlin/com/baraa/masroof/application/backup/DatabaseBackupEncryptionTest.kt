@@ -134,6 +134,9 @@ class DatabaseBackupEncryptionTest {
                 assertEquals(1, PickedDocument.openModes.size)
                 assertEquals(content.isNotEmpty(), PickedDocument.file.exists())
             }
+            val notFetched = PickedDocument.holding(File(context.cacheDir, "picked.masroof"), old, placeholder = true)
+            assertTrue(service(live, archiveLimits = BackupArchiveLimits(3, 10, 10)).exportTo(notFetched, passphrase.copyOf()).isFailure)
+            assertTrue(PickedDocument.file.exists())
         } finally { live.close() }
     }
 

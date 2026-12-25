@@ -764,11 +764,13 @@ class DatabaseRestoreRecoveryTest {
     }
 
     @Test
-    fun committed_whenSqliteCannotReadTheCopy_keepsTheFinishedImport() {
+    fun committed_whenTheCheckFailsForAnotherReason_keepsTheFinishedImport() {
         listOf(
             android.database.sqlite.SQLiteFullException(),
             android.database.sqlite.SQLiteDiskIOException(),
             android.database.sqlite.SQLiteCantOpenDatabaseException(),
+            android.database.sqlite.SQLiteOutOfMemoryException(),
+            IllegalStateException("no cursor window"),
         ).forEach { error ->
             tearDown()
             setUp()
