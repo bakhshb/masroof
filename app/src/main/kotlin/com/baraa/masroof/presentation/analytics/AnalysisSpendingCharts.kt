@@ -25,7 +25,7 @@ import java.math.BigDecimal
 internal fun fraction(value: Long, maximum: Long) = com.baraa.masroof.ui.components.MasroofBarChart.progress(BigDecimal.valueOf(value), BigDecimal.valueOf(maximum))
 
 @Composable internal fun AnalysisSpendingObservations(state: AnalysisUiState, onOpenGroup: (String) -> Unit) {
-    if (state.updating || state.unavailable || state.observations.isEmpty()) return
+    if (state.unavailable || state.observations.isEmpty()) return
     MasroofCard(Modifier.testTag("spending-observations")) {
         Column(verticalArrangement = Arrangement.spacedBy(MasroofSpacing.sectionGap)) {
             MasroofGuidanceLabel(stringResource(R.string.personal_spending_attention), stringResource(R.string.personal_spending_hint),

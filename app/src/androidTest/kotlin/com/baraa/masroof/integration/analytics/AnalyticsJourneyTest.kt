@@ -765,7 +765,7 @@ class AnalyticsJourneyTest {
         c.analytics.request()
     }
     // request() runs one refresh by itself. A refresh() beside it leaves that one queued, and when it runs later
-    // the spending observations disappear for a moment under the assertions.
+    // the state goes back to updating under the assertions.
     // Workflow completion is external to Compose; waiting must not pump its virtual frame clock.
     // compose.waitUntil keeps the v2 test dispatcher running, so work launched from a click can finish.
     private fun awaitAnalysis(workflow: AnalyticsWorkflow, condition: (AnalysisUiState) -> Boolean): AnalysisUiState {
