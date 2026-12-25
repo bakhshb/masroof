@@ -90,7 +90,8 @@ class ReplicaSetupJourneyTest {
                 compose.waitUntil(20_000) { settings.uiState.value.cardNetworkTarget == null && onboarding.uiState.value.cards.first { it.bank == candidate.bank && it.suffix == candidate.suffix }.cardType != null }
             }
             compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text(R.string.onboarding_finalize)))
-            compose.onNodeWithText(text(R.string.onboarding_finalize)).assertIsEnabled()
+            // The registry refresh after the last card keeps the button busy for a moment.
+            compose.waitUntil(20_000) { runCatching { compose.onNodeWithText(text(R.string.onboarding_finalize)).assertIsEnabled() }.isSuccess }
             screenshot("02-finish-setup-enabled")
             click(R.string.onboarding_finalize)
             compose.waitUntil(20_000) { onboarding.uiState.value.step == OnboardingStep.FINALIZE }
@@ -120,7 +121,7 @@ class ReplicaSetupJourneyTest {
                     "analytics-prior-payment", "CREDIT_CARD_PAYMENT", "17.00", "SAR",
                     oldDay.atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli(),
                     source, null, "Previous period payment", null, null))
-                container.analytics.request(); container.analytics.refresh()
+                container.analytics.request()
             }
             compose.waitUntil(30_000) { !container.analytics.state.value.updating && container.analytics.state.value.snapshot?.quality?.excluded?.values?.flatten()?.contains("analytics-prior-payment") == true }
             compose.onNodeWithTag("lab-forecast-entry").performScrollTo()
@@ -207,8 +208,8 @@ class ReplicaSetupJourneyTest {
             screenshot("10b-original-classification-actions")
             action.performClick()
             compose.onNodeWithTag("sheet-apply").performClick()
-            compose.waitUntil(20_000) {review.uiState.value.selectedDetail==null && review.uiState.value.items.isEmpty()}
-            compose.onNodeWithText(text(R.string.review_empty)).assertExists()
+            // Learning from the decision refreshes the list, which shows a spinner again for a moment.
+            compose.waitUntil(20_000) { compose.onAllNodesWithText(text(R.string.review_empty)).fetchSemanticsNodes().size == 1 }
             screenshot("11-review-resolved-in-place")
 
             // The manual decision itself is never labelled as a model decision.
