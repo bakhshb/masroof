@@ -394,7 +394,7 @@ class ReviewListRefreshTest {
     @Test
     fun aCorrectionThatPosted_isShownAsRecorded_evenWhenTheReviewListUpdateFailed() = runTest {
         World().use { world ->
-            world.openWaitingPurchase("posted")
+            val id = world.openWaitingPurchase("posted")
             world.failQueueUpdate = true
 
             world.viewModel.correct(ReviewCorrectionDraft(amountText = "30"))
@@ -403,6 +403,7 @@ class ReviewListRefreshTest {
             assertEquals(Money.of("30", Currency.SAR), world.transactions.findByRawSmsId("posted")?.amount)
             assertEquals(ReviewMessage.CORRECTED, world.viewModel.uiState.value.message)
             assertNull(world.viewModel.uiState.value.selectedDetail)
+            assertEquals("protected like any corrected row", ReviewResolutionKind.USER_CORRECTION, world.reviewRepo.getById(id)!!.resolutionKind)
         }
     }
 

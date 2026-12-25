@@ -203,15 +203,15 @@ class ReviewWorkflowService(
 
         val incomplete = reconcileAffectedAndUpdateReviews(listOf(review.rawSmsId))
         val tx = financialTransactionRepository.findByRawSmsId(review.rawSmsId)
-        if (incomplete != null) {
-            if (incomplete.stage != ReconciliationCompletionPolicy.STAGE_REVIEW_UPDATE) return ReviewWorkflowResult.Rejected("reconciliation_incomplete")
-            // Recorded already: only its review still waits, for the retry kept with it.
-            return if (tx != null) ReviewWorkflowResult.Success(review, tx, correction) else ReviewWorkflowResult.Rejected("review_update_incomplete")
+        val onlyReviewWaits = incomplete?.stage == ReconciliationCompletionPolicy.STAGE_REVIEW_UPDATE
+        if (incomplete != null && (tx == null || !onlyReviewWaits)) {
+            return ReviewWorkflowResult.Rejected(if (onlyReviewWaits) "review_update_incomplete" else "reconciliation_incomplete")
         }
 
         val updated = reviewRepository.findByRawSmsId(review.rawSmsId)
             ?: return ReviewWorkflowResult.Rejected("review_missing_after_refresh")
-        if (tx != null && updated.status == ReviewStatus.RESOLVED) {
+        // When only the queue update failed, the row is recorded and this closes its review.
+        if (tx != null && (updated.status == ReviewStatus.RESOLVED || onlyReviewWaits)) {
             val marked = reviewRepository.markResolved(
                 id = updated.id,
                 resolutionKind = ReviewResolutionKind.USER_CORRECTION,
