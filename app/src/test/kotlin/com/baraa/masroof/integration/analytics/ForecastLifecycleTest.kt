@@ -284,6 +284,13 @@ class ForecastLifecycleTest {
         }
     }
 
+    @Test fun evidenceIdsAreOrderedNewestFirstWithUnknownOnesLast() = runOffMainThread {
+        withDailyPurchases(purchaseDays = 3, importedDays = 3) {
+            val today = "trend:$origin"; val before = "trend:${origin.minusDays(1)}"
+            assertEquals(listOf(today, before, "missing"), workflow.sortEvidenceIds(listOf(before, "missing", today, before)))
+        }
+    }
+
     private class DailyWorld(val c: AppContainer, val context: com.baraa.masroof.testsupport.TestStorageContext,
         val workflow: AnalyticsWorkflow, val sidecar: AnalyticsDatabase, val origin: LocalDate, val clock: Clock)
     /** Nine days into this salary period, one purchase a day for [purchaseDays] days, an import asked [importedDays] back. */

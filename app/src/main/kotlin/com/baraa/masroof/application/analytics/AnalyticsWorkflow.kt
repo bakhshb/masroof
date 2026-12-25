@@ -516,14 +516,7 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
     }
     suspend fun sortEvidenceIds(ids: List<String>): List<String> = withContext(Dispatchers.IO) {
         container.storage.databaseAccessGate.withAccess {
-            val dates = mutableMapOf<String, Long>()
-            // Only read ordering metadata for the referenced IDs, in bounded SQLite batches.
-            ids.distinct().chunked(400).forEach { batch ->
-                val placeholders = batch.joinToString(",") { "?" }
-                container.storage.database.openHelper.readableDatabase.query(
-                    "SELECT id, occurredAtEpochMillis FROM financial_transaction WHERE id IN ($placeholders)", batch.toTypedArray()
-                ).use { cursor -> while (cursor.moveToNext()) dates[cursor.getString(0)] = cursor.getLong(1) }
-            }
+            val dates = container.storage.financialTransactionRepository.getByIds(ids).associate { it.id to it.occurredAt }
             ids.distinct().sortedWith(compareByDescending<String> { dates[it] }.thenBy { it })
         }
     }
