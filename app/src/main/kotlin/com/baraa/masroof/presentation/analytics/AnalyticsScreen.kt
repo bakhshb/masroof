@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -184,7 +185,15 @@ private fun statusRes(state: AnalysisUiState): Pair<Int, Int?> {
             confirmButton = { MasroofTextButton(onClick = { failure = false }) { Text(stringResource(R.string.lab_analysis_close)) } })
         return
     }
-    if (settings) { Preferences(workflow, state, onBack = { if (settingsEntry) onBack() else settings = false }); return }
+    if (settings) {
+        val leave = { if (settingsEntry) onBack() else settings = false }
+        // The form copies the stored values once, so it waits for them: after process death it can open first.
+        if (state.preferencesLoaded) Preferences(workflow, state, leave)
+        else MasroofSecondaryScaffold(stringResource(R.string.lab_analysis_settings), leave, stringResource(R.string.lab_analysis_back)) { modifier ->
+            Box(modifier, contentAlignment = androidx.compose.ui.Alignment.Center) { CircularProgressIndicator() }
+        }
+        return
+    }
     evidenceKey?.let { selected ->
         key(selected) { AnalysisTransactionsScreen(state.snapshot, selected, workflow, { evidenceKey = null }, onOpenTransaction,
             state = state) }

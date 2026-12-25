@@ -46,7 +46,9 @@ data class AnalysisUiState(val snapshot: AnalysisSnapshot? = null, val updating:
     val forecastComparisons: List<com.baraa.masroof.data.analytics.ForecastComparisonRow> = emptyList(),
     val learning: com.baraa.masroof.application.interpretation.LearningInsights? = null,
     val recurringCorrections: List<AnalysisRecurringCorrection> = emptyList(),
-    val observations: List<AnalysisSpendingObservation> = emptyList())
+    val observations: List<AnalysisSpendingObservation> = emptyList(),
+    /** False until the stored preferences are read; the settings form must not be seeded before that. */
+    val preferencesLoaded: Boolean = false)
 
 /** A spending observation as the analysis screens show it. */
 data class AnalysisSpendingObservation(val id: String, val merchant: String, val day: Long, val amount: Long,

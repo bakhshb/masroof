@@ -102,16 +102,7 @@ class ForecastLifecycleTest {
         val workflow=AnalyticsWorkflow(c,context,clock)
         val sidecar=AnalyticsDatabase.open(context)
         val first=origin.minusDays(300)
-        suspend fun seed(from: LocalDate,through: LocalDate) = c.storage.database.withTransaction {
-            var day=from
-            while(!day.isAfter(through)) {
-                val index=day.toEpochDay()-first.toEpochDay()
-                val amount=java.math.BigDecimal.valueOf(1000+index*50,2).toPlainString()
-                c.storage.database.financialTransactionDao().insertTransactionIfAbsent(FinancialTransactionEntity("trend:$day","EXPENSE",amount,"SAR",
-                    day.atTime(10,0).atZone(zone).toInstant().toEpochMilli(),"card:BANK_ALJAZIRA:1234",null,"Test",null,null))
-                day=day.plusDays(1)
-            }
-        }
+        suspend fun seed(from: LocalDate,through: LocalDate) = seedDaily(c,first,from,through)
         // An open gap makes the analysis schedule an inbox re-read from the gap's first day; let the attempt end, so
         // its import gate cannot skip the next refresh.
         suspend fun awaitGapRescan(gap: LocalDate) {
@@ -228,5 +219,45 @@ class ForecastLifecycleTest {
             assertNull(sidecar.analytics().comparisons().single().actual)
             awaitGapRescan(lost)
         } finally { workflow.close();sidecar.close();c.close();androidx.work.testing.WorkManagerTestInitHelper.closeWorkDatabase();context.getDatabasePath("masroof.db").parentFile?.deleteRecursively() }
+    }
+
+    @Test fun theSettingsFormWaitsForTheStoredBudget() = runOffMainThread {
+        withDailyPurchases(purchaseDays = 1, importedDays = 1) {
+            workflow.updatePreferences(com.baraa.masroof.data.analytics.AnalysisPreferencesRow(budget = 500_000))
+            assertFalse(workflow.state.value.preferencesLoaded)
+            workflow.refresh()
+            assertTrue(workflow.state.value.preferencesLoaded)
+            assertEquals(500_000L, workflow.state.value.preferences.budget)
+        }
+    }
+
+    private class DailyWorld(val c: AppContainer, val context: com.baraa.masroof.testsupport.TestStorageContext,
+        val workflow: AnalyticsWorkflow, val sidecar: AnalyticsDatabase, val origin: LocalDate, val clock: Clock)
+    /** Nine days into this salary period, one purchase a day for [purchaseDays] days, an import asked [importedDays] back. */
+    private suspend fun withDailyPurchases(purchaseDays: Long, importedDays: Long, block: suspend DailyWorld.() -> Unit) {
+        shadowOf(ApplicationProvider.getApplicationContext<Application>()).grantPermissions(Manifest.permission.READ_SMS)
+        val context=uniqueStorageContext("analysis-daily")
+        val c=startedContainer(context)
+        val zone=ZoneId.systemDefault()
+        val origin=FinancialPeriodPolicy.periodContaining(LocalDate.now(zone)).startDate.plusDays(9)
+        val clock=MovingClock(origin,zone)
+        val workflow=AnalyticsWorkflow(c,context,clock)
+        val sidecar=AnalyticsDatabase.open(context)
+        try {
+            importedWithOwnedCard(c, origin.minusDays(importedDays))
+            seedDaily(c, origin.minusDays(purchaseDays), origin.minusDays(purchaseDays), origin)
+            DailyWorld(c,context,workflow,sidecar,origin,clock).block()
+        } finally { workflow.close();sidecar.close();c.close();androidx.work.testing.WorkManagerTestInitHelper.closeWorkDatabase();context.getDatabasePath("masroof.db").parentFile?.deleteRecursively() }
+    }
+    /** A purchase on each day of [from]..[through], a little larger each day since [first]. */
+    private suspend fun seedDaily(c: AppContainer, first: LocalDate, from: LocalDate, through: LocalDate) = c.storage.database.withTransaction {
+        var day=from
+        while(!day.isAfter(through)) {
+            val index=day.toEpochDay()-first.toEpochDay()
+            val amount=java.math.BigDecimal.valueOf(1000+index*50,2).toPlainString()
+            c.storage.database.financialTransactionDao().insertTransactionIfAbsent(FinancialTransactionEntity("trend:$day","EXPENSE",amount,"SAR",
+                day.atTime(10,0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),"card:BANK_ALJAZIRA:1234",null,"Test",null,null))
+            day=day.plusDays(1)
+        }
     }
 }

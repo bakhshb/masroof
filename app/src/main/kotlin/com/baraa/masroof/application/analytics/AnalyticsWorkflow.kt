@@ -153,7 +153,7 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
             candidates.firstOrNull { it.seriesKey == row.seriesKey }?.let { AnalysisRecurringCorrection(row.seriesKey, it.name, row.kind) }
         }
         val alerts = dao.alerts().filterNot { it.resolved }
-        mutable.update { finish(it.copy(snapshot = cached, updating = true, unavailable = false, alerts = alerts, preferences = prefs,
+        mutable.update { finish(it.copy(snapshot = cached, updating = true, unavailable = false, alerts = alerts, preferences = prefs, preferencesLoaded = true,
             history = history, forecastPerformance = ForecastPerformancePolicy.evaluate(comparisons),
             forecastComparisons = comparisons, learning = learning, recurringCorrections = corrections)) }
     }
