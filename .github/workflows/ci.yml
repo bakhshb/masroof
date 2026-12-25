@@ -26,6 +26,7 @@ jobs:
         run: |
           python3 scripts/test-lifecycle-suite.py
           python3 scripts/test_ci_device.py
+          python3 scripts/test_local_device_tests.py
           python3 scripts/test_verify_ci_status.py
           bash scripts/test-version-resolution.sh
           bash scripts/test-handle-pr-comment.sh

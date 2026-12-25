@@ -56,7 +56,7 @@ class LocalDeviceTestsTest(unittest.TestCase):
             parts.append(command)
             return 1 if '--shard' in command and '2' in command else 0
         with patch.object(local, 'call', side_effect=part), patch.object(local.device, 'bundle'), \
-                patch.object(local, 'emulator'), patch.object(local, 'lock'):
+                patch.object(local, 'emulator'), patch.object(local, 'lock'), patch.object(local, 'use_sdk'):
             with self.assertRaises(ValueError): local.run()
         self.assertFalse(json.loads(self.result.read_text())['passed'])
         self.assertEqual(4, sum('--shard' in p for p in parts))  # every part still runs, so one run shows every failure

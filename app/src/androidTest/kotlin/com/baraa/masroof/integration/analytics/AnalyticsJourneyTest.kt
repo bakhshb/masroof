@@ -606,7 +606,7 @@ class AnalyticsJourneyTest {
                 compose.onNodeWithTag("spending-observation-chart-observed-0").performScrollTo().assertIsDisplayed().assertHasClickAction()
                 compose.onNodeWithTag("spending-observation-current-observed-0", useUnmergedTree = true).assert(hasAnyDescendant(hasText(
                     com.baraa.masroof.application.locale.AppDigits.display(text(R.string.personal_spending_payment, locale)))))
-                compose.onNodeWithTag("spending-observation-reference-observed-0", useUnmergedTree = true).assertIsDisplayed()
+                compose.onNodeWithTag("spending-observation-reference-observed-0", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
                 compose.onNodeWithText(text(R.string.personal_spending_evidence, locale)).assertDoesNotExist()
                 compose.onNodeWithTag("guidance-popup").assertDoesNotExist()
                 compose.onNodeWithTag("masroof-bottom-sheet").assertDoesNotExist()
