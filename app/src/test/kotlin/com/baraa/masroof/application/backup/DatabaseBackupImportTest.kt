@@ -467,6 +467,52 @@ class DatabaseBackupImportTest {
         }
     }
 
+    @Test
+    fun import_uncheckedAfterCommit_succeeds_andTheNextImportWaitsForItsCleanup() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val livePath = context.getDatabasePath(MasroofDatabase.NAME)
+        val rollback = File(livePath.path + ".rollback")
+        val journal = File(livePath.path + ".restore-journal")
+        val importedDbFile = createCurrentDatabaseFile(context, patternArchive("IMPORTED"))
+        val backupZip = createBackupZip(importedDbFile)
+        suspend fun importOnce(): BackupImportOutcome {
+            val live = Room.databaseBuilder(context, MasroofDatabase::class.java, MasroofDatabase.NAME).allowMainThreadQueries().build()
+            if (!journal.exists()) live.putPatterns(patternArchive("ORIGINAL"))
+            return DatabaseBackupService(
+                context, live, { live.close() }, "test", restartProcess = {}, appLogService = NoOpAppLog,
+                afterRestoreStage = { stage ->
+                    if (stage == DatabaseRestoreRecovery.Stage.COMMITTED) {
+                        DatabaseRestoreRecovery.duringIntegrityCopy = { if (it == livePath) throw java.io.IOException("No space left on device") }
+                    }
+                },
+            ).importZip(backupZip)
+        }
+        try {
+            assertEquals(BackupImportOutcome.SuccessNeedsRestart, importOnce())
+            assertEquals(patternArchive("IMPORTED"), storedPatterns(livePath))
+            val waiting = journal.readText()
+            assertTrue(waiting.startsWith("stage=COMMITTED"))
+
+            assertEquals(BackupImportOutcome.Failed, importOnce())
+            assertEquals(waiting, journal.readText())
+            assertEquals(patternArchive("ORIGINAL"), storedPatterns(rollback))
+            assertFalse(DatabaseRestoreRecovery.incomingFile(livePath).exists())
+
+            DatabaseRestoreRecovery.duringIntegrityCopy = null
+            DatabaseRestoreRecovery.recover(context)
+            assertEquals(patternArchive("IMPORTED"), storedPatterns(livePath))
+            assertFalse(rollback.exists())
+            assertFalse(journal.exists())
+        } finally {
+            DatabaseRestoreRecovery.duringIntegrityCopy = null
+            context.deleteDatabase(MasroofDatabase.NAME)
+            DatabaseRestoreRecovery.deleteRestoreArtifacts(livePath)
+            backupZip.delete()
+            importedDbFile.delete()
+        }
+        Unit
+    }
+
     private suspend fun createCurrentDatabaseFile(context: Context, patterns: String? = null): File {
         val name = "current-export.db"
         context.deleteDatabase(name)

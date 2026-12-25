@@ -58,6 +58,12 @@ object DatabaseRestoreRecovery {
      */
     internal var afterOriginalRestoreStep: ((OriginalRestoreStep) -> Unit)? = null
 
+    /**
+     * Test seam. Runs with the database file being checked, once part of its copy is on disk.
+     * Production leaves this null.
+     */
+    internal var duringIntegrityCopy: ((File) -> Unit)? = null
+
     /** Counts full integrity scans. Normal startup must not increment this. */
     internal var integrityCheckCount: Int = 0
 
@@ -629,6 +635,7 @@ object DatabaseRestoreRecovery {
         return try {
             val scratch = File(scratchDir, file.name)
             file.copyTo(scratch)
+            duringIntegrityCopy?.invoke(file)
             if (usesWriteAheadLog(file)) {
                 val wal = File(file.path + "-wal")
                 if (wal.isFile) wal.copyTo(File(scratch.path + "-wal"))
