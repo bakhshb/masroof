@@ -220,7 +220,8 @@ object GoldenLedgerCorpus {
 object GoldenLedgerRunner {
     private val zone: ZoneId = ZoneId.of("Asia/Riyadh")
 
-    suspend fun prepare(world: DashboardLedgerWorld, scenario: GoldenLedgerScenario) {
+    /** Registers the scenario's own accounts and cards, before any message arrives. */
+    suspend fun registerOwned(world: DashboardLedgerWorld, scenario: GoldenLedgerScenario) {
         for (account in scenario.ownedAccounts) {
             world.accounts.setOwnership(
                 AccountReference(Bank.fromId(account.bank), account.masked),
@@ -232,6 +233,10 @@ object GoldenLedgerRunner {
             world.cards.setOwnership(reference, OwnershipStatus.OWNED)
             world.db.cardRegistryDao().updateCardType(reference.bank.id, card.last4, CardType.valueOf(card.type).name)
         }
+    }
+
+    suspend fun prepare(world: DashboardLedgerWorld, scenario: GoldenLedgerScenario) {
+        registerOwned(world, scenario)
         if (scenario.messages.isNotEmpty()) {
             requireSuccessfulImport(
                 id = scenario.id,

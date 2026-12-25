@@ -487,21 +487,11 @@ internal suspend fun prepareShuffled(
     seed: Int,
     rows: List<ProviderSmsRecord>,
 ) {
-    for (account in scenario.ownedAccounts) {
-        world.accounts.setOwnership(
-            AccountReference(Bank.fromId(account.bank), account.masked),
-            OwnershipStatus.OWNED,
-        )
-    }
-    for (card in scenario.ownedCards) {
-        val reference = CardReference(Bank.fromId(card.bank), card.last4)
-        world.cards.setOwnership(reference, OwnershipStatus.OWNED)
-        world.db.cardRegistryDao().updateCardType(reference.bank.id, card.last4, CardType.valueOf(card.type).name)
-    }
     if (scenario.messages.isEmpty()) {
         GoldenLedgerRunner.prepare(world, scenario)
         return
     }
+    GoldenLedgerRunner.registerOwned(world, scenario)
     GoldenLedgerRunner.requireSuccessfulImport(
         id = "${scenario.id} seed=$seed",
         imported = world.importProviderRows(rows),

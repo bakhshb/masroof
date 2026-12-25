@@ -144,7 +144,7 @@ class TransactionClassifierTest {
     }
 
     @Test
-    fun creditCardPayment_isNotExpense() {
+    fun creditCardPayment_classifiesToCreditCardPaymentType() {
         val fromFamily = TransactionClassifier.classify(
             ClassificationEvidence(
                 messageFamily = MessageFamily.CARD_PAYMENT,
@@ -168,7 +168,7 @@ class TransactionClassifierTest {
     }
 
     @Test
-    fun refund_isNotOrdinaryIncome() {
+    fun refund_classifiesToRefundType() {
         val result = TransactionClassifier.classify(
             ClassificationEvidence(messageFamily = MessageFamily.REFUND),
         )
@@ -178,7 +178,7 @@ class TransactionClassifierTest {
     }
 
     @Test
-    fun cashWithdrawal_isNotAutomaticallyExpense() {
+    fun cashWithdrawal_classifiesToCashWithdrawalType() {
         val result = TransactionClassifier.classify(
             ClassificationEvidence(
                 messageFamily = MessageFamily.WITHDRAWAL,
@@ -191,7 +191,7 @@ class TransactionClassifierTest {
     }
 
     @Test
-    fun fee_countsAsExpense() {
+    fun fee_classifiesToFeeType() {
         val result = TransactionClassifier.classify(
             ClassificationEvidence(messageFamily = MessageFamily.FEE),
         )
