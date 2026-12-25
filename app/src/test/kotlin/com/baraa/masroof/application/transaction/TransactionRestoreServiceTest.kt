@@ -220,8 +220,8 @@ class TransactionRestoreServiceTest {
 
         override suspend fun listAll(): List<ReviewItem> = listOf(review)
 
-        override suspend fun reopen(rawSmsId: String, from: ReviewResolutionKind, now: Instant): Boolean {
-            if (review.resolutionKind != from) return false
+        override suspend fun reopenIgnored(rawSmsId: String, now: Instant): Boolean {
+            if (review.resolutionKind != ReviewResolutionKind.USER_NON_FINANCIAL) return false
             review = review.copy(status = ReviewStatus.REQUIRED, resolutionKind = null, resolvedAt = null)
             return true
         }

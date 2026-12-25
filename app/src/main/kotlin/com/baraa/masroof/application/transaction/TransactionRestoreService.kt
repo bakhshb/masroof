@@ -62,7 +62,7 @@ class TransactionRestoreService(
 
         // From here on the message is in the review list until a transaction links it, whatever stops this pass.
         recordOutcome(review.id, rawSmsId, UserDecisionKind.RESTORE) { now ->
-            reviewRepository.reopen(rawSmsId, ReviewResolutionKind.USER_NON_FINANCIAL, now)
+            reviewRepository.reopenIgnored(rawSmsId, now)
         } ?: return RestoreResult.Rejected("review_clear_failed")
 
         val report = try {
