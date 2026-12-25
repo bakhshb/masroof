@@ -14,7 +14,9 @@ internal data class FinancialAnalysisRead(val service: DashboardService, val row
     /** A payment's biller by transaction id, the only name a bill without merchant or counterparty has. */
     val billers: Map<String, String>,
     /** Ids of the user's commitments that are paid by an external transfer; the daily estimate does not predict those. */
-    val transferCommitments: Set<String>)
+    val transferCommitments: Set<String>,
+    /** When the user's first transaction happened, however far back. */
+    val firstTransactionAt: Instant?)
 
 /**
  * Copy only approved facts and the existing bounded dashboard evidence in a short read.
@@ -88,6 +90,7 @@ internal object FinancialAnalysisReader {
                 evidence.parsedRecords.associateBy { it.event.id }.let { records -> rows.mapNotNull { tx ->
                     tx.linkedParsedEventIds.firstNotNullOfOrNull { records[it]?.details?.biller?.trim()?.takeIf(String::isNotEmpty) }?.let { tx.id to it }
                 }.toMap() },
-                commitments.filter { rowsById[it.sourceTransactionId]?.type == FinancialTransactionType.EXTERNAL_TRANSFER_OUT }.map { it.id }.toSet())
+                commitments.filter { rowsById[it.sourceTransactionId]?.type == FinancialTransactionType.EXTERNAL_TRANSFER_OUT }.map { it.id }.toSet(),
+                c.storage.financialTransactionRepository.firstOccurredAt())
         } }
 }

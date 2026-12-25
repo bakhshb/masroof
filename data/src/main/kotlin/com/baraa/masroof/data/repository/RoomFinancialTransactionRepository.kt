@@ -98,6 +98,10 @@ class RoomFinancialTransactionRepository(
         dao.findLinkByRawSmsId(rawSmsId) != null
     }
 
+    override suspend fun firstOccurredAt(): Instant? = accessGate.withAccess {
+        dao.firstOccurredAtEpochMillis()?.let(Instant::ofEpochMilli)
+    }
+
     override suspend fun getByIds(ids: Collection<String>): List<FinancialTransaction> = accessGate.withAccess {
         reconstructBatch(RoomBatch.query(ids.distinct(), batchChunkSize) { chunk -> dao.listByIds(chunk) })
     }

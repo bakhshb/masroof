@@ -73,6 +73,9 @@ interface FinancialTransactionDao {
     @Query("SELECT * FROM financial_transaction WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): FinancialTransactionEntity?
 
+    @Query("SELECT MIN(occurredAtEpochMillis) FROM financial_transaction")
+    suspend fun firstOccurredAtEpochMillis(): Long?
+
     @Query("SELECT * FROM financial_transaction ORDER BY occurredAtEpochMillis, id")
     suspend fun listAll(): List<FinancialTransactionEntity>
 

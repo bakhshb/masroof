@@ -231,6 +231,15 @@ class ForecastLifecycleTest {
         }
     }
 
+    @Test fun coverageStartsAtHisFirstTransactionNotAtTheImportDateHeAskedFor() = runOffMainThread {
+        withDailyPurchases(purchaseDays = 75, importedDays = 300) {
+            workflow.refresh()
+            val quality = workflow.state.value.snapshot!!.quality
+            assertEquals(76, quality.coveredDays)
+            assertEquals(origin.minusDays(75).toEpochDay(), quality.historyFrom)
+        }
+    }
+
     private class DailyWorld(val c: AppContainer, val context: com.baraa.masroof.testsupport.TestStorageContext,
         val workflow: AnalyticsWorkflow, val sidecar: AnalyticsDatabase, val origin: LocalDate, val clock: Clock)
     /** Nine days into this salary period, one purchase a day for [purchaseDays] days, an import asked [importedDays] back. */

@@ -199,8 +199,10 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
             val onboarding = container.storage.onboardingPreferencesRepository
             val importedFrom = if (onboarding.isHistoricalImportCompleted()) onboarding.getHistoricalImportStartEpochMillis()
                 ?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toEpochDay() } else null
-            // A successful historical import also covers days with no financial rows.
-            val covered = importedFrom
+            // A successful historical import also covers days with no financial rows, from his first transaction on:
+            // it may have asked further back than the inbox holds.
+            val firstDay = read.firstTransactionAt?.atZone(zone)?.toLocalDate()?.toEpochDay()
+            val covered = if (importedFrom == null || firstDay == null) null else maxOf(importedFrom, firstDay)
             val retry = read.retry
             val noPermission = smsPermissionMissing()
             val importBusy = AnalyticsImportGate.active()
