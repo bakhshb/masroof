@@ -53,6 +53,14 @@ class DeviceProtocolTest(unittest.TestCase):
         self.assertIn('Require complete CI', gate)
         self.assertIn('Require statement reconciliation screenshots', gate)
 
+    def test_pull_requests_run_the_quick_jobs_and_main_runs_every_job(self):
+        jobs = (device.ROOT / '.github/workflows/ci.yml').read_text().split('\njobs:\n', 1)[1]
+        names = device.re.findall(r'^  ([\w-]+):$', jobs, device.re.M)
+        only_main = {name for name in names
+                     if device.re.search(r"^    if: .*github\.event_name == 'push'$",
+                                         device.re.split(r'^  [\w-]+:$', jobs, flags=device.re.M)[names.index(name) + 1], device.re.M)}
+        self.assertEqual({'build-test-apks', 'emulator-app', 'emulator-recovery', 'emulator-lifecycle', 'emulator-smoke'}, only_main)
+
     def test_workflows_use_only_the_java_21_preinstalled_on_runners(self):
         for name, jobs in [('ci.yml', 5), ('release.yml', 1)]:
             workflow = (device.ROOT / '.github/workflows' / name).read_text()

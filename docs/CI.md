@@ -1,6 +1,13 @@
 # CI and release
 
-Every PR to main and every main push runs the full required suite. The stable merge checks are `unit-test`, `static-analysis`, `emulator-smoke` and `emulator-lifecycle`. The smoke aggregate requires metadata/script contracts, the shared APK build, every ordinary device shard, recovery, unit tests and static analysis. Missing, cancelled, skipped or failed dependencies fail the aggregate. Release requires the latest complete successful **main push** CI for the immutable checked-out SHA, including all four checks. It never reruns the full unit suite and has no emergency bypass.
+Every test passes on the owner's machine before a pull request is opened, so nobody waits on GitHub for the slow part (owner, 2026-12-25):
+
+1. On the final, reviewed commit: the Gradle tests of `AGENTS.md`, then `python3 scripts/local_device_tests.py run`. It builds the APKs, boots one fresh emulator with the pinned image and runs every shard and the process-death suite, about 20 minutes. It refuses to start with uncommitted changes, while a build or another emulator runs, or with less than 8 GB of free memory.
+2. Push, open the pull request, then `python3 scripts/local_device_tests.py report`. It sends the `device-tests` status only for a full pass of that exact commit; a change to documentation alone needs no run.
+3. GitHub runs the quick jobs on the pull request. The merge checks are `unit-test`, `static-analysis` and `device-tests`.
+4. After the merge, main runs the full suite again, device jobs included. Nobody waits for it, but read its result: a failure there is fixed before the next release.
+
+While working, run only the device tests of the screens that changed. The smoke aggregate requires metadata/script contracts, the shared APK build, every ordinary device shard, recovery, unit tests and static analysis. Missing, cancelled, skipped or failed dependencies fail the aggregate. Release requires the latest complete successful **main push** CI for the immutable checked-out SHA, including all four checks. It never reruns the full unit suite and has no emergency bypass.
 
 ## Toolchains
 
@@ -17,7 +24,7 @@ features. minSdk 26, compileSdk 37, targetSdk 36 and JVM 21 bytecode stay fixed.
 
 ## Execution and coverage
 
-Unit tests (including pure modules), lint/detekt and the shared APK build run independently.
+Unit tests (including pure modules), lint/detekt and, on main, the shared APK build run independently.
 
 Financial policy tests live in `finance-core` and run through `:finance-core:test`
 in the existing unit job, as do the derived-ledger tests (`:ledger:test`). The `:data` module (Room, DAOs, repositories, preference stores; Android library, Robolectric) runs through the root `testDebugUnitTest` and uploads `data/build/reports/tests/`. The existing root `detekt` task also checks finance-core
@@ -43,9 +50,9 @@ The default case deadline is 120 seconds. A 60-second listener captures thread s
 
 ## Device scope and performance
 
-The device image is explicitly pinned rather than selected dynamically during a PR. Runtime API 37 and SDK package `37.0` are separate CI outputs: package/cache paths use the latter, runtime checks use the former. Ubuntu 24.04 remains unchanged. `minSdk` remains 26. By agreement there is no additional API 26 job: `PreVacuumBackupSnapshotTest.concurrentExport_onPre327Sqlite_importsAndReopensRoom` needs API 26–28 and is explicitly excluded from this device scope. API 37 does **not** establish that older SQLite compatibility contract.
+The device image is explicitly pinned rather than selected dynamically. Runtime API 37 and SDK package `37.0` are separate CI outputs: package/cache paths use the latter, runtime checks use the former. Ubuntu 24.04 remains unchanged. `minSdk` remains 26. By agreement there is no additional API 26 job: `PreVacuumBackupSnapshotTest.concurrentExport_onPre327Sqlite_importsAndReopensRoom` needs API 26–28 and is explicitly excluded from this device scope. API 37 does **not** establish that older SQLite compatibility contract.
 
-The target for normal review is 10–15 minutes, not a proven percentile. Inspect the critical path in Actions (queue, APK build, image/boot, case execution and evidence upload) and use JUnit/JSON case timings to rebalance. Assess p50/p95 after twenty natural complete runs; do not manufacture repeated reruns or remove coverage to meet the target. Cold caches, queueing and host contention can exceed it.
+The target for a main run is 10–15 minutes, not a proven percentile. Inspect the critical path in Actions (queue, APK build, image/boot, case execution and evidence upload) and use JUnit/JSON case timings to rebalance. Assess p50/p95 after twenty natural complete runs; do not manufacture repeated reruns or remove coverage to meet the target. Cold caches, queueing and host contention can exceed it.
 
 See [lifecycle contracts](TESTING_LIFECYCLE.md) for the safety map and regressions.
 

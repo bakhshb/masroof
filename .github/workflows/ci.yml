@@ -100,7 +100,9 @@ jobs:
       - name: Release build shrinks with R8
         run: ./gradlew :app:assembleRelease --stacktrace
 
+  # The device jobs run after a merge; before a pull request they run locally (docs/CI.md).
   build-test-apks:
+    if: github.event_name == 'push'
     needs: android-version
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -134,6 +136,7 @@ jobs:
           if-no-files-found: error
 
   emulator-app:
+    if: github.event_name == 'push'
     needs: [android-version, build-test-apks]
     strategy:
       fail-fast: false
@@ -206,6 +209,7 @@ jobs:
           if-no-files-found: error
 
   emulator-recovery:
+    if: github.event_name == 'push'
     needs: [android-version, build-test-apks]
     strategy:
       fail-fast: false
@@ -283,7 +287,7 @@ jobs:
 
   emulator-lifecycle:
     needs: emulator-recovery
-    if: always()
+    if: always() && github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -294,7 +298,7 @@ jobs:
 
   emulator-smoke:
     needs: [android-version, build-test-apks, unit-test, static-analysis, emulator-app, emulator-lifecycle]
-    if: always()
+    if: always() && github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
