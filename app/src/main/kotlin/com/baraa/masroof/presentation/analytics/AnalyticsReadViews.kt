@@ -81,14 +81,13 @@ import java.time.ZoneId
     var expanded by rememberSaveable(reason) { mutableStateOf(!collapsible) }
     var visible by rememberSaveable(reason) { mutableIntStateOf(20) }
     var retry by remember { mutableIntStateOf(0) }
-    var rows by remember { mutableStateOf<List<AnalysisEvidence>?>(null) }
+    var rows by remember(ids, source) { mutableStateOf<List<AnalysisEvidence>?>(null) }
     var failed by remember { mutableStateOf(false) }
     LaunchedEffect(expanded, ids, source, visible, retry) {
         if (!expanded) return@LaunchedEffect
-        rows = null; failed = false
+        failed = false
         try {
-            val sorted = workflow.sortEvidenceIds(ids)
-            rows = sorted.take(visible).chunked(20).flatMap { workflow.evidence(it) }
+            rows = evidencePage(rows.orEmpty(), workflow.sortEvidenceIds(ids), visible, workflow::evidence)
         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
         catch (_: Exception) { failed = true }
     }
@@ -115,7 +114,10 @@ import java.time.ZoneId
                     }
                 }
             }
-            if (rows != null && visible < ids.size) MasroofTextButton(onClick = { visible += 20 }) { Text(stringResource(R.string.lab_analysis_more)) }
+            rows?.let { loaded ->
+                if (visible < ids.size && loaded.size >= visible) MasroofTextButton(onClick = { visible += 20 }) { Text(stringResource(R.string.lab_analysis_more)) }
+                else if (loaded.size < minOf(visible, ids.size) && !failed) CircularProgressIndicator()
+            }
         }
     }
 }

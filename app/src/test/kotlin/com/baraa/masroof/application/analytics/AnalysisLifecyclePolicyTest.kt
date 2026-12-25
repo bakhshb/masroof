@@ -95,4 +95,17 @@ class AnalysisLifecyclePolicyTest {
         assertEquals(com.baraa.masroof.R.string.lab_analysis_near, line(900, null))
         assertNull(line(100, 200))
     }
+
+    @Test fun showMoreLoadsOnlyTheNewEvidence() = kotlinx.coroutines.runBlocking {
+        val sorted = (1..45).map { "t$it" }
+        val asked = mutableListOf<List<String>>()
+        val load: suspend (List<String>) -> List<AnalysisEvidence> = { ids -> asked += ids; ids.map { AnalysisEvidence(it, null, null) } }
+        val first = evidencePage(emptyList(), sorted, 20, load)
+        asked.clear()
+        assertEquals(sorted.take(40), evidencePage(first, sorted, 40, load).map { it.id })
+        assertEquals(listOf(sorted.subList(20, 40)), asked)
+        // A changed list is not a longer version of the loaded one: it is read again.
+        val changed = listOf("new") + sorted
+        assertEquals(changed.take(20), evidencePage(first, changed, 20, load).map { it.id })
+    }
 }

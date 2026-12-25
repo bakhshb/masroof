@@ -93,6 +93,13 @@ internal fun purchasePeriodHistory(data: CleanData, currentStart: Long): List<An
     }.reversed()
 }
 
+/** The first [visible] of [sorted] evidence; what is already [loaded] is not read again unless the list changed. */
+internal suspend fun evidencePage(loaded: List<AnalysisEvidence>, sorted: List<String>, visible: Int,
+    load: suspend (List<String>) -> List<AnalysisEvidence>): List<AnalysisEvidence> {
+    val kept = loaded.takeIf { it.map(AnalysisEvidence::id) == sorted.take(it.size) }.orEmpty()
+    return kept + sorted.take(visible).drop(kept.size).chunked(20).flatMap { load(it) }
+}
+
 fun visibleAnalysisAlerts(state: AnalysisUiState, now: Long): List<com.baraa.masroof.data.analytics.AnalysisAlertRow> =
     state.alerts.filter { !it.resolved && it.snoozedUntil <= now }.sortedByDescending { it.observedAt }
 
