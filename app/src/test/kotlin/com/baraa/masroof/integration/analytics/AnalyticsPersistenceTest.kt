@@ -211,6 +211,47 @@ class AnalyticsPersistenceTest {
         java.io.File(directory, "masroof.db").writeText("123")
         AnalyticsBackup.validateExportSize(directory, limits)
     }
+    @Test fun paymentRemindersSurviveBlockedDataButNothingGoesOutDuringAnImport() {
+        val prefs = AnalysisPreferencesRow(phone = true, budget = 10000, enabledAt = 1)
+        val s = snapshot().copy(actual = 15000, dues = listOf(AnalysisDue("one", "One", 500, 11, true)))
+        val rent = AnalysisCandidate("rent", "Rent", 900, 900, 900, 40, "MONTHLY", listOf("a", "b"), 9, 900, 700, true)
+        fun blockedBy(reason: String) = s.copy(quality = s.quality.copy(blocked = true, reasons = listOf(reason)))
+        val review = blockedBy("PENDING_REVIEW")
+        val rows = AnalysisAlertPolicy.evaluate(review, listOf(rent), AnalysisAlertPolicy.evaluate(s, listOf(rent), emptyList(), prefs, 10), prefs, 10)
+        val live = rows.filterNot { it.resolved }
+        assertEquals(listOf("DUE", "PAYMENT"), live.map { it.kind })
+        assertTrue(live.all { AnalysisAlertPolicy.eligibleForPhone(it, review, prefs, review.issuedAt) })
+        val sent = live.map { it.copy(lastNotified = 1, read = true, snoozedUntil = 1) }
+        var after = sent
+        for (reason in listOf("IMPORT_PENDING", "IMPORT_RUNNING")) {
+            val importing = blockedBy(reason)
+            assertTrue(AnalysisAlertPolicy.evaluate(importing, listOf(rent), emptyList(), prefs, 10).isEmpty())
+            assertTrue(live.none { AnalysisAlertPolicy.eligibleForPhone(it, importing, prefs, importing.issuedAt) })
+            after = AnalysisAlertPolicy.evaluate(importing, listOf(rent), after, prefs, 10)
+            assertTrue(after.all { it.resolved })
+        }
+        assertEquals(sent, AnalysisAlertPolicy.evaluate(review, listOf(rent), after, prefs, 10))
+    }
+    @Test fun publishingBlockedDataPostsTheDueAndRemovesTheShownBudgetAlert() = runBlocking {
+        val c = context(); c.deleteDatabase(AnalyticsDatabase.NAME)
+        val db = AnalyticsDatabase.open(c)
+        val manager = c.getSystemService(android.app.NotificationManager::class.java)
+        fun shown() = manager.activeNotifications.filter { it.tag == "masroof-analysis" }.map { it.id }
+        val prefs = AnalysisPreferencesRow(phone = true)
+        val s = snapshot()
+        fun blockedBy(reason: String) = s.copy(quality = s.quality.copy(blocked = true, reasons = listOf(reason)))
+        fun row(id: String, kind: String) = AnalysisAlertRow(id, kind, "One", 500, 1, 1, confirmed = true, sourceHash = s.sourceHash)
+        try {
+            db.analytics().alerts(listOf(row("actual", "ACTUAL")))
+            AnalyticsNotifications.publish(c, db, s, prefs, s.issuedAt)
+            assertEquals(listOf("actual".hashCode()), shown())
+            db.analytics().alerts(listOf(row("due", "DUE")))
+            AnalyticsNotifications.publish(c, db, blockedBy("PENDING_REVIEW"), prefs, s.issuedAt)
+            assertEquals(listOf("due".hashCode()), shown())
+            AnalyticsNotifications.publish(c, db, blockedBy("IMPORT_RUNNING"), prefs, s.issuedAt)
+            assertTrue(shown().isEmpty())
+        } finally { db.close() }
+    }
     companion object {
         private const val HOUR = 3600_000L
         fun snapshot(at: Long = 1) = AnalysisSnapshot(0, 30, at, "a".repeat(64), "READY", "WEEKDAY_MEDIAN", 100,
