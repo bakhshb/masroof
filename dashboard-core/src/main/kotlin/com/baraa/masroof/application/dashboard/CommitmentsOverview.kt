@@ -47,6 +47,7 @@ data class CommitmentDashboardRow(
     fun daysUntil(today: LocalDate): Long? = expectedDate?.let { java.time.temporal.ChronoUnit.DAYS.between(today, it) }
 }
 
+/** A row whose exchange rate is not known yet keeps its own currency and stays out of [total], [paid] and [remaining]. */
 data class CommitmentsOverview(
     val rows: List<CommitmentDashboardRow>,
     val total: Money,
@@ -104,7 +105,7 @@ object CommitmentsOverviewBuilder {
         val start = FinancialPeriodPolicy.toInclusiveStartInstant(salaryPeriod.startDate, zoneId)
         val end = FinancialPeriodPolicy.toExclusiveEndInstant(salaryPeriod.endDateExclusive, zoneId)
         val owners = transactions.filter { it.occurredAt >= start && it.occurredAt < end }.associate { tx ->
-            val matching = visibleCommitments.filter { c -> matchesCommitmentPayment(tx, c, primaryCurrency, sarEquivalents,
+            val matching = visibleCommitments.filter { c -> matchesCommitmentPayment(tx, c,
                 source = sources[c.sourceTransactionId], identities = paymentIdentities) }
             val exact = matching.filter { it.sourceTransactionId == tx.id }
             tx.id to exact.ifEmpty { matching }
@@ -135,7 +136,7 @@ object CommitmentsOverviewBuilder {
 
         var total = BigDecimal.ZERO.setScale(Money.SCALE, RoundingMode.HALF_EVEN)
         var paid = BigDecimal.ZERO.setScale(Money.SCALE, RoundingMode.HALF_EVEN)
-        rows.forEach { row ->
+        rows.filter { it.amount.currency == primaryCurrency }.forEach { row ->
             total = total.add(row.amount.amount)
             if (row.status == CommitmentPaymentStatus.PAID) {
                 paid = paid.add(row.amount.amount)
@@ -172,7 +173,7 @@ object CommitmentsOverviewBuilder {
             sarEquivalents = sarEquivalents,
             sourceTransactionId = commitment.sourceTransactionId,
             transactions = transactions,
-        ) ?: return emptyList()
+        ) ?: commitment.amount
         val matchedPayments = collectMatchingPayments(
             salaryPeriod = salaryPeriod,
             transactions = transactions,
@@ -423,7 +424,7 @@ object CommitmentsOverviewBuilder {
                 tx = tx,
                 primaryCurrency = primaryCurrency,
                 sarEquivalents = sarEquivalents,
-            ) ?: return@forEach
+            ) ?: tx.amount
             matched.add(MatchedCommitmentPayment(transactionId = tx.id, occurredAt = tx.occurredAt, amount = paymentAmount))
         }
         return matched.sortedBy { it.occurredAt }
@@ -432,18 +433,11 @@ object CommitmentsOverviewBuilder {
     internal fun matchesCommitmentPayment(
         transaction: FinancialTransaction,
         commitment: Commitment,
-        primaryCurrency: Currency,
-        sarEquivalents: Map<String, Money>,
         source: FinancialTransaction? = null,
         identities: Map<String, CommitmentPaymentIdentity> = emptyMap(),
     ): Boolean {
         if (!CommitmentPaymentIdentity.supports(transaction.type)) return false
-        val txAmount = TransactionAmountResolver.effectiveAmount(
-            tx = transaction,
-            primaryCurrency = primaryCurrency,
-            sarEquivalents = sarEquivalents,
-        ) ?: return false
-        if (txAmount.amount.signum() <= 0) return false
+        if (transaction.amount.amount.signum() <= 0) return false
         if (transaction.id == commitment.sourceTransactionId) return true
         val expected = identities[commitment.sourceTransactionId]
             ?: source?.let(CommitmentPaymentIdentity::from)

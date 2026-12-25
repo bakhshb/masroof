@@ -62,6 +62,8 @@ fun CommitmentsSummaryScreen(state: DashboardUiState, onBack: () -> Unit,
                         if (countdown != null) MasroofBadge(countdown.first, countdown.second)
                         else MasroofBadge(stringResource(if (paid) R.string.dashboard_commitments_status_paid else R.string.dashboard_commitments_status_unpaid),
                             if (paid) MasroofCardAccent.Inflow else MasroofCardAccent.Liability)
+                        if (row.amount.currency != overview.currency) MasroofText(stringResource(R.string.commitment_outside_total),
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         row.paymentMatchIssue?.let { issue ->
                             MasroofText(stringResource(when (issue) {
                                 CommitmentMatchIssue.AMBIGUOUS_PAYMENT -> R.string.commitment_payment_ambiguous

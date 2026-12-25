@@ -694,6 +694,29 @@ class CommitmentsOverviewBuilderTest {
     }
 
     @Test
+    fun foreignCurrencyCommitment_withoutARateShowsInItsOwnCurrencyOutsideTheTotals_paidOrNot() {
+        val dollars = Money.of("25.00", Currency.USD)
+        val start = FinancialPeriodPolicy.toInclusiveStartInstant(period.startDate, zone)
+        val source = tx(id = "tx-usd", merchant = "Amazon", amount = "25", occurredAt = start.minusSeconds(3600)).copy(amount = dollars)
+        val payment = source.copy(id = "tx-usd-next", occurredAt = start.plusSeconds(120))
+        val commitments = listOf(
+            commitment("Amazon", dollars, source.id, CommitmentRecurrence.MONTHLY),
+            commitment("STC", Money.of("173.00", Currency.SAR), "tx-stc", CommitmentRecurrence.MONTHLY),
+        )
+
+        for ((transactions, status) in listOf(
+            listOf(source) to CommitmentPaymentStatus.UNPAID,
+            listOf(source, payment) to CommitmentPaymentStatus.PAID,
+        )) {
+            val overview = build(commitments = commitments, transactions = transactions)
+            val row = overview.rows.single { it.displayName == "Amazon" }
+            assertEquals(dollars to status, row.amount to row.status)
+            assertEquals(Money.of("173.00", Currency.SAR), overview.total)
+            assertEquals(Money.of("173.00", Currency.SAR), overview.remaining)
+        }
+    }
+
+    @Test
     fun foreignCurrencyCommitment_matchesLaterPaymentUsingEditedAmount() {
         val start = FinancialPeriodPolicy.toInclusiveStartInstant(period.startDate, zone)
         val sourceTx = FinancialTransaction(
