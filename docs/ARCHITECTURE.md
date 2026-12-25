@@ -72,7 +72,7 @@ patterns, see [Pattern configuration](#pattern-configuration-pattern_configurati
 snapshot. `BankSmsRegistry` evaluates every adapter; only a resolved bank reaches
 `PatternFactInterpreter`. Banks with bundled role rules (AlJazira, Alinma, Barq,
 Emirates NBD, SAB, SNB) use the shared role interpreter within that snapshot; STC's
-eight bundled templates require explicit financial approval.
+twelve bundled templates require explicit financial approval.
 
 A free-text `account_reference` slot may be empty while its literal label remains
 required (for example, STC SARIE's blank `Account` line). Empty values produce no
@@ -428,7 +428,7 @@ The user's answers about recurring-payment series are kept in `user_decision` it
 
 Known limits: a posted type or endpoint edited without a review or correction has no decision. Reconciliation keeps it only because the row stays posted; an emptied ledger rebuilds it from the evidence (`ManualDecisionReplayTest.typeEditedOnlyOnTheRow_isKeptWhilePosted_andAutomaticOnceTheLedgerIsEmptied`). A rebuilt row has no exchange-rate pair until enrichment runs again, and a backfilled pair whose outgoing leg was unknown takes the counterparty of its subject leg first. `ManualDecisionReplayTest` empties the ledger and replays for every outcome kind and a correction; a bank selection is a reparse input and does not depend on the ledger.
 
-The learning store is schema 2 and the analytics store is schema 4; both open through `PreservingOpenHelperFactory` (above). Posted type edits atomically update the financial transaction and its latest `USER_FINANCIAL_TYPE` review decision, and append a `RECLASSIFY` row to `user_decision`. Message learning rebuilds from durable decisions before enabling personal assistance; no derived message-model cache is written or loaded. Exact template suppressions include bank and feature identity and revoke human-template assistance. Financial `EXPENSE`/`INCOME`, ownership decisions and field-only edits do not invent family labels. Unsupported or ambiguous decisions have an explicit feedback disposition.
+The learning store and the analytics store are both schema version 1; both open through `PreservingOpenHelperFactory` (above). Posted type edits atomically update the financial transaction and its latest `USER_FINANCIAL_TYPE` review decision, and append a `RECLASSIFY` row to `user_decision`. Message learning rebuilds from durable decisions before enabling personal assistance; no derived message-model cache is written or loaded. Exact template suppressions include bank and feature identity and revoke human-template assistance. Financial `EXPENSE`/`INCOME`, ownership decisions and field-only edits do not invent family labels. Unsupported or ambiguous decisions have an explicit feedback disposition.
 
 `USER_EXTERNAL_TRANSFER` now teaches an incoming/outgoing family from the external type committed with the resolved review, including compatible retained decisions. The UI sends the direction explicitly displayed by its action. A changed direction is rejected before assembly; a changed effective evidence snapshot is rejected inside the financial write transaction. The refreshed detail explains the rejection. Missing decision evidence remains pending; later contradictory edits supersede the label and can suppress the template. Broad financial types still do not count as learned family corrections.
 
