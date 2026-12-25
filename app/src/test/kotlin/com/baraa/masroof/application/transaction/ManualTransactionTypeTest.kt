@@ -93,9 +93,9 @@ class ManualTransactionTypeTest {
         val details = ParsedEventDetails(loanType = LoanType.PERSONAL)
         wiring.confirmation.confirmAccountOwned(destination)
 
-        assertEquals("missing_source" to "missing_source",
+        assertEquals("loan_missing_source" to "loan_missing_source",
             chosenOnBothScreens(FinancialTransactionType.LOAN_REPAYMENT, details = details))
-        assertEquals("source_not_owned" to "source_not_owned",
+        assertEquals("loan_source_not_owned" to "loan_source_not_owned",
             chosenOnBothScreens(FinancialTransactionType.LOAN_REPAYMENT, source, details = details))
         assertEquals(OwnershipStatus.UNKNOWN, wiring.resolver.resolveLoan(loan))
 

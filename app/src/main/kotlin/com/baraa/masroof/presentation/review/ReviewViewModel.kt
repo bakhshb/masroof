@@ -116,8 +116,10 @@ class ReviewViewModel(
                 if (reread == null || (wasWaiting && reread.review.status == ReviewStatus.RESOLVED)) {
                     // The amount was found and the message settled itself: nothing is left to choose.
                     if (current()) {
+                        // Closed before the list is read: by then he may have opened another message.
                         requestedDetailId = null
-                        loads.refreshAfterAction(message = ReviewMessage.RESOLVED, closeDetail = true)
+                        _uiState.update { it.copy(loading = false, selectedDetail = null, message = ReviewMessage.RESOLVED) }
+                        loads.applyCurrentSummaries()
                     }
                     return@launchLogged
                 }

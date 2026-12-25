@@ -146,11 +146,17 @@ class ReviewListRefreshTest {
             world.requireReview("sms-notice", "non_financial_or_informational_message")
             world.requireReview("sms-waiting", "needs a person")
 
-            world.viewModel.setListMode(ReviewListMode.IGNORED)
+            // He changes the tab while the action reads its last list, and the new tab's own read ends first.
+            val lastRead = world.parsed.holdListRead(after = 1)
             world.viewModel.dismissAllInformational()
+            advanceUntilIdle()
+            world.viewModel.setListMode(ReviewListMode.IGNORED)
+            advanceUntilIdle()
+            lastRead.complete(Unit)
             advanceUntilIdle()
 
             assertEquals(listOf("sms-notice"), world.viewModel.uiState.value.items.map { it.id.substringAfter("review:") })
+            assertEquals(false, world.viewModel.uiState.value.resolving)
         }
     }
 
@@ -171,6 +177,25 @@ class ReviewListRefreshTest {
             world.viewModel.openDetail(id)
             advanceUntilIdle()
             assertEquals(id, world.viewModel.uiState.value.selectedDetail?.id)
+        }
+    }
+
+    @Test
+    fun aMessageSettledByOpeningItDoesNotCloseTheOneOpenedAfterIt() = runTest {
+        World().use { world ->
+            val settled = world.requireReview("sms-read-again", "missing_amount")
+            val next = world.requireReview("sms-next", "needs a person")
+            world.reparse = { world.reviewRepo.markResolved(settled, ReviewResolutionKind.AUTO_NO_LONGER_REQUIRED, clock.now(), null) }
+            val listRead = world.parsed.holdListRead(after = 0)
+
+            world.viewModel.openDetail(settled)
+            advanceUntilIdle()
+            world.viewModel.openDetail(next)
+            advanceUntilIdle()
+            listRead.complete(Unit)
+            advanceUntilIdle()
+
+            assertEquals(next, world.viewModel.uiState.value.selectedDetail?.id)
         }
     }
 
@@ -492,6 +517,19 @@ class ReviewListRefreshTest {
     ) : ParsedEventRepository by delegate {
         var listAllCalls: Int = 0
         var findGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+        private val listGates = ArrayDeque<kotlinx.coroutines.CompletableDeferred<Unit>?>()
+
+        /** Holds one list read, the one after [after] more, until the returned gate completes. */
+        fun holdListRead(after: Int) = kotlinx.coroutines.CompletableDeferred<Unit>().also { gate ->
+            repeat(after) { listGates += null }
+            listGates += gate
+        }
+
+        override suspend fun listByRawSmsIds(rawSmsIds: Collection<String>): List<ParsedEventRecord> {
+            val rows = delegate.listByRawSmsIds(rawSmsIds)
+            listGates.removeFirstOrNull()?.await()
+            return rows
+        }
 
         override suspend fun findByRawSmsId(rawSmsId: String): ParsedEventRecord? {
             findGate?.await()

@@ -549,6 +549,8 @@
     <string name="review_reason_card_payment_ownership">Card payment — ownership unset</string>
     <string name="review_reason_transfer_ownership">Transfer — ownership unset</string>
     <string name="review_reason_transfer_missing_side">Transfer — missing side</string>
+    <string name="review_error_loan_source">A loan repayment needs a source account registered as yours</string>
+    <string name="review_error_loan_type">The message does not show the loan type</string>
     <string name="review_reason_non_financial">Non-financial message</string>
     <string name="review_error_not_found">Review item not found</string>
     <string name="review_error_not_required">Review already closed</string>

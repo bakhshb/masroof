@@ -557,6 +557,8 @@
     <string name="review_reason_card_payment_ownership">سداد البطاقة الائتمانية — ملكية غير محددة</string>
     <string name="review_reason_transfer_ownership">تحويل — ملكية غير محددة</string>
     <string name="review_reason_transfer_missing_side">تحويل — طرف مفقود</string>
+    <string name="review_error_loan_source">سداد القرض يحتاج حساب مصدر مسجل باسمك</string>
+    <string name="review_error_loan_type">نوع القرض غير واضح في الرسالة</string>
     <string name="review_reason_non_financial">رسالة غير مالية</string>
     <string name="review_error_not_found">المراجعة غير موجودة</string>
     <string name="review_error_not_required">المراجعة مغلقة مسبقا</string>

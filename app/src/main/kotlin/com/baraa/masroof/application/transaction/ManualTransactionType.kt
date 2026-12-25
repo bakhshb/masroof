@@ -40,9 +40,9 @@ internal suspend inline fun loanRepaymentEndpoints(
     ownershipResolver: OwnershipResolver,
     rejected: (String) -> Nothing,
 ): Pair<String, String> {
-    val source = record.event.sourceAccountRef ?: rejected("missing_source")
-    val sourceId = FinancialContainerIdFactory.accountId(source) ?: rejected("missing_source")
-    if (ownershipResolver.resolveAccount(source) != OwnershipStatus.OWNED) rejected("source_not_owned")
+    val source = record.event.sourceAccountRef ?: rejected("loan_missing_source")
+    val sourceId = FinancialContainerIdFactory.accountId(source) ?: rejected("loan_missing_source")
+    if (ownershipResolver.resolveAccount(source) != OwnershipStatus.OWNED) rejected("loan_source_not_owned")
     val loanType = record.details.loanType ?: rejected("loan_type_missing")
     return sourceId to FinancialContainerIdFactory.loanId(record.event.bank, loanType)
 }
