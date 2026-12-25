@@ -45,4 +45,17 @@ class ArabicAmountRoleFormsTest {
             assertFalse(bank, parse(bank, "شراء عبر نقاط البيع بقيمة100ريال وبقيمة200ريال\nبطاقة مدى: 4321\nلدى: TEST SHOP\nفي: 2026-10-15 12:30") is ParseResult.Success)
         }
     }
+
+    /** Barq's file lists «مدى» for the amount and for the card: the masked number on the line says which one it is. */
+    @Test fun aBarqLineWithAMaskedCardNumberIsTheCardAndNotAnAmount() {
+        fun barq(vararg lines: String) = parse("BANK_BARQ", (listOf("شراء-POS") + lines + listOf("من TEST SHOP", "في 2026-10-15 12:30")).joinToString("\n"))
+        listOf("مدى-أثير*4321", "مدى: **4321", "مدى XX4321").forEach { line ->
+            val event = (barq("بـ25 SAR", line) as? ParseResult.Success)?.event
+            assertEquals(line, "4321", event?.cardRef?.last4)
+            assertEquals(line, 0, event?.amount?.amount?.compareTo("25".toBigDecimal()))
+        }
+        val amountLine = barq("مدى 25 SAR", "بطاقة: **4321") as ParseResult.Success
+        assertEquals(0, amountLine.event.amount!!.amount.compareTo("25".toBigDecimal()))
+        assertFalse("a bare number after the word stays for the user", barq("بـ25 SAR", "مدى 4321") is ParseResult.Success)
+    }
 }
