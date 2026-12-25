@@ -1,10 +1,8 @@
 package com.baraa.masroof.application.backup
 
 import android.content.Context
-import android.database.sqlite.SQLiteCantOpenDatabaseException
 import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteDiskIOException
-import android.database.sqlite.SQLiteFullException
+import android.database.sqlite.SQLiteDatabaseCorruptException
 import com.baraa.masroof.application.locale.AppLocale
 import com.baraa.masroof.application.locale.AppLocalePreferences
 import com.baraa.masroof.application.maintenance.MaintenancePreferences
@@ -283,9 +281,7 @@ object DatabaseRestoreRecovery {
      * True when [recover] returned but left a restore for a later launch. A new
      * import must not start then: it would write over the files that wait.
      */
-    internal fun isRestoreWaiting(live: File): Boolean =
-        journalFile(live).exists() ||
-            (hasRestoreEvidence(live) && checkDatabase(live) == DatabaseCheck.UNCHECKED)
+    internal fun isRestoreWaiting(live: File): Boolean = journalFile(live).exists()
 
     internal fun deleteRestoreArtifacts(live: File) {
         discardDatabase(rollbackFile(live))
@@ -702,16 +698,11 @@ object DatabaseRestoreRecovery {
                 if (wal.isFile) wal.copyTo(File(scratch.path + "-wal"))
             }
             if (passesIntegrityCheck(scratch)) DatabaseCheck.VALID else DatabaseCheck.DAMAGED
-        } catch (_: IOException) {
-            DatabaseCheck.UNCHECKED
-        } catch (_: SQLiteFullException) {
-            DatabaseCheck.UNCHECKED
-        } catch (_: SQLiteDiskIOException) {
-            DatabaseCheck.UNCHECKED
-        } catch (_: SQLiteCantOpenDatabaseException) {
-            DatabaseCheck.UNCHECKED
-        } catch (_: Exception) {
+        } catch (_: SQLiteDatabaseCorruptException) {
             DatabaseCheck.DAMAGED
+        } catch (_: Exception) {
+            // A full disk, too little memory: only SQLite's own word makes a database a damaged one.
+            DatabaseCheck.UNCHECKED
         } finally {
             discardScratch(scratchDir)
         }

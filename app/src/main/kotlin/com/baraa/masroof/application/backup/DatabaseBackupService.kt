@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.database.sqlite.SQLiteDatabase
 import com.baraa.masroof.application.logging.AppLogCategories
 import com.baraa.masroof.application.logging.AppLog
@@ -713,12 +714,17 @@ class DatabaseBackupService(
     }
 
     /**
-     * True for the empty file the picker has just created. False when its size is not known (a stream, an error),
-     * so an older backup the user picked is never taken for one.
+     * True for the empty file the picker has just created. The provider's record and the file itself must both say
+     * empty: a cloud document that is not fetched yet can read as empty. Not known means false, so an older backup
+     * the user picked is never taken for one.
      */
     private fun isEmptyDocument(document: Uri): Boolean = runCatching {
-        appContext.contentResolver.openFileDescriptor(document, "r")?.use { it.statSize == 0L }
-    }.getOrNull() == true
+        val resolver = appContext.contentResolver
+        val recordedEmpty = resolver.query(document, arrayOf(OpenableColumns.SIZE), null, null, null)?.use {
+            it.moveToFirst() && !it.isNull(0) && it.getLong(0) == 0L
+        }
+        recordedEmpty == true && resolver.openFileDescriptor(document, "r")?.use { it.statSize == 0L } == true
+    }.getOrDefault(false)
 
     private fun deleteDocument(document: Uri) {
         runCatching { android.provider.DocumentsContract.deleteDocument(appContext.contentResolver, document) }

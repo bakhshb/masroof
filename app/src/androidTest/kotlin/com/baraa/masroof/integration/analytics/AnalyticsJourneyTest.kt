@@ -644,7 +644,7 @@ class AnalyticsJourneyTest {
                 compose.onNodeWithTag("guidance-popup").assertDoesNotExist()
                 compose.onNodeWithTag("analysis-daily-bars").performScrollTo().assertIsDisplayed()
             }
-            // A running refresh keeps the card, the page position and the evidence behind the card. The import gate
+            // A running refresh keeps the card, the scroll offset and the evidence behind the card. The import gate
             // holds the refresh open, so nothing here depends on how long it takes.
             compose.onNodeWithTag("analysis-tab-0").performClick()
             compose.onNodeWithTag("spending-observation-chart-observed-0").performScrollTo()
