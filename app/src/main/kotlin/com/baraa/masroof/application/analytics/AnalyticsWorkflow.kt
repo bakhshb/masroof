@@ -151,9 +151,11 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
         val corrections = answers.effective().filter { it.kind in undoableAnswers }.sortedByDescending { it.decidedAt }.mapNotNull { row ->
             candidates.firstOrNull { it.seriesKey == row.seriesKey }?.let { AnalysisRecurringCorrection(row.seriesKey, it.name, row.kind) }
         }
-        mutable.value = AnalysisUiState(cached, true, false, dao.alerts().filterNot { it.resolved }, prefs, history,
-            forecastPerformance = ForecastPerformancePolicy.evaluate(comparisons), forecastComparisons = comparisons, learning = learning,
-            recurringCorrections = corrections)
+        val alerts = dao.alerts().filterNot { it.resolved }
+        // A copy: the fields only finishUi computes stay on screen until it replaces them.
+        mutable.update { it.copy(snapshot = cached, updating = true, unavailable = false, alerts = alerts, preferences = prefs,
+            history = history, forecastPerformance = ForecastPerformancePolicy.evaluate(comparisons),
+            forecastComparisons = comparisons, learning = learning, recurringCorrections = corrections) }
     }
 
     private data class Source(val clean: CleanData, val start: Long, val end: Long, val today: Long,
