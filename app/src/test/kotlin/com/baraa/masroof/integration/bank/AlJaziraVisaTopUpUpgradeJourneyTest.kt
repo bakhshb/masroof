@@ -65,7 +65,7 @@ class AlJaziraVisaTopUpUpgradeJourneyTest {
                 // The AlJazira purchase rule as the previous version shipped it, without the «تحويل رصيد فيزا» wording.
                 val store = c.storage.messagePatternStore
                 val stored = store.load()
-                c.storage.database.putPatterns(MessagePatternConfigurationCodec.encode(stored.copy(banks = stored.banks.map { bank ->
+                c.storage.database.putPatterns(MessagePatternConfigurationCodec.encode(stored.copy(generation = stored.generation + 1, banks = stored.banks.map { bank ->
                     if (bank.bankId != "BANK_ALJAZIRA") bank else bank.copy(patterns = bank.patterns.map { p ->
                         val profile = p.roleProfile
                         if (p.id != "bank.purchase" || profile == null) p else p.copy(roleProfile = profile.copy(rules = profile.rules.map { r ->

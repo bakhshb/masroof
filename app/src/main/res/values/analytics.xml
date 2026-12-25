@@ -17,7 +17,6 @@
     <string name="lab_analysis_ready">التوقع جاهز</string>
     <string name="lab_analysis_forecast_hint">يعتمد التوقع على نمط مشترياتك السابق والأيام المتبقية من فترة الراتب. الإجمالي هو كل ما صرفته حتى الآن مع تقدير المشتريات والسحب المتبقية، ومعه الالتزامات المسجلة التي تدفع بحوالة ولم تدفع بعد. لا نفترض حوالات أخرى ولا استردادات مستقبلية.</string>
     <string name="lab_analysis_updated">آخر نتيجة: %1$s</string>
-    <string name="lab_analysis_back">رجوع</string>
     <string name="lab_analysis_settings">حد المشتريات والتنبيهات</string>
     <string name="lab_analysis_commitments">الالتزامات</string>
     <string name="lab_analysis_commitments_hint">المستحقات المسجلة مؤكدة. الدفعات المكتشفة تقديرات منفصلة؛ لا تضاف إلى توقع المشتريات ولا تنشئ التزاما قبل حفظك.</string>
@@ -61,8 +60,6 @@
     <string name="lab_analysis_phone">إظهار تنبيهات التحليل على الهاتف</string>
     <string name="lab_analysis_shadow">إشعارات التجاوز المتوقع تبدأ بعد مراقبة صامتة سبعة أيام، ونتيجتين حديثتين يفصل بينهما ست ساعات. النتائج داخل التطبيق متاحة الآن.</string>
     <string name="lab_analysis_permission_denied">لم يمنح إذن الهاتف. تظل التنبيهات داخل التطبيق متاحة.</string>
-    <string name="lab_analysis_save">حفظ</string>
-    <string name="lab_analysis_cancel">إلغاء</string>
     <string name="lab_analysis_close">إغلاق</string>
     <string name="lab_analysis_save_failed">تعذر حفظ الالتزام. تحقق من الحركة ثم أعد المحاولة؛ لن تنشأ نسخة مكررة.</string>
     <string name="lab_analysis_current_period">الفترة الحالية</string>

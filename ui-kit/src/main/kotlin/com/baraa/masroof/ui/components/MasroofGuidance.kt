@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -71,19 +72,23 @@ fun MasroofGuidanceButton(
         if (open) {
             Popup(popupPositionProvider = position, onDismissRequest = { open = false },
                 properties = PopupProperties(focusable = true)) {
-                Surface(modifier = Modifier.widthIn(max = MasroofGuidanceStyle.maxWidth).testTag("guidance-popup"),
-                    shape = MasroofGuidanceStyle.shape, color = MasroofGuidanceStyle.backgroundColor,
-                    border = BorderStroke(MasroofSpacing.borderWidth, MasroofGuidanceStyle.borderColor),
-                    contentColor = MaterialTheme.colorScheme.onSurface, shadowElevation = MasroofGuidanceStyle.elevation) {
-                    Column(Modifier.padding(MasroofGuidanceStyle.contentPadding),
-                        verticalArrangement = Arrangement.spacedBy(MasroofSpacing.sectionHeaderGap)) {
-                        androidx.compose.material3.Text(title, style = MaterialTheme.typography.titleSmall)
-                        androidx.compose.material3.Text(message, style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                MasroofGuidanceBubble(Modifier.testTag("guidance-popup")) {
+                    androidx.compose.material3.Text(title, style = MaterialTheme.typography.titleSmall)
+                    androidx.compose.material3.Text(message, style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
     }
 }
 
+/** The floating panel of a help popup and of a tour step. */
+@Composable
+internal fun MasroofGuidanceBubble(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Surface(modifier.widthIn(max = MasroofGuidanceStyle.maxWidth), shape = MasroofGuidanceStyle.shape,
+        color = MasroofGuidanceStyle.backgroundColor, border = BorderStroke(MasroofSpacing.borderWidth, MasroofGuidanceStyle.borderColor),
+        contentColor = MaterialTheme.colorScheme.onSurface, shadowElevation = MasroofGuidanceStyle.elevation) {
+        Column(Modifier.padding(MasroofGuidanceStyle.contentPadding),
+            verticalArrangement = Arrangement.spacedBy(MasroofSpacing.sectionHeaderGap), content = content)
+    }
+}

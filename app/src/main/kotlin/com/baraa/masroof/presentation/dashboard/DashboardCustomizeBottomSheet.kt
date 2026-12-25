@@ -38,7 +38,7 @@ fun DashboardCustomizeBottomSheet(
     onToggleSection: (DashboardSectionId) -> Unit,
     onMoveSection: (DashboardSectionId, Int) -> Unit,
     onToggleQuickExpense: () -> Unit,
-    onToggleQuickIncome: () -> Unit,
+    onToggleQuickDailyAverage: () -> Unit,
 ) {
     com.baraa.masroof.presentation.common.MasroofBottomSheet(
         title = stringResource(R.string.dashboard_customize_sheet_title), onDismiss = onDismiss,
@@ -50,7 +50,7 @@ fun DashboardCustomizeBottomSheet(
                 { onMoveSection(entry.id, -1) }, { onMoveSection(entry.id, 1) },
                 if (entry.id == DashboardSectionId.QUICK) ({
                     QuickChildToggle(stringResource(R.string.dashboard_quick_total_expense), draft.quickExpenseVisible, onToggleQuickExpense)
-                    QuickChildToggle(stringResource(R.string.dashboard_quick_total_income), draft.quickIncomeVisible, onToggleQuickIncome)
+                    QuickChildToggle(stringResource(R.string.dashboard_quick_daily_average), draft.quickDailyAverageVisible, onToggleQuickDailyAverage)
                 }) else null)
         }
     }

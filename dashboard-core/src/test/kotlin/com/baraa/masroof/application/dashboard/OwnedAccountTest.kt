@@ -16,8 +16,8 @@ class OwnedAccountTest {
             selfIn = "5000",
             selfOut = "2000",
         )
-        assertEquals(Money.of("10500.00", Currency.SAR), account.flow.externalIn)
-        assertEquals(Money.of("3000.00", Currency.SAR), account.flow.externalOut)
+        assertEquals(Money.of("10500.00", Currency.SAR), account.summary.externalMovement().inflow)
+        assertEquals(Money.of("3000.00", Currency.SAR), account.summary.externalMovement().outflow)
         assertEquals(SignedMoneyAmount.of(Money.of("7500.00", Currency.SAR)), account.summary.externalMovement().remaining)
         assertEquals(SignedMoneyAmount.of(Money.of("10500.00", Currency.SAR)), account.summary.cashPosition().remaining)
     }
@@ -28,8 +28,8 @@ class OwnedAccountTest {
             cardPayment = "15000",
             pos = "90",
         )
-        assertEquals(Money.of("15000.00", Currency.SAR), account.flow.creditCardPayments)
-        assertEquals(Money.of("15090.00", Currency.SAR), account.flow.externalOut)
+        assertEquals(Money.of("15000.00", Currency.SAR), account.summary.outflow.creditCardPayments)
+        assertEquals(Money.of("15090.00", Currency.SAR), account.summary.externalMovement().outflow)
     }
 
     @Test
@@ -60,6 +60,18 @@ class OwnedAccountTest {
         assertEquals(SignedMoneyAmount.of(Money.of("10000.00", Currency.SAR)), fleet.totalRemaining)
     }
 
+    @Test
+    fun accountRefund_netsPurchaseInAccountAndFleetWithoutIncome() {
+        val account = ownedAccount(pos = "100", refund = "100")
+        val fleet = AccountsSummary(listOf(account, ownedAccount(id = "3002")))
+
+        assertEquals(Money.zero(Currency.SAR), account.summary.inflow.otherIncome)
+        assertEquals(SignedMoneyAmount.zero(Currency.SAR), account.summary.cashPosition().remaining)
+        assertEquals(SignedMoneyAmount.zero(Currency.SAR), account.summary.externalMovement().remaining)
+        assertEquals(Money.of("100.00", Currency.SAR), fleet.totalInflow)
+        assertEquals(SignedMoneyAmount.zero(Currency.SAR), fleet.totalRemaining)
+    }
+
     private fun ownedAccount(
         id: String = "3001",
         salary: String = "0",
@@ -69,7 +81,8 @@ class OwnedAccountTest {
         selfOut: String = "0",
         cardPayment: String = "0",
         pos: String = "0",
-    ): OwnedAccount {
+        refund: String = "0",
+    ): OwnedAccountPeriodSummary {
         val summary = CurrentAccountSummary.of(
             currency = Currency.SAR,
             salary = Money.of(salary, Currency.SAR),
@@ -84,7 +97,8 @@ class OwnedAccountTest {
             posPurchases = Money.of(pos, Currency.SAR),
             fees = Money.zero(Currency.SAR),
             loanRepayments = Money.zero(Currency.SAR),
+            accountRefunds = Money.of(refund, Currency.SAR),
         )
-        return OwnedAccount(bank = Bank.BANK_ALJAZIRA, maskedNumber = id, summary = summary)
+        return OwnedAccountPeriodSummary(bank = Bank.BANK_ALJAZIRA, maskedNumber = id, summary = summary)
     }
 }

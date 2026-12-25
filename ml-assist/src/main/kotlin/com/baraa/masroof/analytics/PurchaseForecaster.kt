@@ -15,7 +15,7 @@ data class WeekdayModel(val medians: List<Long>, val from: Long, val through: Lo
 data class HorizonEvaluation(val horizon: Int, val count: Int, val mae: Long, val bias: Long)
 data class ForecastPoint(val day: Long, val gross: Long)
 data class PurchaseForecast(val status: String, val method: String, val actual: Long,
-    val remaining: Long?, val total: Long?, val lower: Long?, val upper: Long?,
+    val remaining: Long?, val total: Long?,
     val points: List<ForecastPoint>, val model: HuberModel?, val baseline: WeekdayModel? = null,
     val wholeDaysLower: Long? = null, val wholeDaysUpper: Long? = null,
     val evaluations: List<HorizonEvaluation> = emptyList(), val reason: String = "INSUFFICIENT_HISTORY",
@@ -30,7 +30,7 @@ object PurchaseForecaster {
         val actual = data.days.filter { it.day >= periodStart }.fold(0L) { sum, d -> Math.addExact(sum, d.net) }
         val history = data.days.filter { it.day < today && it.covered }
         if (!data.quality.coverageKnown || history.size < 56 || completedPeriods < 2) return PurchaseForecast(
-            "INSUFFICIENT_DATA", "NONE", actual, null, null, null, null, emptyList(), null)
+            "INSUFFICIENT_DATA", "NONE", actual, null, null, emptyList(), null)
         val lastGap = history.zipWithNext().indexOfLast { (a, b) -> b.day != a.day + 1 }
         // The newest year is enough to learn habits and keeps each refit's cost bounded.
         val training = history.drop(if (lastGap < 0) 0 else lastGap + 1).takeIf { it.lastOrNull()?.day == today - 1 }.orEmpty()
@@ -71,7 +71,7 @@ object PurchaseForecaster {
             else -> "BASELINE_BETTER"
         }
         return PurchaseForecast("READY", if (chosen == null) "WEEKDAY_MEDIAN" else AnalyticsVersion.MODEL,
-            actual, remaining, total, null, null, predictions, model,
+            actual, remaining, total, predictions, model,
             WeekdayModel(weekdayBaseline(history).map { it.roundToLong() },
                 history.groupBy { weekday(it.day) }.values.flatMap { it.takeLast(12) }.minOf { it.day }, history.last().day, baseErrors, baseSigned, baselineEvaluation.wholeDays),
             if (horizon == 0) 0 else margin?.let { (wholeDays - it).coerceAtLeast(0) },

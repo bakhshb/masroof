@@ -23,7 +23,6 @@ import com.baraa.masroof.presentation.common.MasroofText as Text
 import com.baraa.masroof.presentation.settings.SettingsNavRow
 import com.baraa.masroof.ui.theme.MasroofIconSizes
 import com.baraa.masroof.ui.theme.MasroofSpacing
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** Bank-scoped catalog; teaching, approval and application remain separate explicit actions. */
@@ -64,10 +63,7 @@ fun MessagePatternsScreen(workflow: MessagePatternsWorkflow, initialBankId: Stri
         if (busy) return
         busy = true; failed = false
         scope.launch {
-            try { action() }
-            catch (e: CancellationException) { throw e }
-            catch (caught: Exception) { workflow.reportFailure("MessagePatternsScreen", caught); failed = true }
-            finally { busy = false }
+            try { workflow.attempt("MessagePatternsScreen", { failed = true }, action) } finally { busy = false }
         }
     }
     suspend fun exampleBody(pattern: PatternDefinitionView) = source?.body ?: savedBody.ifBlank {
@@ -90,9 +86,7 @@ fun MessagePatternsScreen(workflow: MessagePatternsWorkflow, initialBankId: Stri
         }
     }
     LaunchedEffect(workflow) {
-        try { snapshot = workflow.catalog() }
-        catch (e: CancellationException) { throw e }
-        catch (caught: Exception) { workflow.reportFailure("MessagePatternsScreen", caught); failed = true }
+        workflow.attempt("MessagePatternsScreen", { failed = true }) { snapshot = workflow.catalog() }
     }
     BackHandler { back() }
     val bank = snapshot?.banks?.singleOrNull { it.bankId == selectedBank }
@@ -110,10 +104,8 @@ fun MessagePatternsScreen(workflow: MessagePatternsWorkflow, initialBankId: Stri
     LaunchedEffect(bank?.bankId, snapshot?.generation, selectedPattern, teaching) {
         if (bank != null && workflow.canPreviewPending && !teaching && (selectedPattern == null || pattern != null)) {
             pending = null
-            try { pending = workflow.previewPending(bank.bankId, requireNotNull(snapshot).generation,
+            workflow.attempt("MessagePatternsScreen", { failed = true }) { pending = workflow.previewPending(bank.bankId, requireNotNull(snapshot).generation,
                 forceEnabledPatternId = pattern?.takeUnless { it.canApply }?.id) }
-            catch (e: CancellationException) { throw e }
-            catch (caught: Exception) { workflow.reportFailure("MessagePatternsScreen", caught); failed = true }
         }
     }
     if (bank != null && teaching && (source == null || bank.ownsSender(source.sender))) {

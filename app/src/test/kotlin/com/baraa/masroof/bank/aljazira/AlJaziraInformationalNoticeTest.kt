@@ -14,7 +14,7 @@ import java.time.Instant
 /**
  * AlJazira notices with no amount are read as non-financial and its code messages as codes, so a fresh
  * install does not fill the review list with them (owner, 2026-12-06). The same wording with an amount
- * stays reviewable. Values are invented.
+ * stays reviewable, except the confirmation of a card payment, whose payment has its own message. Values are invented.
  */
 class AlJaziraInformationalNoticeTest {
     private val registry = BankSmsRegistry(listOf(engineFixtureAdapter()))
@@ -88,6 +88,18 @@ class AlJaziraInformationalNoticeTest {
         "امر مستديم\nبمبلغ: 300.00 SAR\nفي: 10:00 01-12-2026",
         "فاتورة: TEST_BILLER\nمبلغ: 210.00 SAR\nحالة: نشط",
     ).forEach(::assertReviewable)
+
+    /** The bank sends two messages for one card payment: the payment itself, then this confirmation of it (owner, 2026-12-25). */
+    @Test
+    fun cardPaymentConfirmation_isANotice_andThePaymentItselfStillReadsAsAPayment() {
+        assertFamily(MessageFamily.NON_FINANCIAL,
+            "بطاقة ائتمانية: تأكيد السداد\nبطاقة ائتمانية رقم 7271\nبمبلغ SAR 210.00\nفي 10:00 01-12-2026\nالرصيد المتاح 4,000.00 SAR")
+        senders.forEach { sender ->
+            val result = parse("بطاقة إئتمانية: تسديد\nبطاقة: 7271\nمبلغ: 210.00 SAR\nمن حساب: 3001\nفي: 10:00 01-12-2026", sender)
+            assertTrue("$sender: $result", result is ParseResult.Success)
+            assertEquals(MessageFamily.CARD_PAYMENT, (result as ParseResult.Success).event.messageFamily)
+        }
+    }
 
     @Test
     fun courtesyHeaderAloneStillHidesNothing() {

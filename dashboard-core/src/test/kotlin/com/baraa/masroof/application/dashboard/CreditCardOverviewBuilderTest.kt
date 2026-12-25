@@ -61,6 +61,7 @@ class CreditCardOverviewBuilderTest {
             parsedRecords = records,
             rawSmsById = raws,
             zoneId = zone,
+            today = salaryPeriod.displayEndDateInclusive,
         ).cards.single { it.last4 == "7271" }
         // 7271 has no statement of its own: it follows AlJazira's latest statement, not SNB's later one.
         val alone = build(base)
@@ -90,6 +91,7 @@ class CreditCardOverviewBuilderTest {
             parsedRecords = records,
             rawSmsById = listOf(statement, purchase).associateBy { it.id },
             zoneId = zone,
+            today = salaryPeriod.displayEndDateInclusive,
         )
         val card = overview.cards.single()
         assertEquals("20.00", card.statementSpendingNet.amount.toPlainString())
@@ -127,6 +129,7 @@ class CreditCardOverviewBuilderTest {
             ),
             rawSmsById = listOf(stale, purchase).associateBy { it.id },
             zoneId = zone,
+            today = salaryPeriod.displayEndDateInclusive,
         )
         assertEquals("20.00", overview.cards.single().statementSpendingNet.amount.toPlainString())
     }
@@ -148,6 +151,7 @@ class CreditCardOverviewBuilderTest {
             ),
             rawSmsById = listOf(inPeriod, later).associateBy { it.id },
             zoneId = zone,
+            today = salaryPeriod.displayEndDateInclusive,
             displayLocale = Locale.ENGLISH,
         )
         assertEquals("3 August", overview.aggregateStatementPeriodLabel)
@@ -238,6 +242,7 @@ class CreditCardOverviewBuilderTest {
                 statement7271.id to statement7271,
             ),
             zoneId = zone,
+            today = salaryPeriod.displayEndDateInclusive,
         )
 
         assertEquals(2, overview.cards.size)
@@ -294,6 +299,7 @@ class CreditCardOverviewBuilderTest {
                 raw.id to raw
             },
             zoneId = zone,
+            today = salaryPeriod.displayEndDateInclusive,
         )
 
         overview.cards.forEach { row ->
@@ -336,6 +342,7 @@ class CreditCardOverviewBuilderTest {
             ),
             rawSmsById = mapOf(purchaseSms.id to purchaseSms),
             zoneId = zone,
+            today = nextPeriod.displayEndDateInclusive,
         )
 
         val row = overview.cards.single { it.last4 == "7271" }
@@ -371,6 +378,7 @@ class CreditCardOverviewBuilderTest {
             ),
             rawSmsById = mapOf(raw.id to raw),
             zoneId = zone,
+            today = salaryPeriod.displayEndDateInclusive,
         )
         assertEquals(0, overview.cards.size)
     }

@@ -72,7 +72,6 @@
     <string name="settings_account_type_current">حساب جاري</string>
     <string name="settings_account_type_savings">حساب توفير</string>
     <string name="settings_account_type_wallet">محفظة</string>
-    <string name="settings_action_cancel">إلغاء</string>
     <string name="settings_card_network_title">شبكة البطاقة</string>
     <string name="settings_card_role_title">دور البطاقة</string>
     <string name="settings_card_role_primary">أساسية</string>
@@ -141,7 +140,7 @@
     <string name="settings_statement_rejection_unrecognized">تعذر التعرف على الملف</string>
     <string name="settings_statement_rejection_ambiguous">ترويسة الملف ناقصة أو غير واضحة</string>
     <string name="settings_statement_rejection_separator">فاصل الأعمدة غير مدعوم</string>
-    <string name="settings_statement_rejection_duplicate">الملف فيه صفوف مكررة</string>
+    <string name="settings_statement_rejection_duplicate">السطر %1$s في الملف مكرر بنفس رقم المرجع</string>
     <string name="settings_statement_rejection_range">قيمة خارج النطاق المسموح</string>
     <string name="settings_statement_rejection_bank">معرف بنك غير معروف</string>
     <string name="settings_statement_rejection_formula">الملف يحتوي صيغة جدول ولا ينفذ</string>
@@ -172,6 +171,7 @@
     <string name="settings_export_subtitle">حفظ نسخة مشفرة لنقلها إلى جوال آخر</string>
     <string name="settings_export_passphrase_label">عبارة مرور التصدير</string>
     <string name="settings_export_passphrase_hint">مطلوبة لتشفير النسخة، ولا تحفظ داخل الملف</string>
+    <string name="settings_export_passphrase_short">عبارة قصيرة يسهل تخمينها لو وصل الملف لغيرك. الأفضل 12 حرفا أو أكثر، وتقدر تكمل بها.</string>
     <string name="settings_import_subtitle">استبدال البيانات الحالية بنسخة محفوظة</string>
     <string name="settings_import_passphrase_label">عبارة مرور الاستيراد</string>
     <string name="settings_backup_passphrase_required">أدخل عبارة المرور أولا</string>
@@ -286,7 +286,7 @@
 <string name="dashboard_remaining_title">صافي حركة الفترة</string>
     <string name="dashboard_hero_remaining_title">صافي حركة الحسابات</string>
     <string name="dashboard_quick_total_expense">إجمالي المصاريف</string>
-    <string name="dashboard_quick_total_income">متوسط المصاريف اليومية</string>
+    <string name="dashboard_quick_daily_average">متوسط المصاريف اليومية</string>
     <string name="dashboard_accounts_summary_screen_title">الحسابات</string>
     <string name="dashboard_accounts_summary_empty">لا توجد حسابات مضافة</string>
     <string name="dashboard_account_remaining_calculated_hint">وارد − منصرف (تحويلات خارجية، سداد البطاقة الائتمانية، سحب نقدي، فواتير، أقساط تمويل، مدى، رسوم)</string>
@@ -315,7 +315,6 @@
     <string name="dashboard_account_item">حساب ···%1$s</string>
     <string name="dashboard_expense_details_title">تفاصيل الصادر</string>
     <string name="dashboard_income_details_title">تفاصيل الوارد</string>
-    <string name="dashboard_flow_detail_back">رجوع</string>
 <string name="dashboard_flow_detail_breakdown_title">تفصيل البنود</string>
     <string name="dashboard_flow_detail_expense_total_hint">لا يشمل التحويل بين حساباتك أدناه</string>
     <string name="dashboard_flow_detail_income_total_hint">لا يشمل التحويل بين حساباتك أدناه</string>
@@ -377,7 +376,6 @@
     <string name="settings_commitment_due_date_none">بدون تاريخ استحقاق</string>
     <string name="settings_commitment_due_date_clear">مسح تاريخ الاستحقاق</string>
     <string name="settings_commitment_enable">تفعيل</string>
-    <string name="settings_commitment_delete">حذف</string>
     <string name="settings_commitment_delete_confirm_title">حذف الالتزام؟</string>
     <string name="settings_commitment_delete_confirm_body">سيتم حذف الالتزام نهائيا. لن تتأثر الحركة الأصلية.</string>
     <string name="settings_commitment_save">حفظ التعديل</string>
@@ -446,7 +444,6 @@
     <string name="transaction_share_count">العدد</string>
     <string name="transaction_share_total">المجموع</string>
     <string name="transaction_reclassify_sheet_title">اختر التصنيف الجديد</string>
-    <string name="transaction_reclassify_sheet_save">حفظ</string>
     <string name="transaction_reclassify_current_badge">الحالي</string>
     <string name="transaction_reclassify_preview">من %1$s إلى %2$s</string>
     <string name="transaction_reclassify_confirm_title">تأكيد تغيير التصنيف</string>
@@ -492,7 +489,6 @@
 
     <string name="review_title">المراجعة</string>
     <string name="review_detail_title">تفاصيل المراجعة</string>
-    <string name="review_back">رجوع</string>
     <string name="review_count">%1$d حركة تحتاج مراجعة</string>
     <string name="review_empty">كل شيء تمت مراجعته</string>
     <string name="review_ignored_empty">لا توجد حركات متجاهلة أو غير مالية.</string>
@@ -504,6 +500,15 @@
 <string name="review_reason_user_ignored_transaction">تم التجاهل من تفاصيل الحركة</string>
     <string name="review_load_error">تعذر تحميل قائمة المراجعة</string>
     <string name="review_resolved">تمت المعالجة بنجاح</string>
+    <string name="review_correct_action">تصحيح المبلغ أو التاجر</string>
+    <string name="review_correct_amount_action">تصحيح المبلغ</string>
+    <string name="review_correct_title">تصحيح الرسالة</string>
+    <string name="review_correct_amount">المبلغ (%1$s)</string>
+    <string name="review_correct_merchant">التاجر</string>
+    <string name="review_correct_amount_invalid">اكتب مبلغ أكبر من صفر، والكسور خانتين بالكثير</string>
+    <string name="review_corrected">انحفظ التصحيح وتسجلت الحركة</string>
+    <string name="review_correction_pending">انحفظ التصحيح، والحركة لا تزال تحتاج مراجعة</string>
+    <string name="review_correction_incomplete">انحفظ التصحيح ولم يكتمل تسجيل الحركة. سيعيد مصروف المحاولة تلقائيا</string>
     <string name="review_restored">تمت استعادة الرسالة بنجاح</string>
     <string name="review_restored_pending">تمت الاستعادة، والرسالة الآن في قائمة المراجعة</string>
     <string name="review_restored_type_kept">تمت الاستعادة بنوعها الحالي ولم يتغير النوع، ويمكنك تغييره من المعاملة</string>
@@ -557,6 +562,8 @@
     <string name="review_reason_card_payment_ownership">سداد البطاقة الائتمانية — ملكية غير محددة</string>
     <string name="review_reason_transfer_ownership">تحويل — ملكية غير محددة</string>
     <string name="review_reason_transfer_missing_side">تحويل — طرف مفقود</string>
+    <string name="review_error_loan_source">سداد القرض يحتاج حساب مصدر مسجل باسمك</string>
+    <string name="review_error_loan_type">نوع القرض غير واضح في الرسالة</string>
     <string name="review_reason_non_financial">رسالة غير مالية</string>
     <string name="review_error_not_found">المراجعة غير موجودة</string>
     <string name="review_error_not_required">المراجعة مغلقة مسبقا</string>
@@ -609,6 +616,7 @@
     <string name="settings_card_no_primary">لا توجد بطاقة أساسية مؤكدة في هذا البنك.</string>
     <string name="settings_card_no_account">بدون ربط بحساب حاليا</string>
     <string name="settings_card_dependents_block">لهذه البطاقة بطاقات إضافية مرتبطة. أعد ربطها بنفسك أولا قبل تغيير نوع أو دور الأساسية.</string>
+    <string name="commitment_outside_total">خارج المجموع لحد ما يوصل سعر الصرف.</string>
     <string name="commitment_payment_ambiguous">تطابق هذه الدفعة أكثر من التزام. راجع الالتزامات.</string>
     <string name="commitment_payment_missing_source">الحركة الأصلية غير متاحة. راجع هذا الالتزام.</string>
     <string name="commitment_open_payment">عرض حركة الدفع</string>

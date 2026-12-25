@@ -7,7 +7,6 @@ import com.baraa.masroof.application.review.EffectiveParsedEventProvider
 import com.baraa.masroof.domain.ids.FinancialContainerIdFactory
 import com.baraa.masroof.domain.model.FinancialTransaction
 import com.baraa.masroof.domain.model.FinancialTransactionType
-import com.baraa.masroof.domain.model.LoanReference
 import com.baraa.masroof.domain.model.OwnershipStatus
 import com.baraa.masroof.domain.ownership.OwnershipConfirmationService
 import com.baraa.masroof.domain.ownership.OwnershipResolver
@@ -61,9 +60,7 @@ class TransactionReclassificationService(
 
         val sourceAccountId = event.sourceAccountRef?.let(FinancialContainerIdFactory::accountId)
         val destAccountId = event.destinationAccountRef?.let(FinancialContainerIdFactory::accountId)
-        val cardId = event.cardRef?.let(FinancialContainerIdFactory::cardId)
 
-        var loanToConfirm: LoanReference? = null
         val (sourceId, destId) = when (newType) {
             FinancialTransactionType.EXTERNAL_TRANSFER_IN -> {
                 val destRef = event.destinationAccountRef
@@ -89,38 +86,11 @@ class TransactionReclassificationService(
                 if (ownsCounterpart(event.destinationAccountRef)) sourceAccountId to destAccountId else sourceAccountId to null
             }
 
-            FinancialTransactionType.EXPENSE ->
-                (cardId ?: sourceAccountId) to null
+            FinancialTransactionType.LOAN_REPAYMENT ->
+                loanRepaymentEndpoints(record, ownershipResolver) { return ReclassificationResult.Rejected(it) }
 
-            FinancialTransactionType.INCOME ->
-                null to destAccountId
-
-            FinancialTransactionType.CREDIT_CARD_PAYMENT ->
-                sourceAccountId to cardId
-
-            FinancialTransactionType.REFUND ->
-                null to (destAccountId ?: cardId)
-
-            FinancialTransactionType.CASH_WITHDRAWAL,
-            FinancialTransactionType.BILL_PAYMENT,
-            FinancialTransactionType.FEE,
-            ->
-                sourceAccountId to null
-
-            FinancialTransactionType.LOAN_REPAYMENT -> {
-                val sourceRef = event.sourceAccountRef
-                    ?: return ReclassificationResult.Rejected("missing_source")
-                if (ownershipResolver.resolveAccount(sourceRef) != OwnershipStatus.OWNED) {
-                    return ReclassificationResult.Rejected("source_not_owned")
-                }
-                val loanType = record.details.loanType
-                    ?: return ReclassificationResult.Rejected("loan_type_missing")
-                loanToConfirm = LoanReference(event.bank, loanType)
-                sourceAccountId to FinancialContainerIdFactory.loanId(event.bank, loanType)
-            }
-
-            else ->
-                return ReclassificationResult.Rejected("type_not_allowed")
+            else -> manualEndpoints(newType, record)
+                ?: return ReclassificationResult.Rejected("type_not_allowed")
         }
 
         // Money moving between two owned accounts leaves one and enters the other; it is never spending or income.
@@ -137,19 +107,8 @@ class TransactionReclassificationService(
         if (!saved) {
             return ReclassificationResult.Rejected("update_failed")
         }
-        // Only a saved repayment may mark its loan owned. The repayment is already saved, so a failed
-        // confirmation leaves the loan for the user to confirm instead of reporting the save as failed.
-        loanToConfirm?.let { loan ->
-            try {
-                maybeConfirmLoanOwned(loan)
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                appLogService.warn(
-                    AppLogCategories.TRANSACTION,
-                    "Loan ownership confirmation failed after reclassify (${e::class.java.simpleName})",
-                )
-            }
+        if (type == FinancialTransactionType.LOAN_REPAYMENT) {
+            ownershipConfirmationService.confirmRepaidLoan(record, appLogService, AppLogCategories.TRANSACTION)
         }
         afterDecisionCommitted()
         appLogService.info(
@@ -157,11 +116,6 @@ class TransactionReclassificationService(
             "Reclassified ${AppLogFormatting.maskId(transactionId)} to ${type.name.lowercase()}",
         )
         return ReclassificationResult.Success(financialTransactionRepository.getById(updated.id) ?: updated)
-    }
-
-    private suspend fun maybeConfirmLoanOwned(reference: LoanReference) {
-        if (ownershipResolver.resolveLoan(reference) != OwnershipStatus.UNKNOWN) return
-        ownershipConfirmationService.confirmLoanOwned(reference)
     }
 
     companion object {

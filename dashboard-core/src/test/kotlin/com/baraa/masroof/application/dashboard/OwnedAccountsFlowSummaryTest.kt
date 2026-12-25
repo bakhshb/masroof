@@ -49,13 +49,9 @@ class OwnedAccountsFlowSummaryTest {
       summary3.cashPosition().remaining,
     )
 
-    val fleet = AccountsSummary.fromSummaries(
-      accounts = listOf(
-        Bank.BANK_ALJAZIRA to "3001",
-        Bank.BANK_ALJAZIRA to "3002",
-        Bank.BANK_ALJAZIRA to "3003",
-      ),
-      summaries = listOf(summary1, summary2, summary3),
+    val fleet = AccountsSummary(
+      listOf("3001" to summary1, "3002" to summary2, "3003" to summary3)
+        .map { (masked, summary) -> OwnedAccountPeriodSummary(Bank.BANK_ALJAZIRA, masked, summary) },
     )
 
     assertEquals(
@@ -78,15 +74,10 @@ class OwnedAccountsFlowSummaryTest {
       tx("moved", FinancialTransactionType.SELF_TRANSFER, "10000", source = account1, dest = account2, linked = listOf("evt-moved")),
     )
 
-    val fleet = AccountsSummary.fromSummaries(
-      accounts = listOf(
-        Bank.BANK_ALJAZIRA to "3001",
-        Bank.BANK_ALJAZIRA to "3002",
-      ),
-      summaries = listOf(
-        summarizeAccount(account1, transactions),
-        summarizeAccount(account2, transactions),
-      ),
+    val fleet = AccountsSummary(
+      listOf("3001" to account1, "3002" to account2).map { (masked, container) ->
+        OwnedAccountPeriodSummary(Bank.BANK_ALJAZIRA, masked, summarizeAccount(container, transactions))
+      },
     )
 
     assertEquals(Money.of("10000.00", Currency.SAR), fleet.totalInflow)

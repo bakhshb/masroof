@@ -5,12 +5,11 @@ class NotificationCenterService(
 ) {
     fun build(snapshot: NotificationCenterSnapshot): NotificationCenterResult {
         val candidates = buildCandidates(snapshot)
-        val activeIds = candidates.map { it.id }.toSet()
-        pruneStaleReadIds(activeIds)
+        pruneStaleReadIds(candidates.associateBy { it.id })
 
         val readIds = preferencesRepository.getReadIds()
         val items = candidates.map { candidate ->
-            candidate.copy(isRead = candidate.id in readIds)
+            candidate.copy(isRead = readKey(candidate) in readIds)
         }
         return NotificationCenterResult(
             items = items,
@@ -18,9 +17,13 @@ class NotificationCenterService(
         )
     }
 
-    fun markRead(id: String) {
-        preferencesRepository.markRead(id)
+    fun markRead(item: NotificationItem) {
+        preferencesRepository.markRead(readKey(item))
     }
+
+    /** A notice whose count can grow is read up to the count seen, so it lights again when more arrive. */
+    private fun readKey(item: NotificationItem): String =
+        if (item.type in GROWING_TYPES) "${item.id}$SEEN_COUNT_SEPARATOR${item.count}" else item.id
 
     private fun buildCandidates(snapshot: NotificationCenterSnapshot): List<NotificationItem> {
         val items = mutableListOf<NotificationItem>()
@@ -89,7 +92,7 @@ class NotificationCenterService(
         return items
     }
 
-    private fun pruneStaleReadIds(activeIds: Set<String>) {
+    private fun pruneStaleReadIds(active: Map<String, NotificationItem>) {
         val readIds = preferencesRepository.getReadIds()
         // A foreign-currency notice belongs to one period; browsing another period must not forget it was read.
         // Only the newest periods are kept, so the stored set stays bounded.
@@ -97,8 +100,17 @@ class NotificationCenterService(
             .sortedDescending()
             .take(MAX_KEPT_FOREIGN_CURRENCY_PERIODS)
             .toSet()
-        val pruned = readIds.filterTo(mutableSetOf()) { id ->
-            id in activeIds || foreignCurrencyPeriodStart(id)?.let { it in keptPeriods } == true
+        val pruned = readIds.mapNotNullTo(mutableSetOf()) { entry ->
+            val item = active[entry.substringBefore(SEEN_COUNT_SEPARATOR)]
+            when {
+                // The seen count follows the count down; an id stored without one counts as seeing today's.
+                item != null && item.type in GROWING_TYPES -> {
+                    val seen = entry.substringAfter(SEEN_COUNT_SEPARATOR, "").toIntOrNull() ?: item.count
+                    readKey(item.copy(count = minOf(seen, item.count)))
+                }
+                item != null -> entry
+                else -> entry.takeIf { foreignCurrencyPeriodStart(it)?.let { start -> start in keptPeriods } == true }
+            }
         }
         if (pruned != readIds) {
             preferencesRepository.setReadIds(pruned)
@@ -115,6 +127,13 @@ class NotificationCenterService(
         const val ID_REVIEW_REQUIRED: String = "review_required"
         const val ID_UNREGISTERED_CARDS: String = "unregistered_cards"
         const val ID_UNREGISTERED_ACCOUNTS: String = "unregistered_accounts"
+
+        private const val SEEN_COUNT_SEPARATOR = '#'
+        private val GROWING_TYPES = setOf(
+            NotificationType.REVIEW_REQUIRED,
+            NotificationType.UNREGISTERED_CARDS,
+            NotificationType.UNREGISTERED_ACCOUNTS,
+        )
 
         private const val FOREIGN_CURRENCY_PREFIX: String = "foreign_currency:"
 

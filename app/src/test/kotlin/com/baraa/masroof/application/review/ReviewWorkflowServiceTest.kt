@@ -372,6 +372,37 @@ class ReviewWorkflowServiceTest {
         assertEquals("raw_sms_already_finalized", (result as ReviewWorkflowResult.Rejected).reason)
     }
 
+    /** A pass posts the message between the correction's check and its write: the correction must not be recorded. */
+    @Test
+    fun correctionRejected_whenAPassPostsTheMessageBeforeItsWrite() = runBlocking {
+        persistEvent(
+            smsId = "sms-race",
+            event = event(id = "pe-race", rawSmsId = "sms-race", family = MessageFamily.UNKNOWN, amount = money("1.00")),
+        )
+        workflow.refreshReviewQueue()
+        val racing = object : FinancialTransactionRepository by ftRepo {
+            private var checked = false
+            override suspend fun isRawSmsLinked(rawSmsId: String): Boolean = ftRepo.isRawSmsLinked(rawSmsId).also {
+                if (checked) return@also
+                checked = true
+                ftRepo.save(
+                    com.baraa.masroof.domain.model.FinancialTransaction.fromSingleEvent(
+                        parsedRepo.findByRawSmsId(rawSmsId)!!.event, FinancialTransactionType.EXPENSE, clock.now(), null, null, null,
+                    ),
+                    listOf(rawSmsId),
+                )
+            }
+        }
+
+        val result = wiring(ledger = racing).workflow.applyCorrection(
+            reviewId = ReviewIdFactory.fromRawSmsId("sms-race"),
+            correctedAmount = money("2.00"),
+        )
+
+        assertEquals(ReviewWorkflowResult.Rejected("raw_sms_already_finalized"), result)
+        assertNull(correctionRepo.latestCorrectionFor("sms-race"))
+    }
+
     @Test
     fun insufficientCorrection_keepsRequired() = runBlocking {
         persistEvent(

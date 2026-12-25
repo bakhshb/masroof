@@ -22,7 +22,7 @@ class ImportStatementUseCase(
         ownedAccounts: Set<StatementMatchPolicy.QualifiedAccount>,
     ): StatementImportResult =
         when (val parsed = parser.parse(stream, knownBankIds)) {
-            is StatementParseResult.Rejected -> StatementImportResult.Rejected(parsed.reason)
+            is StatementParseResult.Rejected -> StatementImportResult.Rejected(parsed.reason, parsed.line)
             is StatementParseResult.Accepted if !accountsAreExactOwned(parsed.statement, ownedAccounts) ->
                 StatementImportResult.Rejected(StatementRejection.UNOWNED_ACCOUNT)
             is StatementParseResult.Accepted ->
@@ -53,5 +53,5 @@ internal fun accountsAreExactOwned(
 sealed interface StatementImportResult {
     data class Compared(val report: StatementReconciliationReport) : StatementImportResult
 
-    data class Rejected(val reason: StatementRejection) : StatementImportResult
+    data class Rejected(val reason: StatementRejection, val line: Int? = null) : StatementImportResult
 }

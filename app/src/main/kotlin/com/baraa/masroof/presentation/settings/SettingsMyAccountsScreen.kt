@@ -37,7 +37,7 @@ fun SettingsAccountTypeDialog(
         confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !updating) {
-                Text(stringResource(R.string.settings_action_cancel))
+                Text(stringResource(R.string.settings_cancel))
             }
         },
     )

@@ -64,7 +64,7 @@ internal fun NotificationCenterScreen(
     MasroofSecondaryScaffold(
         title = stringResource(R.string.notification_center_title),
         onBack = onBack,
-        backContentDescription = stringResource(R.string.review_back),
+        backContentDescription = stringResource(R.string.settings_back),
         actions = {
             val unread = state.unreadCount + unreadAlerts
             if (unread > 0) Text(androidx.compose.ui.res.pluralStringResource(R.plurals.notification_center_new_count, unread, unread),

@@ -27,6 +27,17 @@ fun MasroofCard(
     content: @Composable ColumnScope.() -> Unit,
 ) = com.baraa.masroof.ui.components.MasroofCard(modifier, contentPadding, content)
 
+/** A card whose content is one centred column: welcome, about and the update state. */
+@Composable
+fun MasroofCenteredCard(content: @Composable ColumnScope.() -> Unit) {
+    MasroofCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(
+        horizontal = MasroofSpacing.periodDisplayHorizontalPadding + MasroofSpacing.borderWidth,
+        vertical = com.baraa.masroof.ui.theme.MasroofReference.headerTop + MasroofSpacing.borderWidth)) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(MasroofSpacing.sectionGap), content = content)
+    }
+}
+
 @Composable
 fun MasroofBadge(
     text: String,

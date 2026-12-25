@@ -7,7 +7,9 @@ import com.baraa.masroof.application.statement.StatementReconciliationCounts
 import com.baraa.masroof.application.statement.StatementReconciliationReport
 import com.baraa.masroof.core.money.Currency
 import com.baraa.masroof.core.money.Money
+import com.baraa.masroof.application.statement.LedgerLineComparison
 import com.baraa.masroof.domain.model.Bank
+import com.baraa.masroof.domain.model.FinancialTransactionType
 import com.baraa.masroof.domain.statement.BankStatementEntry
 import com.baraa.masroof.domain.statement.StatementComparisonStatus
 import com.baraa.masroof.domain.statement.StatementCoverage
@@ -62,10 +64,12 @@ class StatementReconciliationViewModelTest {
         assertEquals(1, state.statementOnlyCount)
         assertEquals(0, state.matchedFleetPaymentCount)
         assertEquals(1, state.matchedSelfTransferCount)
-        assertEquals("591.25 SAR", state.totals.single { it.currencyCode == "SAR" }.matchedDebit)
-        assertEquals("20.00 USD", state.totals.single { it.currencyCode == "USD" }.matchedDebit)
+        assertEquals(BigDecimal("591.25"), state.totals.single { it.currency == Currency.SAR }.matchedDebit)
+        assertEquals(BigDecimal("20.00"), state.totals.single { it.currency == Currency.USD }.matchedDebit)
         assertEquals("MISSING ANON", state.statementOnlyLines.single().title)
         assertEquals("GROCERY ANON", state.matchedLines.single().title)
+        assertEquals(listOf("CAFE ANON", null), state.ledgerOnlyLines.map { it.title })
+        assertEquals(FinancialTransactionType.FEE, state.ledgerOnlyLines.last().ledgerType)
         assertEquals("2026-03-01", state.coverageStart)
         assertEquals("2026-03-31", state.coverageEnd)
         assertTrue(state.balanceUnsupported)
@@ -108,7 +112,7 @@ class StatementReconciliationViewModelTest {
                     ledgerType = null,
                 ),
             ),
-            ledgerLines = emptyList(),
+            ledgerLines = listOf(ledgerOnly("CAFE ANON", FinancialTransactionType.EXPENSE), ledgerOnly(null, FinancialTransactionType.FEE)),
             totals = listOf(
                 total(Currency.SAR, "591.25"),
                 total(Currency.USD, "20.00"),
@@ -119,6 +123,19 @@ class StatementReconciliationViewModelTest {
             matchedSelfTransferCount = 1,
         )
     }
+
+    private fun ledgerOnly(name: String?, type: FinancialTransactionType) = LedgerLineComparison(
+        transactionId = "tx-internal",
+        name = name,
+        type = type,
+        bank = Bank.BANK_ALJAZIRA,
+        accountMasked = "3001",
+        direction = StatementDirection.DEBIT,
+        amount = BigDecimal("5.00"),
+        currency = Currency.SAR,
+        civilDate = LocalDate.parse("2026-03-04"),
+        status = StatementComparisonStatus.LEDGER_ONLY,
+    )
 
     private fun total(currency: Currency, matchedDebit: String) = StatementCurrencyTotal(
         bankId = "BANK_ALJAZIRA",

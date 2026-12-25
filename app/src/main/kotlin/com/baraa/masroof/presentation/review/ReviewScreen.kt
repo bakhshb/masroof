@@ -28,6 +28,7 @@ import com.baraa.masroof.presentation.common.MasroofText as Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -84,6 +85,9 @@ fun ReviewRoute(viewModel: ReviewViewModel, onBack: (() -> Unit)? = null) {
             shown = selected
         }
     }
+    // A message that settled itself while it opened was never shown: forget it, so returning stays on the list.
+    val settledUnseen = state.selectedDetail == null && state.message == ReviewMessage.RESOLVED
+    LaunchedEffect(settledUnseen) { if (settledUnseen) openReviewId = null }
     // Recorded before the load ends, so a rotation mid-load keeps the message the user tapped. A hidden older
     // message is closed first, so Back while the new one loads acts on what is on screen.
     fun open(id: String) {
@@ -120,6 +124,7 @@ fun ReviewRoute(viewModel: ReviewViewModel, onBack: (() -> Unit)? = null) {
             onMarkOwnershipCardExternal = viewModel::markOwnershipCardExternal,
             onRestoreIgnored = viewModel::restoreIgnoredMessage,
             onTeachPattern = if (patterns != null) ({ teaching = true }) else null,
+            onCorrect = viewModel::correct,
         )
     } else {
         ReviewListScreen(
@@ -147,7 +152,7 @@ internal fun ReviewListScreen(
     MasroofSecondaryScaffold(
         title = stringResource(R.string.review_title),
         onBack = onBack,
-        backContentDescription = onBack?.let { stringResource(R.string.review_back) },
+        backContentDescription = onBack?.let { stringResource(R.string.settings_back) },
     ) { contentModifier ->
         Column(modifier = contentModifier.fillMaxSize()) {
             androidx.compose.foundation.layout.FlowRow(
@@ -354,29 +359,45 @@ internal fun ReviewDetailScreen(
     onMarkOwnershipCardExternal: () -> Unit,
     onRestoreIgnored: (FinancialTransactionType?) -> Unit,
     onTeachPattern: (() -> Unit)? = null,
+    onCorrect: (ReviewCorrectionDraft) -> Unit = {},
 ) {
     var showTypeSheet by androidx.compose.runtime.remember(detail.id) { androidx.compose.runtime.mutableStateOf(false) }
     var showWhy by androidx.compose.runtime.remember(detail.id) { androidx.compose.runtime.mutableStateOf(false) }
     var showReport by androidx.compose.runtime.remember(detail.id) { androidx.compose.runtime.mutableStateOf(false) }
     val unfamiliar = !detail.showRestoreActions && detail.messageFamily in listOf(null, MessageFamily.UNKNOWN) &&
         detail.reasonLabels.any { it in setOf("unknown_message_family", "unsupported_bank_message_format", "parse_review_required", "parse_partial") }
-    if (showTypeSheet) {
-        val reasonLabel = actionErrorDetail?.let { ReviewReasonLabels.labelRes(it) }
-        ReviewTypeSheet(resolving, { if (!resolving) showTypeSheet = false }, onResolveType,
-            error = if (error == ReviewError.ACTION_FAILED) stringResource(reasonLabel ?: R.string.review_action_failed) else null)
+    // Bound to the values it corrects: a saved correction changes them, which closes the sheet and drops its draft.
+    // Keyed by message too: saved state is restored without its inputs being compared.
+    var showCorrection by key(detail.id) { rememberSaveable(detail.amount, detail.merchant) { mutableStateOf(false) } }
+    val sheetError = if (error != ReviewError.ACTION_FAILED) null
+        else stringResource(actionErrorDetail?.let(ReviewReasonLabels::labelRes) ?: R.string.review_action_failed)
+    if (showTypeSheet) ReviewTypeSheet(resolving, { if (!resolving) showTypeSheet = false }, onResolveType, error = sheetError)
+    if (showCorrection && detail.showCorrectionAction) key(detail.id) {
+        ReviewCorrectionSheet(detail, resolving, sheetError, onDismiss = { showCorrection = false }, onSave = onCorrect)
     }
     if (showReport) ReviewReportSheet(detail) { showReport = false }
     MasroofSecondaryScaffold(
         title = stringResource(R.string.review_detail_title),
         onBack = onBack,
-        backContentDescription = stringResource(R.string.review_back),
+        backContentDescription = stringResource(R.string.settings_back),
     ) { contentModifier ->
+        val scroll = rememberScrollState()
+        // Saved, so a rotation does not take the reader back to a message already shown.
+        var shown by rememberSaveable { mutableStateOf<ReviewMessage?>(null) }
+        LaunchedEffect(message) {
+            if (message != shown) {
+                shown = message
+                if (message != null) scroll.animateScrollTo(0)
+            }
+        }
         Column(
             modifier = contentModifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(scroll),
             verticalArrangement = Arrangement.spacedBy(MasroofSpacing.sectionGap),
         ) {
+            // Above the values it speaks of, which the action may have changed.
+            message?.let { ReviewMessageRow(it) }
             if (unfamiliar) {
                 Text(stringResource(R.string.teaching_review_title), style = MaterialTheme.typography.titleLarge)
                 Text(stringResource(R.string.teaching_review_pending), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -485,6 +506,14 @@ internal fun ReviewDetailScreen(
                 }
             }
 
+            if (detail.showCorrectionAction) {
+                com.baraa.masroof.presentation.common.MasroofButton(
+                    onClick = { showCorrection = true }, enabled = !resolving,
+                    modifier = Modifier.fillMaxWidth().testTag("review-correct-values"),
+                ) {
+                    Text(stringResource(if (detail.correctsMerchant) R.string.review_correct_action else R.string.review_correct_amount_action))
+                }
+            }
             if (detail.showFinancialTypeActions) {
                 com.baraa.masroof.presentation.common.MasroofOutlinedButton(
                     onClick = { showTypeSheet = true }, enabled = !resolving,
@@ -561,7 +590,6 @@ internal fun ReviewDetailScreen(
                 }
             }
 
-            message?.let { ReviewMessageRow(it) }
             if (error == ReviewError.ACTION_FAILED) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(

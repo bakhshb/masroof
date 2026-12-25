@@ -16,7 +16,7 @@ internal fun PatternDeleteDialog(name: String, identity: String, onDismiss: () -
         nameLabel = stringResource(R.string.pattern_delete_name),
         copyLabel = stringResource(R.string.pattern_delete_copy),
         confirmationLabel = stringResource(R.string.pattern_delete_confirmation),
-        deleteLabel = stringResource(R.string.pattern_delete),
+        deleteLabel = stringResource(R.string.registry_delete),
         testTagPrefix = "pattern-delete",
         onDismiss = onDismiss,
         onDelete = onDelete,

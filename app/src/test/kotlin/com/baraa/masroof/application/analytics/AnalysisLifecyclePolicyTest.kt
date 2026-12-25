@@ -85,4 +85,34 @@ class AnalysisLifecyclePolicyTest {
         assertEquals(0,ForecastPerformancePolicy.evaluate(listOf(comparison(0).copy(originDay=null))).periods)
     }
 
+
+    @Test fun theForecastTabSaysWhenThePurchaseLimitIsPassedOrExpectedToBe() {
+        fun line(actual: Long, budgetLower: Long?) = com.baraa.masroof.presentation.analytics.budgetLineRes(AnalysisAlertPolicy.budgetStatus(
+            AnalysisSnapshot(0, 30, 0, "", "READY", "WEEKDAY_MEDIAN", actual, 0, actual, null, null, emptyList(),
+                AnalysisQuality(1, emptyMap(), emptyList(), 60, true, 0, false), emptyList(), emptyList(), 3, budgetLower = budgetLower), 1_000))
+        assertEquals(com.baraa.masroof.R.string.lab_analysis_actual_alert, line(1_001, null))
+        assertEquals(com.baraa.masroof.R.string.lab_analysis_budget_alert, line(500, 1_001))
+        assertEquals(com.baraa.masroof.R.string.lab_analysis_near, line(900, null))
+        assertNull(line(100, 200))
+    }
+
+    @Test fun anOpenGroupSortsOnceAndAReopenedOneReadsAgain() = kotlinx.coroutines.runBlocking {
+        val ids = (1..45).map { "t$it" }
+        val asked = mutableListOf<List<String>>()
+        var sorts = 0
+        val sort: suspend (List<String>) -> List<String> = { sorts++; it }
+        val load: suspend (List<String>) -> List<AnalysisEvidence> = { chunk -> asked += chunk; chunk.map { AnalysisEvidence(it, null, null) } } // a new object on every read
+        val first = evidencePage(null, "open", ids, 20, sort, load)
+        asked.clear()
+        assertEquals(ids.take(40), evidencePage(first, "open", ids, 40, sort, load).rows.map { it.id })
+        assertEquals(listOf(ids.subList(20, 40)), asked)
+        assertEquals(1, sorts)
+        // Same ids in the same order are no proof the rows are current: a new opening reads them again.
+        asked.clear()
+        val reopened = evidencePage(first, "reopened", ids, 20, sort, load)
+        // The page holds what was read now, not the row of the earlier opening.
+        org.junit.Assert.assertNotSame(first.rows.first(), reopened.rows.first())
+        assertEquals(listOf(ids.take(20)), asked)
+        assertEquals(2, sorts)
+    }
 }

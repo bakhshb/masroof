@@ -33,7 +33,7 @@ fun DashboardSummaryScaffold(
     MasroofSecondaryScaffold(
         title = title,
         onBack = onBack,
-        backContentDescription = stringResource(R.string.dashboard_flow_detail_back),
+        backContentDescription = stringResource(R.string.settings_back),
     ) { contentModifier ->
         Column(
             modifier = contentModifier

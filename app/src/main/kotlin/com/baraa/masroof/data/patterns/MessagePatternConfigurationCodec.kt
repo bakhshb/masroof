@@ -131,10 +131,12 @@ object MessagePatternConfigurationCodec {
     }
 
     private fun validLabel(value: String) = value.isNotBlank() && value.length <= 128 && value.none(Char::isISOControl)
-    private fun JsonObject.only(vararg names: String) { require(keys == names.toSet()) { "Unsupported pattern configuration fields" } }
-    private fun JsonObject.text(name: String) = getValue(name).jsonPrimitive.also { require(it.isString) }.content
     private fun JsonObject.optionalText(name: String) = getValue(name).takeUnless { it == JsonNull }?.let { text(name) }
     private fun JsonObject.number(name: String) = getValue(name).jsonPrimitive.also { require(!it.isString) }.long
-    private fun JsonObject.integer(name: String) = getValue(name).jsonPrimitive.also { require(!it.isString) }.int
-    private fun JsonObject.flag(name: String) = getValue(name).jsonPrimitive.also { require(!it.isString) }.boolean
 }
+
+// Typed reads both pattern codecs share: a quoted number or a bare word is refused, not converted.
+internal fun JsonObject.only(vararg names: String) { require(keys == names.toSet()) { "Unsupported pattern document fields" } }
+internal fun JsonObject.text(name: String) = getValue(name).jsonPrimitive.also { require(it.isString) }.content
+internal fun JsonObject.integer(name: String) = getValue(name).jsonPrimitive.also { require(!it.isString) }.int
+internal fun JsonObject.flag(name: String) = getValue(name).jsonPrimitive.also { require(!it.isString) }.boolean

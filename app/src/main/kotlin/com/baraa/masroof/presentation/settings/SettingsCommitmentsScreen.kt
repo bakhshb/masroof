@@ -2,11 +2,7 @@
 package com.baraa.masroof.presentation.settings
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import com.baraa.masroof.presentation.common.MasroofText as Text
 import androidx.compose.runtime.Composable
@@ -17,7 +13,6 @@ import androidx.compose.ui.res.stringResource
 import com.baraa.masroof.R
 import com.baraa.masroof.application.settings.CommitmentRecordEvent
 import com.baraa.masroof.presentation.common.MasroofIcons
-import com.baraa.masroof.presentation.common.MasroofSecondaryScaffold
 import com.baraa.masroof.presentation.locale.formatLocalizedMoney
 import com.baraa.masroof.presentation.locale.formatLocalizedTransactionDate
 import com.baraa.masroof.ui.theme.MasroofSpacing
@@ -37,84 +32,73 @@ fun SettingsCommitmentsScreen(
         androidx.compose.material3.AlertDialog(onDismissRequest = { deleteTargetId = null },
             title = { Text(stringResource(R.string.settings_commitment_delete_confirm_title)) },
             text = { Text(stringResource(R.string.settings_commitment_delete_confirm_body)) },
-            confirmButton = { com.baraa.masroof.presentation.common.MasroofTextButton({ deleteTargetId = null; onDelete(target) }) { Text(stringResource(R.string.reference_delete)) } },
+            confirmButton = { com.baraa.masroof.presentation.common.MasroofTextButton({ deleteTargetId = null; onDelete(target) }) { Text(stringResource(R.string.registry_delete)) } },
             dismissButton = { com.baraa.masroof.presentation.common.MasroofTextButton({ deleteTargetId = null }) { Text(stringResource(R.string.settings_cancel)) } })
     }
-    MasroofSecondaryScaffold(
-        title = stringResource(R.string.reference_manage_commitments),
-        onBack = onBack,
-        backContentDescription = stringResource(R.string.settings_back),
-    ) { contentModifier ->
-        Column(
-            modifier = contentModifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(SettingsSpacing.sectionGap),
-        ) {
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(com.baraa.masroof.ui.theme.MasroofReference.shortcutGap), verticalArrangement = Arrangement.spacedBy(com.baraa.masroof.ui.theme.MasroofReference.shortcutGap)) {
-                listOf(CommitmentsListTab.ACTIVE to R.string.settings_commitments_tab_active,
-                    CommitmentsListTab.DISABLED to R.string.settings_commitments_tab_disabled,
-                    CommitmentsListTab.RECORD to R.string.settings_commitments_tab_record).forEach { (tab, label) ->
-                    com.baraa.masroof.presentation.common.MasroofChoice(stringResource(label), state.commitmentsListTab == tab, { onListTabChange(tab) })
+    SettingsScrollScreen(stringResource(R.string.reference_manage_commitments), onBack) {
+        com.baraa.masroof.presentation.common.MasroofChoiceRow {
+            listOf(CommitmentsListTab.ACTIVE to R.string.settings_commitments_tab_active,
+                CommitmentsListTab.DISABLED to R.string.settings_commitments_tab_disabled,
+                CommitmentsListTab.RECORD to R.string.settings_commitments_tab_record).forEach { (tab, label) ->
+                com.baraa.masroof.presentation.common.MasroofChoice(stringResource(label), state.commitmentsListTab == tab, { onListTabChange(tab) })
+            }
+        }
+        when (state.commitmentsListTab) {
+            CommitmentsListTab.ACTIVE,
+            CommitmentsListTab.DISABLED,
+            -> {
+                val commitments = when (state.commitmentsListTab) {
+                    CommitmentsListTab.ACTIVE -> state.activeCommitments
+                    CommitmentsListTab.DISABLED -> state.disabledCommitments
+                    CommitmentsListTab.RECORD -> emptyList()
+                }
+                if (commitments.isEmpty()) {
+                    Text(
+                        when (state.commitmentsListTab) {
+                            CommitmentsListTab.ACTIVE -> stringResource(R.string.settings_commitments_active_empty)
+                            CommitmentsListTab.DISABLED -> stringResource(R.string.settings_commitments_disabled_empty)
+                            CommitmentsListTab.RECORD -> stringResource(R.string.settings_commitments_record_empty)
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = MasroofSpacing.screenHorizontal),
+                    )
+                    return@SettingsScrollScreen
+                }
+                commitments.forEach { commitment ->
+                    com.baraa.masroof.presentation.common.MasroofCard {
+                        Text(commitment.name, style = MaterialTheme.typography.titleMedium)
+                        com.baraa.masroof.presentation.common.MasroofDetailRow(stringResource(R.string.settings_commitment_amount), formatLocalizedMoney(commitment.amount))
+                        com.baraa.masroof.presentation.common.MasroofDetailRow(stringResource(R.string.settings_commitment_recurrence),
+                            commitment.recurrence?.let { recurrenceLabel(it) } ?: stringResource(R.string.settings_commitment_recurrence_none))
+                        com.baraa.masroof.presentation.common.MasroofDetailRow(stringResource(R.string.settings_commitment_transaction_date),
+                            formatLocalizedTransactionDate(commitment.transactionDate))
+                        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(MasroofSpacing.smallGap), verticalArrangement = Arrangement.spacedBy(MasroofSpacing.smallGap)) {
+                            com.baraa.masroof.presentation.common.MasroofManagementAction(stringResource(R.string.reference_edit), { onOpenCommitment(commitment) })
+                            com.baraa.masroof.presentation.common.MasroofManagementAction(stringResource(if (commitment.active) R.string.reference_pause else R.string.settings_commitment_enable), { onToggle(commitment) }, enabled = !state.savingCommitment)
+                            com.baraa.masroof.presentation.common.MasroofManagementAction(stringResource(R.string.registry_delete), { deleteTargetId = commitment.id }, enabled = !state.savingCommitment, danger = true)
+                        }
+                    }
+
                 }
             }
-            when (state.commitmentsListTab) {
-                CommitmentsListTab.ACTIVE,
-                CommitmentsListTab.DISABLED,
-                -> {
-                    val commitments = when (state.commitmentsListTab) {
-                        CommitmentsListTab.ACTIVE -> state.activeCommitments
-                        CommitmentsListTab.DISABLED -> state.disabledCommitments
-                        CommitmentsListTab.RECORD -> emptyList()
-                    }
-                    if (commitments.isEmpty()) {
-                        Text(
-                            when (state.commitmentsListTab) {
-                                CommitmentsListTab.ACTIVE -> stringResource(R.string.settings_commitments_active_empty)
-                                CommitmentsListTab.DISABLED -> stringResource(R.string.settings_commitments_disabled_empty)
-                                CommitmentsListTab.RECORD -> stringResource(R.string.settings_commitments_record_empty)
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = MasroofSpacing.screenHorizontal),
-                        )
-                        return@Column
-                    }
-                    commitments.forEach { commitment ->
-                        com.baraa.masroof.presentation.common.MasroofCard {
-                            Text(commitment.name, style = MaterialTheme.typography.titleMedium)
-                            com.baraa.masroof.presentation.common.MasroofDetailRow(stringResource(R.string.settings_commitment_amount), formatLocalizedMoney(commitment.amount))
-                            com.baraa.masroof.presentation.common.MasroofDetailRow(stringResource(R.string.settings_commitment_recurrence),
-                                commitment.recurrence?.let { recurrenceLabel(it) } ?: stringResource(R.string.settings_commitment_recurrence_none))
-                            com.baraa.masroof.presentation.common.MasroofDetailRow(stringResource(R.string.settings_commitment_transaction_date),
-                                formatLocalizedTransactionDate(commitment.transactionDate))
-                            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(MasroofSpacing.smallGap), verticalArrangement = Arrangement.spacedBy(MasroofSpacing.smallGap)) {
-                                com.baraa.masroof.presentation.common.MasroofManagementAction(stringResource(R.string.reference_edit), { onOpenCommitment(commitment) })
-                                com.baraa.masroof.presentation.common.MasroofManagementAction(stringResource(if (commitment.active) R.string.reference_pause else R.string.settings_commitment_enable), { onToggle(commitment) }, enabled = !state.savingCommitment)
-                                com.baraa.masroof.presentation.common.MasroofManagementAction(stringResource(R.string.reference_delete), { deleteTargetId = commitment.id }, enabled = !state.savingCommitment, danger = true)
-                            }
-                        }
-
-                    }
+            CommitmentsListTab.RECORD -> {
+                if (state.commitmentRecordEntries.isEmpty()) {
+                    Text(
+                        stringResource(R.string.settings_commitments_record_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = MasroofSpacing.screenHorizontal),
+                    )
+                    return@SettingsScrollScreen
                 }
-                CommitmentsListTab.RECORD -> {
-                    if (state.commitmentRecordEntries.isEmpty()) {
-                        Text(
-                            stringResource(R.string.settings_commitments_record_empty),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = MasroofSpacing.screenHorizontal),
-                        )
-                        return@Column
-                    }
-                    state.commitmentRecordEntries.forEach { entry ->
-                        SettingsNavRow(
-                            icon = recordIcon(entry.event),
-                            title = entry.commitmentName,
-                            subtitle = recordSubtitle(entry),
-                            onClick = { onOpenCommitmentById(entry.commitmentId) },
-                        )
-                    }
+                state.commitmentRecordEntries.forEach { entry ->
+                    SettingsNavRow(
+                        icon = recordIcon(entry.event),
+                        title = entry.commitmentName,
+                        subtitle = recordSubtitle(entry),
+                        onClick = { onOpenCommitmentById(entry.commitmentId) },
+                    )
                 }
             }
         }

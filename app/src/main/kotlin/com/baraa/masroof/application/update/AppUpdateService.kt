@@ -42,14 +42,7 @@ class AppUpdateService(
         val token = tokenRepository.getToken()
         val channel = preferencesRepository.getUpdateChannel()
         return releaseClient.fetchLatestManifest(channel, token).fold(
-            onSuccess = { manifest ->
-                Result.success(
-                    when (val availability = updateChecker.evaluate(manifest)) {
-                        UpdateAvailability.UpToDate -> UpdateCheckResult.UpToDate
-                        is UpdateAvailability.Available -> UpdateCheckResult.UpdateAvailable(availability.manifest)
-                    },
-                )
-            },
+            onSuccess = { manifest -> Result.success(updateChecker.evaluate(manifest)) },
             onFailure = { error -> Result.failure(mapGitHubError(error)) },
         )
     }
@@ -97,10 +90,4 @@ class AppUpdateService(
                 PrivateRepoRequiresTokenException()
             else -> error
         }
-}
-
-sealed interface UpdateCheckResult {
-    data object UpToDate : UpdateCheckResult
-
-    data class UpdateAvailable(val manifest: UpdateManifest) : UpdateCheckResult
 }

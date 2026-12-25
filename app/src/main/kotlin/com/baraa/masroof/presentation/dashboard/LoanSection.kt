@@ -1,5 +1,6 @@
 package com.baraa.masroof.presentation.dashboard
 
+import com.baraa.masroof.application.dashboard.TransactionLocalDate
 import com.baraa.masroof.ui.theme.MasroofSpacing
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -17,7 +18,6 @@ import com.baraa.masroof.presentation.settings.loanTypeLabel
 import com.baraa.masroof.presentation.common.MasroofIcons
 import com.baraa.masroof.presentation.locale.formatLocalizedMoney
 import com.baraa.masroof.ui.theme.MasroofThemeExtras
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
@@ -28,7 +28,7 @@ fun LoanSummaryTile(loan: LoanOverview, modifier: Modifier = Modifier, onClick: 
         MasroofThemeExtras.extendedColors.liability, modifier, onClick, actionLabel = stringResource(R.string.reference_loan_details), bankLabel = com.baraa.masroof.presentation.settings.settingsBankLabel(loan.bank)) {
         MasroofDetailRow(stringResource(R.string.loan_remaining), loan.remainingBalance?.let { formatLocalizedMoney(it) } ?: unavailable, dense = true)
         MasroofDetailRow(stringResource(R.string.last_installment), loan.latestInstallmentAmount?.let { amount ->
-            formatLocalizedMoney(amount) + (loan.latestInstallmentAsOf?.let { " · " + date.format(it.atZone(ZoneId.systemDefault())) } ?: "")
+            formatLocalizedMoney(amount) + (loan.latestInstallmentAsOf?.let { " · " + date.format(TransactionLocalDate.of(it)) } ?: "")
         } ?: unavailable, valueColor = MasroofThemeExtras.extendedColors.liability, dense = true)
     }
 }
@@ -37,7 +37,6 @@ fun LoanSummaryTile(loan: LoanOverview, modifier: Modifier = Modifier, onClick: 
 fun LoanDetailSummaryCard(
     loan: LoanOverview,
     modifier: Modifier = Modifier,
-    zoneId: ZoneId = ZoneId.systemDefault(),
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val date = DateTimeFormatter.ofPattern("d MMM", locale)
@@ -50,8 +49,8 @@ fun LoanDetailSummaryCard(
             com.baraa.masroof.presentation.common.MasroofText(stringResource(R.string.reference_loan_data), style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
             MasroofDetailRow(stringResource(R.string.reference_loan_type), loanTypeLabel(loan.loanType))
             MasroofDetailRow(stringResource(R.string.last_installment), loan.latestInstallmentAmount?.let { formatLocalizedMoney(it) } ?: unavailable, valueColor = MasroofThemeExtras.extendedColors.liability)
-            MasroofDetailRow(stringResource(R.string.installment_date), loan.latestInstallmentAsOf?.let { date.format(it.atZone(zoneId)) } ?: unavailable)
-            MasroofDetailRow(stringResource(R.string.balance_date), loan.remainingBalanceAsOf?.let { date.format(it.atZone(zoneId)) } ?: unavailable)
+            MasroofDetailRow(stringResource(R.string.installment_date), loan.latestInstallmentAsOf?.let { date.format(TransactionLocalDate.of(it)) } ?: unavailable)
+            MasroofDetailRow(stringResource(R.string.balance_date), loan.remainingBalanceAsOf?.let { date.format(TransactionLocalDate.of(it)) } ?: unavailable)
         }
     }
 }

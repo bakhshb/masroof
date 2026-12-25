@@ -10,7 +10,8 @@ import java.time.Instant
  *
  * ID strategy:
  * - Provider/device message ID present → `android-sms:<messageId>`
- *   (stable across historical re-scans of the same inbox row)
+ *   (stable across historical re-scans of the same inbox row on one phone; capture adds `#2`, `#3`
+ *   when the id is already taken by another message)
  * - Live / no provider ID → `android-sms-live:<sender>|<epochMillis>|<bodyHash>`
  *   (deterministic; converges with historical via P5 dedupeKey on
  *   sender + timestamp + bodyHash)

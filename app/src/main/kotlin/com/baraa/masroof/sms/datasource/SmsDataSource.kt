@@ -30,6 +30,11 @@ interface SmsDataSource {
      * @throws SmsProviderException on provider/cursor failures that abort the scan
      */
     suspend fun <T> withInbox(receivedAfter: Instant? = null, block: suspend (rows: Sequence<InboxRow>) -> T): T
+
+    /** The message this phone's inbox holds under [providerMessageId] now, or null. Throws as [withInbox] does. */
+    suspend fun find(providerMessageId: String): ProviderSmsRecord? = withInbox { rows ->
+        rows.filterIsInstance<InboxRow.Valid>().map { it.record }.firstOrNull { it.providerMessageId == providerMessageId }
+    }
 }
 
 /** READ_SMS not granted. */

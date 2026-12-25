@@ -83,7 +83,7 @@ class HomeBackNavigationJourneyTest {
         compose.onNodeWithTag("pattern-body").performScrollTo().performTextInput("Nav body 42")
         openNotifications()
         openNotifications()
-        compose.onNodeWithContentDescription(text(R.string.review_back)).performClick()
+        compose.onNodeWithContentDescription(text(R.string.settings_back)).performClick()
         awaitNode(hasTestTag("pattern-body"))
         compose.onNodeWithTag("pattern-body").assertTextContains("Nav body 42", substring = true)
         pressDeviceBack(compose)
@@ -206,7 +206,7 @@ class HomeBackNavigationJourneyTest {
         compose.runOnUiThread { AnalyticsNavigation.open("settings") }
         awaitNode(hasText(text(R.string.lab_analysis_budget_section)))
         compose.onNode(heading(text(R.string.transaction_detail_title))).assertDoesNotExist()
-        clickText(text(R.string.lab_analysis_cancel))
+        clickText(text(R.string.settings_cancel))
         clickText(text(R.string.nav_home))
         awaitNode(dashboardScreen)
 

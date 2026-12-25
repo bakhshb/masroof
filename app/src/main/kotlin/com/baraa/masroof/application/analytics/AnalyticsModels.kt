@@ -46,7 +46,9 @@ data class AnalysisUiState(val snapshot: AnalysisSnapshot? = null, val updating:
     val forecastComparisons: List<com.baraa.masroof.data.analytics.ForecastComparisonRow> = emptyList(),
     val learning: com.baraa.masroof.application.interpretation.LearningInsights? = null,
     val recurringCorrections: List<AnalysisRecurringCorrection> = emptyList(),
-    val observations: List<AnalysisSpendingObservation> = emptyList())
+    val observations: List<AnalysisSpendingObservation> = emptyList(),
+    /** False until the stored preferences are read; the settings form must not be seeded before that. */
+    val preferencesLoaded: Boolean = false)
 
 /** A spending observation as the analysis screens show it. */
 data class AnalysisSpendingObservation(val id: String, val merchant: String, val day: Long, val amount: Long,
@@ -89,6 +91,21 @@ internal fun purchasePeriodHistory(data: CleanData, currentStart: Long): List<An
         val days = data.days.filter { it.day in start until end }
         com.baraa.masroof.application.dashboard.AnalysisPeriodHistoryCalculator.period(start, end, days)
     }.reversed()
+}
+
+/** What one opening of an evidence group has read. */
+internal data class EvidencePage(val key: Any, val sorted: List<String>, val rows: List<AnalysisEvidence>)
+
+/**
+ * The first [visible] evidence of [ids]. Under the same [key] the order and the rows of [last] are kept and only the rest
+ * is read; another key orders and reads again, since a row can be corrected without changing its id or place.
+ */
+internal suspend fun evidencePage(last: EvidencePage?, key: Any, ids: List<String>, visible: Int,
+    sort: suspend (List<String>) -> List<String>, load: suspend (List<String>) -> List<AnalysisEvidence>): EvidencePage {
+    val open = last?.takeIf { it.key == key }
+    val sorted = open?.sorted ?: sort(ids)
+    val kept = open?.rows.orEmpty()
+    return EvidencePage(key, sorted, kept + sorted.take(visible).drop(kept.size).chunked(20).flatMap { load(it) })
 }
 
 fun visibleAnalysisAlerts(state: AnalysisUiState, now: Long): List<com.baraa.masroof.data.analytics.AnalysisAlertRow> =

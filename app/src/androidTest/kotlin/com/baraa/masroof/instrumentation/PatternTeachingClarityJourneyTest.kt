@@ -71,7 +71,7 @@ class PatternTeachingClarityJourneyTest {
             capture("message")
             click(R.string.teaching_next)
             select("100.00 SAR")
-            compose.onNodeWithContentDescription(compose.ar(R.string.review_back)).assertIsDisplayed().performClick()
+            compose.onNodeWithContentDescription(compose.ar(R.string.settings_back)).assertIsDisplayed().performClick()
             compose.onNodeWithTag("pattern-question").assertTextContains("مبلغ العملية", substring = true)
             // Every field question carries a plain explanation with an SMS example.
             compose.onNodeWithTag("pattern-field-help").assertIsDisplayed()
@@ -88,7 +88,7 @@ class PatternTeachingClarityJourneyTest {
             compose.onNodeWithTag("pattern-candidates").performTouchInput { swipeUp() }
             compose.onNodeWithTag("pattern-question").assertIsDisplayed()
             compose.onNodeWithText(compose.ar(R.string.teaching_skip_field)).assertIsDisplayed()
-            compose.onNodeWithContentDescription(compose.ar(R.string.review_back)).assertIsDisplayed()
+            compose.onNodeWithContentDescription(compose.ar(R.string.settings_back)).assertIsDisplayed()
             capture("bank-question")
             select("BJAZ")
             select("02-09-2026 08:01")
@@ -97,10 +97,10 @@ class PatternTeachingClarityJourneyTest {
             capture("review")
             click(R.string.teaching_try_another)
             compose.onNodeWithTag("pattern-sample").assertIsDisplayed()
-            compose.onNodeWithContentDescription(compose.ar(R.string.review_back)).performClick()
-            compose.onNodeWithText(compose.ar(R.string.pattern_save)).assertIsDisplayed()
+            compose.onNodeWithContentDescription(compose.ar(R.string.settings_back)).performClick()
+            compose.onNodeWithText(compose.ar(R.string.settings_save)).assertIsDisplayed()
             assertTrue(store.load().banks.single().patterns.isEmpty())
-            click(R.string.pattern_save)
+            click(R.string.settings_save)
             compose.waitUntil(10_000) { store.load().banks.single().patterns.isNotEmpty() }
             assertNull(store.load().banks.single().currentPatterns.single().factContract)
         } finally { patternDb.close() }

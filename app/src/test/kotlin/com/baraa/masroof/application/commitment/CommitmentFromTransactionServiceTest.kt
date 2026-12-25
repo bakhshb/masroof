@@ -27,7 +27,7 @@ class CommitmentFromTransactionServiceTest {
             override suspend fun create(commitment: Commitment): Unit = throw cancelled
         }
         val tx = tx("cancelled", amount = "71.00", merchant = "Netflix")
-        val service = CommitmentFromTransactionService(repository, FakeFinancialTransactionRepository(listOf(tx)), zone, clock)
+        val service = CommitmentFromTransactionService(repository, FakeFinancialTransactionRepository(listOf(tx)), clock)
         try {
             service.createFromTransaction(tx.id)
             fail("Cancellation must not become a create_failed result")
@@ -47,7 +47,7 @@ class CommitmentFromTransactionServiceTest {
                 throw IllegalStateException("duplicate sourceTransactionId")
             }
         }
-        val service = CommitmentFromTransactionService(racing, FakeFinancialTransactionRepository(listOf(tx)), zone, clock)
+        val service = CommitmentFromTransactionService(racing, FakeFinancialTransactionRepository(listOf(tx)), clock)
 
         assertEquals(CommitmentCreationResult.AlreadyExists, service.createFromTransaction(tx.id))
         assertEquals(1, stored.created.size)
@@ -59,7 +59,7 @@ class CommitmentFromTransactionServiceTest {
         val failing = object : CommitmentRepository by ThrowOnDuplicateCommitmentRepository() {
             override suspend fun create(commitment: Commitment): Unit = throw IllegalStateException("disk full")
         }
-        val service = CommitmentFromTransactionService(failing, FakeFinancialTransactionRepository(listOf(tx)), zone, clock)
+        val service = CommitmentFromTransactionService(failing, FakeFinancialTransactionRepository(listOf(tx)), clock)
 
         assertEquals(CommitmentCreationResult.Rejected("create_failed"), service.createFromTransaction(tx.id))
     }
@@ -71,7 +71,6 @@ class CommitmentFromTransactionServiceTest {
         val service = CommitmentFromTransactionService(
             commitmentRepository = repository,
             financialTransactionRepository = FakeFinancialTransactionRepository(listOf(tx)),
-            zoneId = zone,
             clock = clock,
         )
 
@@ -86,7 +85,6 @@ class CommitmentFromTransactionServiceTest {
         val service = CommitmentFromTransactionService(
             commitmentRepository = ThrowOnDuplicateCommitmentRepository(),
             financialTransactionRepository = FakeFinancialTransactionRepository(listOf(refund)),
-            zoneId = zone,
             clock = clock,
         )
 
@@ -101,7 +99,7 @@ class CommitmentFromTransactionServiceTest {
         val rent = tx(id = "tx-rent", type = FinancialTransactionType.EXTERNAL_TRANSFER_OUT, amount = "2500.00", counterparty = "Landlord")
         val bill = tx(id = "tx-bill", type = FinancialTransactionType.BILL_PAYMENT, amount = "175.00")
         val repository = ThrowOnDuplicateCommitmentRepository()
-        val service = CommitmentFromTransactionService(repository, FakeFinancialTransactionRepository(listOf(rent, bill)), zone, clock)
+        val service = CommitmentFromTransactionService(repository, FakeFinancialTransactionRepository(listOf(rent, bill)), clock)
 
         assertEquals(CommitmentCreationResult.Success, service.createFromTransaction(rent.id))
         // Without a name the bill stays rejected; the suggestion passes the biller it was grouped by.

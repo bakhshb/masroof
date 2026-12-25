@@ -118,7 +118,7 @@ internal fun SettingsDeleteOnlyMenu(title: String, enabled: Boolean, onDelete: (
 /** Followed / Unconfirmed / Stopped tabs shared by the accounts, cards and loans screens. */
 @Composable
 internal fun SettingsRegistryTabs(selected: String, onSelect: (String) -> Unit) {
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(com.baraa.masroof.ui.theme.MasroofReference.shortcutGap), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(com.baraa.masroof.ui.theme.MasroofReference.shortcutGap)) {
+    com.baraa.masroof.presentation.common.MasroofChoiceRow {
         listOf("followed" to R.string.reference_followed, "unconfirmed" to R.string.reference_unconfirmed,
             "stopped" to R.string.reference_stopped).forEach { (key, label) ->
             com.baraa.masroof.presentation.common.MasroofChoice(stringResource(label), selected == key, { onSelect(key) })
@@ -138,5 +138,11 @@ internal fun SettingsUpdateFailedText(error: SettingsError? = null) {
 @Composable
 fun settingsBankLabel(bank: Bank): String =
     LocalSettingsBankNames.current[bank.id] ?: if (bank == Bank.UNKNOWN) stringResource(R.string.bank_unknown) else bank.id
+
+/** Gives [content] the catalog's display names, so it never shows raw bank ids. */
+@Composable
+internal fun ProvideSettingsBankNames(catalog: com.baraa.masroof.application.patterns.PatternCatalog?, content: @Composable () -> Unit) =
+    androidx.compose.runtime.CompositionLocalProvider(LocalSettingsBankNames provides
+        catalog?.banks.orEmpty().mapNotNull { bank -> bank.displayName?.let { bank.bankId to it } }.toMap(), content = content)
 
 internal val LocalSettingsBankNames = androidx.compose.runtime.staticCompositionLocalOf<Map<String, String>> { emptyMap() }

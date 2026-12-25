@@ -27,7 +27,6 @@ import com.baraa.masroof.presentation.common.*
 import com.baraa.masroof.presentation.common.MasroofText as Text
 import com.baraa.masroof.ui.theme.MasroofSpacing
 import com.baraa.masroof.ui.theme.MasroofTeachingTokens
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** Question and navigation stay visible; only message content scrolls. Drafts are saved explicitly. */
@@ -76,10 +75,7 @@ internal fun PatternTeachingScreen(
         keyboard?.hide(); focus.clearFocus()
         busy = true; failed = false
         scope.launch {
-            try { action() }
-            catch (e: CancellationException) { throw e }
-            catch (caught: Exception) { workflow.reportFailure("PatternTeachingScreen", caught); failed = true }
-            finally { busy = false }
+            try { workflow.attempt("PatternTeachingScreen", { failed = true }, action) } finally { busy = false }
         }
     }
     fun buildPreview() = work {
@@ -98,12 +94,12 @@ internal fun PatternTeachingScreen(
     LaunchedEffect(body.text, generation) {
         loadingExample = existingPattern != null && step == 0
         try {
-            candidates = workflow.candidates(body.text)
-            if (existingPattern != null && step == 0 && operation.name == existingPattern.label)
-                bindings = workflow.editBindings(generation, bank.bankId, existingPattern.id, body.text)
-        } catch (e: CancellationException) { throw e }
-        catch (caught: Exception) { workflow.reportFailure("PatternTeachingScreen", caught); failed = true }
-        finally { loadingExample = false }
+            workflow.attempt("PatternTeachingScreen", { failed = true }) {
+                candidates = workflow.candidates(body.text)
+                if (existingPattern != null && step == 0 && operation.name == existingPattern.label)
+                    bindings = workflow.editBindings(generation, bank.bankId, existingPattern.id, body.text)
+            }
+        } finally { loadingExample = false }
     }
     LaunchedEffect(step, fieldIndex) {
         if (step != 1) return@LaunchedEffect
@@ -125,7 +121,7 @@ internal fun PatternTeachingScreen(
         else -> stringResource(R.string.teaching_sample_title)
     }
     MasroofSecondaryScaffold(stringResource(if (existingPattern == null) R.string.teaching_title else R.string.pattern_edit_title), ::back,
-        stringResource(R.string.review_back), actions = {
+        stringResource(R.string.settings_back), actions = {
             if (step == 1) MasroofTextButton(::buildPreview,
                 enabled = !busy && bindings.any { it.field == "amount" && !it.ignored }) {
                 Text(stringResource(R.string.pattern_preview))
@@ -207,7 +203,7 @@ internal fun PatternTeachingScreen(
                                     modifier = Modifier.weight(1f).testTag("pattern-bind")) { Text(stringResource(R.string.teaching_confirm_field)) }
                             }
                         }
-                        2 -> PatternTeachingAction(R.string.pattern_save, {
+                        2 -> PatternTeachingAction(R.string.settings_save, {
                             preview?.let { reviewed -> work { workflow.saveTeaching(reviewed); onSaved(reviewed, body.text) } }
                         }, !busy && preview != null)
                         3 -> PatternTeachingAction(R.string.pattern_test, {

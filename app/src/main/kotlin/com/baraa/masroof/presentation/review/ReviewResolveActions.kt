@@ -32,8 +32,7 @@ internal class ReviewResolveActions(
     private val appLogService: com.baraa.masroof.application.logging.AppLogService?,
 ) {
     fun dismissAllInformational() {
-        scope.launchLogged(appLogService, AppLogCategories.REVIEW, "Review dismissAllInformational", onError = { state.update { it.copy(resolving = false, error = ReviewError.ACTION_FAILED) } }) {
-            state.update { it.copy(resolving = true, error = null, message = null, actionErrorDetail = null) }
+        launchAction("dismissAllInformational") {
             val summaries = detailLoader.loadSummaries()
             val dismissible = summaries.filter { summary ->
                 shouldOfferNonFinancialDismiss(
@@ -48,7 +47,7 @@ internal class ReviewResolveActions(
                     is ReviewWorkflowResult.Rejected -> Unit
                 }
             }
-            loads.applySummaries(detailLoader.loadSummaries())
+            loads.applyCurrentSummaries()
             state.update {
                 it.copy(
                     resolving = false,
@@ -66,6 +65,33 @@ internal class ReviewResolveActions(
         }
     }
 
+    /**
+     * Sends the values [draft] really changes. The ledger rules decide whether the message posts or keeps waiting
+     * with its corrected values, and the notice says which.
+     */
+    fun correct(draft: ReviewCorrectionDraft) {
+        val shown = state.value.selectedDetail?.takeUnless { state.value.resolving } ?: return
+        val correction = ReviewCorrection(shown, draft).takeIf { it.canSave } ?: return
+        launchAction("correct") {
+            val result = reviewWorkflowService.applyCorrection(
+                reviewId = shown.id,
+                correctedAmount = correction.amount,
+                correctedMerchant = correction.merchant,
+            )
+            val message = when {
+                result is ReviewWorkflowResult.Success && result.review.status != ReviewStatus.RESOLVED -> ReviewMessage.CORRECTION_PENDING
+                result is ReviewWorkflowResult.Success && result.transaction != null -> ReviewMessage.CORRECTED
+                result is ReviewWorkflowResult.Rejected && result.reason in CORRECTION_REFUSALS -> {
+                    showRejection(result.reason)
+                    return@launchAction
+                }
+                result is ReviewWorkflowResult.Rejected -> ReviewMessage.CORRECTION_INCOMPLETE
+                else -> ReviewMessage.RESOLVED
+            }
+            showAgain(detailLoader.loadDetail(shown.id), message)
+        }
+    }
+
     fun resolveAsExternalTransfer(reviewId: String, direction: ExternalTransferDirection) {
         if (state.value.selectedDetail?.id != reviewId) return
         runAction {
@@ -80,29 +106,27 @@ internal class ReviewResolveActions(
     fun selectBank(bankId: String) {
         val reviewId = state.value.selectedDetail?.id ?: return
         val rawSmsId = state.value.selectedDetail?.rawSmsId ?: return
-        scope.launchLogged(appLogService, AppLogCategories.REVIEW, "Review selectBank", onError = {
-            state.update { it.copy(resolving = false, error = ReviewError.ACTION_FAILED) }
-        }) {
-            state.update { it.copy(resolving = true, error = null, message = null, actionErrorDetail = null) }
+        launchAction("selectBank") {
             selectBankAndReparse(rawSmsId, bankId)
             val detail = detailLoader.loadDetail(reviewId)
-            if (detail == null || detail.review.status == ReviewStatus.RESOLVED) {
-                loads.refreshAfterAction(message = ReviewMessage.RESOLVED, closeDetail = true)
-                return@launchLogged
-            }
-            val pairCandidates = loads.pairCandidatesFor(detail)
-            val stillChoosing = ExplicitBankSelection.offersBankChoice(detail.review.reasons)
-            state.update {
-                it.copy(
-                    loading = false,
-                    resolving = false,
-                    selectedDetail = mapper.toDetailUi(detail, pairCandidates),
-                    message = if (stillChoosing) ReviewMessage.STILL_NEEDS_REVIEW else null,
-                    error = null,
-                )
-            }
-            loads.applySummaries(detailLoader.loadSummaries())
+            showAgain(detail, message = when {
+                detail == null || detail.review.status == ReviewStatus.RESOLVED -> ReviewMessage.RESOLVED
+                ExplicitBankSelection.offersBankChoice(detail.review.reasons) -> ReviewMessage.STILL_NEEDS_REVIEW
+                else -> null
+            })
         }
+    }
+
+    /** Shows [detail] as it reads now while it still waits, else closes it, with the list read again either way. */
+    private suspend fun showAgain(detail: ReviewDetailLoader.ReviewDetail?, message: ReviewMessage?) {
+        val updated = detail?.takeIf { it.review.status != ReviewStatus.RESOLVED }
+            ?.let { mapper.toDetailUi(it, loads.pairCandidatesFor(it)) }
+        if (updated != null) state.update { it.copy(selectedDetail = updated) }
+        loads.refreshAfterAction(message, closeDetail = updated == null)
+    }
+
+    private fun showRejection(reason: String) {
+        state.update { it.copy(resolving = false, error = ReviewError.ACTION_FAILED, actionErrorDetail = reason) }
     }
 
     fun resolveAsNonFinancial() {
@@ -114,26 +138,18 @@ internal class ReviewResolveActions(
 
     fun restoreIgnoredMessage(newType: FinancialTransactionType? = null) {
         val rawSmsId = state.value.selectedDetail?.rawSmsId ?: return
-        scope.launchLogged(appLogService, AppLogCategories.REVIEW, "Review restoreIgnoredMessage", onError = {
-            state.update {
-                it.copy(resolving = false, error = ReviewError.ACTION_FAILED, actionErrorDetail = null)
-            }
-        }) {
-            state.update { it.copy(resolving = true, error = null, message = null, actionErrorDetail = null) }
+        launchAction("restoreIgnoredMessage") {
             // A failed type change still restored the message; the transaction shows the type it kept.
             val message = when (val result = transactionRestoreService.restore(rawSmsId, newType)) {
                 is RestoreResult.Rejected -> {
-                    state.update {
-                        it.copy(resolving = false, error = ReviewError.ACTION_FAILED, actionErrorDetail = result.reason)
-                    }
-                    return@launchLogged
+                    showRejection(result.reason)
+                    return@launchAction
                 }
                 is RestoreResult.Success -> ReviewMessage.RESTORED
                 RestoreResult.AwaitingReview -> ReviewMessage.RESTORED_PENDING
                 is RestoreResult.TypeNotChanged -> ReviewMessage.RESTORED_TYPE_KEPT
             }
-            val summaries = loads.loadCurrentSummaries()
-            loads.applySummaries(summaries)
+            loads.applyCurrentSummaries()
             state.update {
                 it.copy(
                     loading = false,
@@ -160,10 +176,7 @@ internal class ReviewResolveActions(
         state.value.selectedDetail?.ownershipCard
 
     private fun runOwnershipAction(owned: Boolean, cardRef: CardReference) {
-        scope.launchLogged(appLogService, AppLogCategories.REVIEW, "Review runOwnershipAction", onError = {
-            state.update { it.copy(resolving = false, error = ReviewError.ACTION_FAILED) }
-        }) {
-            state.update { it.copy(resolving = true, error = null, message = null, actionErrorDetail = null) }
+        launchAction("runOwnershipAction") {
             if (owned) {
                 reviewOwnershipWorkflow.confirmCardOwned(cardRef)
             } else {
@@ -180,7 +193,7 @@ internal class ReviewResolveActions(
                         message = ReviewMessage.RESOLVED,
                         closeDetail = true,
                     )
-                    return@launchLogged
+                    return@launchAction
                 }
                 val pairCandidates = loads.pairCandidatesFor(detail)
                 state.update {
@@ -192,9 +205,9 @@ internal class ReviewResolveActions(
                         error = null,
                     )
                 }
-                loads.applySummaries(detailLoader.loadSummaries())
+                loads.applyCurrentSummaries()
             } else {
-                loads.applySummaries(detailLoader.loadSummaries())
+                loads.applyCurrentSummaries()
                 state.update { it.copy(resolving = false, message = ReviewMessage.RESOLVED) }
             }
         }
@@ -213,13 +226,18 @@ internal class ReviewResolveActions(
         }
     }
 
-    private fun runAction(action: suspend () -> ReviewWorkflowResult) {
-        scope.launchLogged(appLogService, AppLogCategories.REVIEW, "Review runAction", onError = {
-            state.update {
-                it.copy(resolving = false, error = ReviewError.ACTION_FAILED, actionErrorDetail = null)
-            }
+    /** Locks the buttons and clears the last notice while [block] runs; a failure unlocks them and says so. */
+    private fun launchAction(name: String, block: suspend CoroutineScope.() -> Unit) {
+        scope.launchLogged(appLogService, AppLogCategories.REVIEW, "Review $name", onError = {
+            state.update { it.copy(resolving = false, error = ReviewError.ACTION_FAILED, actionErrorDetail = null) }
         }) {
             state.update { it.copy(resolving = true, error = null, message = null, actionErrorDetail = null) }
+            block()
+        }
+    }
+
+    private fun runAction(action: suspend () -> ReviewWorkflowResult) {
+        launchAction("runAction") {
             when (val result = action()) {
                 is ReviewWorkflowResult.Success -> {
                     val resolved = result.review.status == ReviewStatus.RESOLVED
@@ -235,15 +253,14 @@ internal class ReviewResolveActions(
                         val updated = detail?.let { mapper.toDetailUi(it, candidates) }
                         state.update { it.copy(selectedDetail = updated) }
                     }
-                    state.update {
-                        it.copy(
-                            resolving = false,
-                            error = ReviewError.ACTION_FAILED,
-                            actionErrorDetail = result.reason,
-                        )
-                    }
+                    showRejection(result.reason)
                 }
             }
         }
+    }
+
+    private companion object {
+        /** The refusals before the correction is written; after any other one it is kept, only its pass did not finish. */
+        val CORRECTION_REFUSALS = setOf("review_not_found", "review_not_required", "raw_sms_already_finalized")
     }
 }

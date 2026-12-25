@@ -57,7 +57,8 @@ internal object JourneySeeder {
                     awaitReadyForFixtures(container)
                     container.storage.withDatabaseTransaction { seedDashboardTransaction() }
                 }
-                methodName.matchesJourney("reviewCorrection_persistsChosenTypeAndReloads") -> {
+                methodName.matchesJourney("reviewCorrection_persistsChosenTypeAndReloads") ||
+                    methodName.matchesJourney("reviewCorrection_ofTheAmountSurvivesARotationAndPosts") -> {
                     awaitReadyForFixtures(container)
                     container.storage.withDatabaseTransaction { seedCorrectionReview() }
                 }

@@ -58,7 +58,9 @@ data class DashboardSectionEntry(
 data class DashboardLayoutSnapshot(
     val sections: List<DashboardSectionEntry>,
     val quickExpenseVisible: Boolean = true,
-    val quickIncomeVisible: Boolean = true,
+    /** Stored under its first name, from when the tile showed income. */
+    @SerialName("quickIncomeVisible")
+    val quickDailyAverageVisible: Boolean = true,
 ) {
     fun orderedVisibleSections(): List<DashboardSectionEntry> =
         sections.filter { it.visible }

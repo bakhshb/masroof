@@ -19,7 +19,6 @@
     <string name="pattern_other_message">Another message to test</string>
     <string name="pattern_test">Test pattern</string>
     <string name="pattern_no_match">This message does not match. No data changed.</string>
-    <string name="pattern_save">Save</string>
     <string-array name="pattern_operations"><item>Purchase</item><item>Incoming transfer</item><item>Outgoing transfer</item><item>Bill payment</item><item>Card payment</item><item>Refund</item><item>Withdrawal</item><item>Fee</item><item>Financing installment</item></string-array>
     <string-array name="pattern_field_keys"><item>amount</item><item>merchant</item><item>card</item><item>occurred_at</item><item>available_balance</item><item>counterparty</item><item>source_account</item><item>destination_account</item><item>counterparty_bank</item><item>reference</item><item>biller</item><item>account_reference</item><item>funding_reference</item><item>biller_code</item><item>outstanding_balance</item><item>international_fee</item><item>foreign_amount</item></string-array>
     <string-array name="pattern_field_names"><item>Transaction amount</item><item>Merchant</item><item>Card</item><item>Transaction date and time</item><item>Available balance</item><item>Counterparty</item><item>Source account</item><item>Destination account</item><item>Counterparty bank</item><item>Reference</item><item>Biller</item><item>Account reference</item><item>Funding reference</item><item>Biller code</item><item>Due amount</item><item>International fee</item><item>Foreign amount</item></string-array>

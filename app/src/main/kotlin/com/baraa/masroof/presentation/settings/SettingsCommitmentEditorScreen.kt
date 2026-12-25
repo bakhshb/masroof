@@ -17,6 +17,7 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import com.baraa.masroof.application.dashboard.TransactionLocalDate
 import com.baraa.masroof.presentation.common.MasroofOutlinedButton as OutlinedButton
 import com.baraa.masroof.presentation.common.MasroofFormField as OutlinedTextField
 import com.baraa.masroof.presentation.common.MasroofText as Text
@@ -77,7 +78,7 @@ fun SettingsCommitmentEditorScreen(
                         onDelete()
                     },
                 ) {
-                    Text(stringResource(R.string.settings_commitment_delete))
+                    Text(stringResource(R.string.registry_delete))
                 }
             },
             dismissButton = {
@@ -101,7 +102,7 @@ fun SettingsCommitmentEditorScreen(
 
     if (showDueDatePicker) {
         CommitmentDatePickerDialog(
-            initialDate = dueDate?.let(LocalDate::parse) ?: LocalDate.now(),
+            initialDate = dueDate?.let(LocalDate::parse) ?: TransactionLocalDate.today(),
             onDismiss = { showDueDatePicker = false },
             onConfirm = {
                 dueDate = it.toString()

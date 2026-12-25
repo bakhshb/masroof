@@ -7,6 +7,7 @@ import com.baraa.masroof.R
 import com.baraa.masroof.application.dashboard.AccountsSummary
 import com.baraa.masroof.application.dashboard.CreditFacilitiesOverview
 import com.baraa.masroof.application.dashboard.LoansOverview
+import com.baraa.masroof.application.dashboard.TransactionLocalDate
 import com.baraa.masroof.application.locale.AppLocale
 import com.baraa.masroof.application.dashboard.aggregateRemainingBalance
 import com.baraa.masroof.core.money.Money
@@ -89,7 +90,7 @@ fun CreditFacilitiesSummaryHero(overview: CreditFacilitiesOverview, locale: Loca
             }
             single.latestAvailableBalanceAt?.let { at ->
                 com.baraa.masroof.presentation.common.MasroofText(stringResource(R.string.entities_latest_bank_message,
-                    java.time.format.DateTimeFormatter.ofPattern("d MMM", locale).format(at.atZone(java.time.ZoneId.systemDefault()))),
+                    java.time.format.DateTimeFormatter.ofPattern("d MMM", locale).format(TransactionLocalDate.of(at))),
                     style = androidx.compose.material3.MaterialTheme.typography.labelSmall)
             }
         } },

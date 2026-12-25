@@ -1,6 +1,5 @@
 <resources>
     <string name="pattern_edit_title">Edit pattern</string>
-    <string name="pattern_delete">Delete</string>
     <string name="pattern_delete_title">Delete pattern?</string>
     <string name="pattern_delete_help">All revisions will be deleted. Recorded transactions will stay.</string>
     <string name="pattern_delete_copy">Copy pattern name</string>

@@ -7,9 +7,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -22,6 +26,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
 import com.baraa.masroof.ui.theme.MasroofReference
@@ -42,6 +48,12 @@ import com.baraa.masroof.ui.theme.MasroofShapes
 import com.baraa.masroof.ui.theme.MasroofBadgeShape
 import com.baraa.masroof.ui.theme.MasroofSpacing
 import com.baraa.masroof.ui.theme.MasroofThemeExtras
+
+/** The wrapping row that holds [MasroofChoice]s, for tabs and selectors alike. */
+@Composable
+fun MasroofChoiceRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
+    androidx.compose.foundation.layout.FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(MasroofReference.shortcutGap),
+        verticalArrangement = Arrangement.spacedBy(MasroofReference.shortcutGap)) { content() }
 
 @Composable
 fun MasroofChoice(label: String, selected: Boolean, onClick: () -> Unit,
@@ -151,6 +163,14 @@ fun MasroofFormField(value: String, onValueChange: (String) -> Unit, modifier: M
                 trailingIcon?.invoke()
             }
         }
-        supportingText?.invoke()
+        if (isError && supportingText != null) VisibleFieldError(supportingText) else supportingText?.invoke()
     }
+}
+
+/** The field scrolls only its cursor above the keyboard, so its error asks to be seen, again when the keyboard moves. */
+@Composable
+private fun VisibleFieldError(content: @Composable () -> Unit) {
+    val requester = remember { BringIntoViewRequester() }
+    LaunchedEffect(WindowInsets.ime.getBottom(LocalDensity.current)) { requester.bringIntoView() }
+    Box(Modifier.bringIntoViewRequester(requester)) { content() }
 }

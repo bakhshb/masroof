@@ -16,20 +16,17 @@ object CardTransactionInvolvementResolver {
     ): Map<String, Set<String>> {
         if (transactions.isEmpty()) return emptyMap()
         val parsedById = parsedRecords.associateBy { it.event.id }
-        return transactions.associate { tx ->
-            val keys = linkedCardKeys(tx, parsedById).toMutableSet()
-            FinancialContainerIdParser.cardLast4(tx.sourceContainerId)?.let { last4 ->
-                FinancialContainerIdParser.cardBankId(tx.sourceContainerId)?.let { bankId ->
-                    keys += cardKey(bankId, last4)
-                }
-            }
-            FinancialContainerIdParser.cardLast4(tx.destinationContainerId)?.let { last4 ->
-                FinancialContainerIdParser.cardBankId(tx.destinationContainerId)?.let { bankId ->
-                    keys += cardKey(bankId, last4)
-                }
-            }
-            tx.id to keys
+        return transactions.associate { it.id to cardKeys(it, parsedById) }
+    }
+
+    /** Every card one transaction involves: named by its messages, or stored on either side of the row. */
+    fun cardKeys(tx: FinancialTransaction, parsedById: Map<String, ParsedEventRecord>): Set<String> {
+        val linked = tx.linkedParsedEventIds.mapNotNull { parsedById[it]?.event?.cardRef?.toCardKey() }
+        val stored = listOf(tx.sourceContainerId, tx.destinationContainerId).mapNotNull { container ->
+            val last4 = FinancialContainerIdParser.cardLast4(container) ?: return@mapNotNull null
+            FinancialContainerIdParser.cardBankId(container)?.let { cardKey(it, last4) }
         }
+        return (linked + stored).toSet()
     }
 
     fun resolvePrimaryCardKey(
@@ -43,18 +40,6 @@ object CardTransactionInvolvementResolver {
         last4: String,
         index: Map<String, Set<String>>,
     ): Boolean = cardKey(bankId, last4) in index[transactionId].orEmpty()
-
-    private fun linkedCardKeys(
-        tx: FinancialTransaction,
-        parsedById: Map<String, ParsedEventRecord>,
-    ): Set<String> =
-        tx.linkedParsedEventIds.mapNotNull { eventId ->
-            val record = parsedById[eventId] ?: return@mapNotNull null
-            cardKeyFromEvent(record)
-        }.toSet()
-
-    private fun cardKeyFromEvent(record: ParsedEventRecord): String? =
-        record.event.cardRef?.toCardKey()
 
     private fun CardReference.toCardKey(): String? {
         val digits = last4 ?: return null

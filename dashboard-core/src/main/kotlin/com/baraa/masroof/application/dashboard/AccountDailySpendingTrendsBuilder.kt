@@ -1,10 +1,7 @@
 package com.baraa.masroof.application.dashboard
 
 import com.baraa.masroof.domain.ids.FinancialContainerIdFactory
-import com.baraa.masroof.domain.model.FinancialTransaction
 import com.baraa.masroof.domain.model.FinancialTransactionType
-import com.baraa.masroof.parsing.model.isCreditCardSms
-import com.baraa.masroof.parsing.repository.ParsedEventRecord
 import java.math.BigDecimal
 
 internal data class AccountDailySpendingTrends(
@@ -14,9 +11,7 @@ internal data class AccountDailySpendingTrends(
 
 /** Confirmed cash-account outflows; internal transfers affect their source account only. */
 internal object AccountDailySpendingTrendsBuilder {
-    fun build(context: DashboardProjectionContext, involvement: Map<String, Set<String>>,
-        creditKeys: Set<String>, cardInvolvement: Map<String, Set<String>> =
-            CardTransactionInvolvementResolver.buildIndex(context.transactions, context.parsedRecords)): AccountDailySpendingTrends = with(context) {
+    fun build(context: DashboardProjectionContext, involvement: Map<String, Set<String>>): AccountDailySpendingTrends = with(context) {
         val flowContext = AccountFlowClassifier.buildContext(parsedRecords, primaryCurrency, sarEquivalents)
         val aggregateAmounts = linkedMapOf<String, BigDecimal>()
         val allowed = setOf(ChartDataCategory.EXTERNAL_TRANSFERS, ChartDataCategory.CREDIT_SETTLEMENTS,
@@ -27,8 +22,7 @@ internal object AccountDailySpendingTrendsBuilder {
             period, transactions, primaryCurrency, zoneId, today, amounts)
         val perAccount = ownedAccounts.associate { account ->
             val id = FinancialContainerIdFactory.accountId(account.bank, account.maskedNumber)
-            val scope = CurrentAccountTransactionScope(setOf(id), AccountFlowScopeMode.SingleAccount, debitCardScope.ownedDebitCardContainerIds,
-                debitCardScope.debitCardLinkedAccountIds)
+            val scope = CurrentAccountTransactionScope(setOf(id), AccountFlowScopeMode.SingleAccount, debitCardScope)
             val amounts = linkedMapOf<String, BigDecimal>()
             val categories = (allowed + ChartDataCategory.INTERNAL_TRANSFERS).associateWith { linkedMapOf<String, BigDecimal>() }
             transactions.distinctBy { it.id }.forEach { transaction ->
@@ -38,10 +32,6 @@ internal object AccountDailySpendingTrendsBuilder {
                     ?: return@forEach
                 val assignments = AccountFlowClassifier.classifyWithAmount(transaction, scope, flowContext)
                 val expense = assignments.filterIsInstance<FlowAssignment.Expense>().firstOrNull()
-                val settlementOrLoan = expense?.category == FlowExpenseCategory.CREDIT_CARD_PAYMENT ||
-                    expense?.category == FlowExpenseCategory.LOAN_REPAYMENT
-                if (!settlementOrLoan && isCreditCharge(transaction, flowContext.parsedRecordsById,
-                        debitCardScope.ownedDebitCardContainerIds, cardInvolvement, creditKeys)) return@forEach
                 val contribution = when {
                     expense != null -> amount
                     assignments.any { it is FlowAssignment.Income && it.category == FlowIncomeCategory.ACCOUNT_REFUND } -> amount.negate()
@@ -69,17 +59,5 @@ internal object AccountDailySpendingTrendsBuilder {
             "${account.bank.id}:${account.maskedNumber}" to trend(amounts).copy(categoryTrends = categories.mapValues { trend(it.value) })
         }
         AccountDailySpendingTrends(trend(aggregateAmounts).copy(categoryTrends = aggregateCategories.mapValues { trend(it.value) }), perAccount)
-    }
-
-    private val creditChargeTypes = setOf(FinancialTransactionType.EXPENSE, FinancialTransactionType.FEE,
-        FinancialTransactionType.BILL_PAYMENT, FinancialTransactionType.CASH_WITHDRAWAL, FinancialTransactionType.REFUND)
-
-    private fun isCreditCharge(transaction: FinancialTransaction, parsedById: Map<String, ParsedEventRecord>, debitContainers: Set<String>,
-        involvement: Map<String, Set<String>>, creditKeys: Set<String>): Boolean {
-        if (transaction.type !in creditChargeTypes) return false
-        if (transaction.linkedParsedEventIds.any { parsedById[it]?.details?.isCreditCardSms() == true }) return true
-        if (involvement[transaction.id].orEmpty().any { it in creditKeys }) return true
-        val card = if (transaction.type == FinancialTransactionType.REFUND) transaction.destinationContainerId else transaction.sourceContainerId
-        return com.baraa.masroof.domain.ids.FinancialContainerIdParser.isCardContainer(card) && card !in debitContainers
     }
 }

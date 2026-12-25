@@ -2,6 +2,7 @@ package com.baraa.masroof.application.sms
 
 import com.baraa.masroof.application.ingestion.BankSmsCaptureResult
 import com.baraa.masroof.application.ingestion.CaptureBankSmsUseCase
+import com.baraa.masroof.application.ingestion.InboxView
 import com.baraa.masroof.application.ingestion.DerivedProcessingStage
 import com.baraa.masroof.application.ingestion.ProcessStoredSmsUseCase
 import com.baraa.masroof.application.ingestion.ProcessingRecovery
@@ -83,9 +84,9 @@ class HistoricalSmsBatchProcessor(
         val storedEventCount: Int get() = storedEvents.size
 
         /** Not cancellable: a row captured but not parsed has no retry marker, so no batch recovery would reach it. */
-        suspend fun ingest(rawSms: RawSms): SmsIngestionResult = withContext(NonCancellable) {
+        suspend fun ingest(rawSms: RawSms, inbox: InboxView? = null): SmsIngestionResult = withContext(NonCancellable) {
             check(!finished) { "Batch already finished" }
-            val result = when (val captured = capture.capture(rawSms, logOutcome = false, bankScopes = bankScopes)) {
+            val result = when (val captured = capture.capture(rawSms, logOutcome = false, bankScopes = bankScopes, inbox = inbox)) {
                 is BankSmsCaptureResult.NotRelevant -> SmsIngestionResult.NotRelevant(reason = captured.reason)
                 BankSmsCaptureResult.Duplicate -> SmsIngestionResult.Duplicate
                 is BankSmsCaptureResult.Failed -> SmsIngestionResult.Failed(
@@ -118,7 +119,7 @@ class HistoricalSmsBatchProcessor(
             check(!finished) { "Batch already finished" }
             val derived = runDerivedPass()
             finished = true
-            scheduleExchangeRates()
+            exchangeRateEnrichmentScheduler.scheduleBestEffort()
             return derived
         }
 
@@ -217,16 +218,6 @@ class HistoricalSmsBatchProcessor(
 
         private suspend fun clearRecovered() {
             processingRecovery.clear(storedEvents.map { it.event.rawSmsId })
-        }
-
-        private fun scheduleExchangeRates() {
-            try {
-                exchangeRateEnrichmentScheduler.schedule()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // Scheduling is best-effort; pending rows are retried by the next run.
-            }
         }
 
         private fun affectedRawSmsIds(): List<String> =

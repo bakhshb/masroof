@@ -77,6 +77,19 @@ class SettingsImportConfirmTest {
     }
 
     @Test
+    fun aShortExportPassphrase_isWarnedAbout_butStillExports() = runTest {
+        val vm = viewModel(FakeDatabaseBackupGateway(kind = BackupPackageKind.ENCRYPTED))
+        fun warned(value: String): Boolean {
+            vm.onExportPassphraseChange(value)
+            return vm.uiState.value.exportPassphraseIsShort
+        }
+        assertFalse("nothing typed yet", warned(""))
+        assertFalse(warned("a".repeat(12)))
+        assertTrue(warned("a".repeat(11)))
+        assertTrue(vm.prepareExport())
+    }
+
+    @Test
     fun export_afterProcessRecreation_failsClosedWithExplicitRetryMessage() = runTest {
         val backup = FakeDatabaseBackupGateway(kind = BackupPackageKind.ENCRYPTED)
         val old = viewModel(backup)

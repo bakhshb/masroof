@@ -325,6 +325,16 @@ class PackageDependencyRulesTest {
         }
     }
 
+    /** Bank days, salary periods and due dates are Riyadh's on every phone; only the app's own log shows phone time. */
+    @Test
+    fun onlyTheAppLogReadsThePhonesTimeZone() {
+        assertFilesDoNotImport(
+            files = kotlinFilesIn("."),
+            forbiddenImports = listOf("ZoneId.systemDefault(", "Clock.systemDefaultZone(", "LocalDate.now()"),
+            allowedFiles = setOf("application/logging/AppLogService.kt", "presentation/settings/SettingsLogsScreen.kt"),
+        )
+    }
+
     private fun assertPackagesDoNotImport(
         packages: List<String>,
         forbiddenImports: List<String>,

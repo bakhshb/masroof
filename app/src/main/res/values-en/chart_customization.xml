@@ -1,7 +1,6 @@
 <resources>
     <string name="chart_type_separator">", "</string>
     <string name="sheet_close_without_saving">Close without saving</string>
-    <string name="sheet_cancel">Cancel</string>
     <string name="sheet_move_up">Move %1$s up</string>
     <string name="sheet_move_down">Move %1$s down</string>
     <string name="chart_customize_title">Customize chart data</string>

@@ -5,7 +5,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import com.baraa.masroof.R
 import com.baraa.masroof.domain.model.FinancialTransactionType
@@ -14,6 +16,7 @@ import com.baraa.masroof.domain.model.ReviewKind
 import com.baraa.masroof.presentation.locale.AppLocaleContext
 import com.baraa.masroof.presentation.review.ReviewDetailScreen
 import com.baraa.masroof.presentation.review.ReviewDetailUi
+import com.baraa.masroof.presentation.review.ReviewMessage
 import com.baraa.masroof.presentation.review.ReviewTypeSheet
 import com.baraa.masroof.testsupport.ScreenshotArtifactWriter
 import com.baraa.masroof.ui.theme.MasroofTheme
@@ -78,6 +81,54 @@ class ReviewTeachingUiTest {
         compose.onNodeWithTag("review-report-preview").assertDoesNotExist()
         compose.onNodeWithTag("review-why").performScrollTo().performClick()
         compose.onNodeWithText("Unsupported bank message format").assertExists()
+    }
+
+    @Test fun aCorrectionDraft_comesBackAfterAStoppedProcess_onItsOwnMessageOnly() {
+        val first = ReviewDetailUi("review-a", "sms-a", ReviewKind.NEEDS_REVIEW,
+            R.string.review_kind_needs_review, "TEST BANK", "Purchase", "26 Oct 2026",
+            MessageFamily.PURCHASE, null, "SHOP", null, emptyList(), emptyList(),
+            false, false, true, true, showCorrectionAction = true)
+        var shown = first
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            MasroofTheme { Surface {
+                ReviewDetailScreen(shown, false, null, null, null, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
+            } }
+        }
+        fun open() = compose.onNodeWithTag("review-correct-values").performScrollTo().performClick()
+        val amount = hasSetTextAction() and hasAnyAncestor(isDialog())
+        open()
+        compose.onAllNodes(amount)[0].performTextInput("77")
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("77").assertExists()
+
+        shown = first.copy(id = "review-b", rawSmsId = "sms-b")
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithTag("sheet-apply").assertDoesNotExist()
+        open()
+        compose.onNodeWithText("77").assertDoesNotExist()
+    }
+
+    @Test fun theOutcomeOfAnAction_isOnScreen_whereverTheDetailWasScrolled_andARotationLeavesTheReaderInPlace() {
+        val detail = ReviewDetailUi("review-long", "sms-long", ReviewKind.NEEDS_REVIEW,
+            R.string.review_kind_needs_review, "TEST BANK", "Line\n".repeat(60), "26 Oct 2026",
+            MessageFamily.PURCHASE, null, "SHOP", null, emptyList(), emptyList(),
+            false, false, true, true, showCorrectionAction = true)
+        val message = mutableStateOf<ReviewMessage?>(null)
+        lateinit var notice: String
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            notice = stringResource(ReviewMessage.CORRECTION_PENDING.label)
+            MasroofTheme { Surface {
+                ReviewDetailScreen(detail, false, message.value, null, null, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
+            } }
+        }
+        compose.onNodeWithTag("review-correct-values").performScrollTo()
+        compose.runOnIdle { message.value = ReviewMessage.CORRECTION_PENDING }
+        compose.onNodeWithText(notice).assertIsDisplayed()
+        compose.onNodeWithTag("review-correct-values").performScrollTo()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithTag("review-correct-values").assertIsDisplayed()
     }
 
     @Test fun recordedTransactionStartsWithItsCurrentTypeSelected_andRequiresAChange() {

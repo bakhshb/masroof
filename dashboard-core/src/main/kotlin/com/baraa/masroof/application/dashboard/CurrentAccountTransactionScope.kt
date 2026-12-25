@@ -9,11 +9,19 @@ import com.baraa.masroof.domain.model.MessageFamily
 import com.baraa.masroof.parsing.model.isDebitCardSms
 import com.baraa.masroof.parsing.repository.ParsedEventRecord
 
+/** The account a message names as its source, or the one behind its mada card, as a container id. */
+fun ParsedEventRecord.accountBehindMovement(): String? {
+    event.sourceAccountRef?.let(FinancialContainerIdFactory::accountId)?.let { return it }
+    if (event.bank == Bank.UNKNOWN) return null
+    val last4 = details.debitSourceAccountLast4?.trim().orEmpty()
+    if (last4.length != 4 || !last4.all(Char::isDigit)) return null
+    return FinancialContainerIdFactory.accountId(event.bank, last4)
+}
+
 data class CurrentAccountTransactionScope(
     val ownedContainerIds: Set<String>,
     val mode: AccountFlowScopeMode = AccountFlowScopeMode.Fleet,
-    val ownedDebitCardContainerIds: Set<String> = emptySet(),
-    val debitCardLinkedAccountIds: Map<String, String> = emptyMap(),
+    val cards: DebitCardScopeFacts = DebitCardScopeFacts(),
 ) {
     fun involvesOwnedSource(
         tx: FinancialTransaction,
@@ -27,11 +35,11 @@ data class CurrentAccountTransactionScope(
 
         val sourceId = tx.sourceContainerId
         if (sourceId != null) {
-            if (sourceId in ownedDebitCardContainerIds) {
+            if (sourceId in cards.ownedDebitCardContainerIds) {
                 if (!isDebitCardAttributedTransaction(tx, parsedRecordsById)) {
                     return false
                 }
-                debitCardLinkedAccountIds[sourceId]?.let { linkedAccountId ->
+                cards.debitCardLinkedAccountIds[sourceId]?.let { linkedAccountId ->
                     if (matchesOwnedContainer(linkedAccountId)) return true
                 }
                 return when (mode) {
@@ -78,15 +86,7 @@ data class CurrentAccountTransactionScope(
     fun resolveOwnedAccountSourceId(
         tx: FinancialTransaction,
         parsedRecordsById: Map<String, ParsedEventRecord>,
-    ): String? {
-        for (record in linkedRecords(tx, parsedRecordsById)) {
-            record.event.sourceAccountRef
-                ?.let(FinancialContainerIdFactory::accountId)
-                ?.let { return it }
-            accountIdFromDebitSourceFact(record)?.let { return it }
-        }
-        return null
-    }
+    ): String? = linkedRecords(tx, parsedRecordsById).firstNotNullOfOrNull { it.accountBehindMovement() }
 
     fun isCreditCardSourcedExpenseWithoutOwnedAccount(
         tx: FinancialTransaction,
@@ -94,14 +94,14 @@ data class CurrentAccountTransactionScope(
     ): Boolean {
         val sourceId = tx.sourceContainerId ?: return false
         if (!isCreditCardContainer(sourceId)) return false
-        if (sourceId in ownedDebitCardContainerIds) {
+        if (sourceId in cards.ownedDebitCardContainerIds) {
             if (!isDebitCardAttributedTransaction(tx, parsedRecordsById)) {
                 return false
             }
             if (resolveOwnedAccountSourceId(tx, parsedRecordsById) != null) {
                 return false
             }
-            if (debitCardLinkedAccountIds[sourceId] != null) {
+            if (cards.debitCardLinkedAccountIds[sourceId] != null) {
                 return false
             }
             return mode != AccountFlowScopeMode.Fleet
@@ -180,13 +180,6 @@ data class CurrentAccountTransactionScope(
                 (masked.length == 4 && ownedMasked.length > masked.length && ownedMasked.endsWith(masked))
         }
         return owners.size == 1
-    }
-
-    private fun accountIdFromDebitSourceFact(record: ParsedEventRecord): String? {
-        if (record.event.bank == Bank.UNKNOWN) return null
-        val last4 = record.details.debitSourceAccountLast4?.trim().orEmpty()
-        if (last4.length != 4 || !last4.all(Char::isDigit)) return null
-        return FinancialContainerIdFactory.accountId(record.event.bank, last4)
     }
 
     companion object {

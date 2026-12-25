@@ -48,6 +48,13 @@ class SharedPrefsDashboardLayoutPreferencesRepositoryTest {
         assertEquals(loaded, reloaded)
     }
 
+    @Test
+    fun hiddenDailyAverageTile_keepsItsStoredName() {
+        repository.save(DashboardLayoutSnapshot.default().copy(quickDailyAverageVisible = false))
+
+        assertTrue(prefs.all.values.single().toString().contains("\"quickIncomeVisible\":false"))
+    }
+
     private fun section(
         id: DashboardSectionId,
         size: DashboardSectionSize = DashboardSectionSize.MEDIUM,

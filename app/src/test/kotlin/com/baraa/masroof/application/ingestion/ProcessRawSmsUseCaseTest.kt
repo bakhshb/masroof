@@ -65,13 +65,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicInteger
-import com.baraa.masroof.testsupport.NoOpAppLog
 import com.baraa.masroof.testsupport.noOpReconciliation
 import com.baraa.masroof.testsupport.noOpReviewQueueUpdater
-import com.baraa.masroof.testsupport.NoOpExchangeRateEnrichmentScheduler
 import com.baraa.masroof.testsupport.noOpOwnershipConfirmation
-import com.baraa.masroof.testsupport.noOpProcessingRecovery
-import com.baraa.masroof.testsupport.noOpOwnershipDiscovery
 import com.baraa.masroof.testsupport.noOpEffectiveParsedEventProvider
 
 @RunWith(RobolectricTestRunner::class)
@@ -762,26 +758,7 @@ class ProcessRawSmsUseCaseTest {
                 ),
             ),
         )
-        val stored = ProcessStoredSmsUseCase(
-            rawSmsRepository = rawRepo,
-            parsedEventRepository = parsedRepo,
-            bankSmsRegistry = registry,
-            ingestionReviewService = com.baraa.masroof.application.review.IngestionReviewService(
-                reviewRepo,
-                InstantClock { Instant.parse("2026-08-03T15:00:00Z") },
-            ),
-            userDecisionRepository = com.baraa.masroof.data.repository.RoomUserDecisionRepository(db),
-            appLogService = NoOpAppLog,
-            exchangeRateEnrichmentScheduler = NoOpExchangeRateEnrichmentScheduler,
-            ownershipDiscovery = noOpOwnershipDiscovery(),
-            processingRecovery = noOpProcessingRecovery(),
-            reconciliation = noOpReconciliation(),
-            reviewQueueUpdater = noOpReviewQueueUpdater(),
-        )
-        val facade = ProcessRawSmsUseCase(
-            capture = CaptureBankSmsUseCase(rawSmsRepository = rawRepo, bankSmsRegistry = registry, appLogService = NoOpAppLog),
-            processStored = stored,
-        )
+        val facade = facadeOver(registry, reviewRepo)
         val chosen = aljaziraPurchase(id = "android-sms:choose-suspected", deviceId = "choose-suspected")
             .copy(sender = "NotAlJazira")
         val otherBody = chosen.body.replace("51.99", "52.99")
@@ -801,7 +778,7 @@ class ProcessRawSmsUseCaseTest {
         assertDirectReview(reviewRepo, chosen.id, "suspected_bank_sender")
         assertDirectReview(reviewRepo, other.id, "suspected_bank_sender")
 
-        selectionWorkflow(registry, reviewRepo, stored)
+        selectionWorkflow(registry, reviewRepo, facade.processStored)
             .selectAndReparse(chosen.id, Bank.BANK_ALJAZIRA.id)
 
         assertEquals(Bank.BANK_ALJAZIRA, parsedRepo.findByRawSmsId(chosen.id)!!.event.bank)
@@ -926,28 +903,17 @@ class ProcessRawSmsUseCaseTest {
         reviewRepo: com.baraa.masroof.data.repository.RoomReviewRepository,
         registry: BankSmsRegistry = ambiguousRegistry(alJaziraParses, lookalike),
     ): AmbiguousHarness {
-        val stored = ProcessStoredSmsUseCase(
-            rawSmsRepository = rawRepo,
-            parsedEventRepository = parsedRepo,
-            bankSmsRegistry = registry,
+        val facade = facadeOver(registry, reviewRepo)
+        return AmbiguousHarness(facade, facade.processStored, registry)
+    }
+
+    private fun facadeOver(registry: BankSmsRegistry, reviewRepo: com.baraa.masroof.data.repository.RoomReviewRepository) =
+        com.baraa.masroof.testsupport.processRawSmsUseCaseOf(rawRepo, parsedRepo, registry,
             ingestionReviewService = com.baraa.masroof.application.review.IngestionReviewService(
                 reviewRepo,
                 InstantClock { Instant.parse("2026-08-03T15:00:00Z") },
             ),
-            userDecisionRepository = com.baraa.masroof.data.repository.RoomUserDecisionRepository(db),
-            appLogService = NoOpAppLog,
-            exchangeRateEnrichmentScheduler = NoOpExchangeRateEnrichmentScheduler,
-            ownershipDiscovery = noOpOwnershipDiscovery(),
-            processingRecovery = noOpProcessingRecovery(),
-            reconciliation = noOpReconciliation(),
-            reviewQueueUpdater = noOpReviewQueueUpdater(),
-        )
-        val facade = ProcessRawSmsUseCase(
-            capture = CaptureBankSmsUseCase(rawSmsRepository = rawRepo, bankSmsRegistry = registry, appLogService = NoOpAppLog),
-            processStored = stored,
-        )
-        return AmbiguousHarness(facade, stored, registry)
-    }
+            userDecisionRepository = com.baraa.masroof.data.repository.RoomUserDecisionRepository(db))
 
     private fun selectionWorkflow(
         registry: BankSmsRegistry,

@@ -71,7 +71,7 @@ internal object FidelityFixtures {
         val accountContext = DashboardProjectionContext(period, period.endDateExclusive.atStartOfDay(zone).toInstant(),
             LocalDate.parse("2026-10-10"), DashboardEvidence.EMPTY, transactions, emptyMap(), 0, registryAccounts,
             setOf(account("3001"), account("5002")), emptyList(), emptyList(),
-            DebitCardScopeFacts(setOf(card("4421")), mapOf(card("4421") to account("3001"))), java.util.Locale.ENGLISH, zone, Currency.SAR)
+            DebitCardScopeFacts(setOf(card("4421")), mapOf(card("4421") to account("3001")), setOf("${bank.id}:7271", "${bank.id}:8842")), java.util.Locale.ENGLISH, zone, Currency.SAR)
         val snapshot = CreditCardBalanceSnapshot(money("5000"),money("2200"),LocalDate.parse("2026-10-15"),
             Instant.parse("2026-10-02T07:00:00Z"),Instant.parse("2026-10-02T07:00:00Z"))
         val primary = CreditCardDashboardRow(bank,"7271",signed("800"),signed("800"),"2 أكتوبر — 1 نوفمبر",snapshot)
@@ -104,7 +104,7 @@ internal object FidelityFixtures {
             summary=MonthlyFinancialSummary(period,17,2),
             flowDetailGrouping=CurrentAccountFlowDetailGrouper.group(transactions,emptyList(),Currency.SAR,emptyMap(),
                 setOf(account("3001"),account("5002"))),
-            currentAccount=current.copy(inflow=current.inflow.copy(selfTransfersIn=saving.inflow.selfTransfersIn)), accountsFleet=AccountsSummary.fromSummaries(listOf(bank to "3001",bank to "5002"),listOf(current,saving)),
+            currentAccount=current.copy(inflow=current.inflow.copy(selfTransfersIn=saving.inflow.selfTransfersIn)), accountsFleet=AccountsSummary(listOf(OwnedAccountPeriodSummary(bank,"3001",current),OwnedAccountPeriodSummary(bank,"5002",saving))),
             ownedAccounts=listOf(OwnedAccountUi(bank,"3001","الجاري •• 3001",current),OwnedAccountUi(bank,"5002","الادخار •• 5002",saving)),
             ownedCards=listOf(OwnedCardUi(bank,"7271","البطاقة الأساسية •• 7271",CardNetwork.VISA,CardRole.PRIMARY),OwnedCardUi(bank,"8842","البطاقة الفرعية •• 8842",CardNetwork.VISA,CardRole.SUPPLEMENTARY,"7271"),OwnedCardUi(bank,"4421","مدى •• 4421",CardNetwork.MADA)),
             creditFacilities=allCards, loansOverview=LoansOverview(listOf(LoanOverview(bank,LoanType.PERSONAL,"القرض الشخصي",money("84200"),Instant.parse("2026-09-27T07:00:00Z"),money("1800"),Instant.parse("2026-09-27T07:00:00Z"),signed("1800"),null)),null,Currency.SAR),

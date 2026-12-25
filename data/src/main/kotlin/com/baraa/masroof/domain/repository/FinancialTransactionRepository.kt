@@ -26,6 +26,12 @@ interface FinancialTransactionRepository {
 
     suspend fun listAll(): List<FinancialTransaction>
 
+    /** When the oldest stored transaction happened, or null when there is none. */
+    suspend fun firstOccurredAt(): Instant? = listAll().minOfOrNull { it.occurredAt }
+
+    /** When each of [ids] happened, in one batch lookup. Missing ids are omitted. */
+    suspend fun datesByIds(ids: Collection<String>): Map<String, Instant> = getByIds(ids).associate { it.id to it.occurredAt }
+
     /** Subset lookup for incremental reconciliation without scanning the full ledger. */
     suspend fun listByTypes(types: Collection<FinancialTransactionType>): List<FinancialTransaction> =
         if (types.isEmpty()) {

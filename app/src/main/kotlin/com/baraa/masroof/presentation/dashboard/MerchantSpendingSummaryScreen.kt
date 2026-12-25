@@ -74,7 +74,7 @@ fun MerchantSpendingSummaryScreen(
         state = state,
         onBack = onBack,
     ) {
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(com.baraa.masroof.ui.theme.MasroofReference.shortcutGap), verticalArrangement = Arrangement.spacedBy(com.baraa.masroof.ui.theme.MasroofReference.shortcutGap)) {
+        com.baraa.masroof.presentation.common.MasroofChoiceRow {
             com.baraa.masroof.presentation.common.MasroofChoice(stringResource(R.string.reference_period_view), true, {})
             com.baraa.masroof.presentation.common.MasroofChoice(stringResource(R.string.reference_day_view), false, onOpenDaily)
         }

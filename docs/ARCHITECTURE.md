@@ -72,7 +72,7 @@ patterns, see [Pattern configuration](#pattern-configuration-pattern_configurati
 snapshot. `BankSmsRegistry` evaluates every adapter; only a resolved bank reaches
 `PatternFactInterpreter`. Banks with bundled role rules (AlJazira, Alinma, Barq,
 Emirates NBD, SAB, SNB) use the shared role interpreter within that snapshot; STC's
-eight bundled templates require explicit financial approval.
+twelve bundled templates require explicit financial approval.
 
 A free-text `account_reference` slot may be empty while its literal label remains
 required (for example, STC SARIE's blank `Account` line). Empty values produce no
@@ -130,6 +130,14 @@ that review, retaining its bank, correction, ownership and posted-evidence guard
 Returning reloads review facts without reconciliation. Type correction remains a
 type-only draft applied on Save; recorded transactions retain their existing
 reclassification path and preselected current type.
+
+A waiting message whose values were misread is corrected from its review detail
+(`ReviewCorrectionSheet`): the amount in the message's own currency (riyals when none was
+read) and the merchant, which a transfer does not have. The sheet is a draft; Save sends only
+the changed values through `ReviewWorkflowService.applyCorrection`. An amount lifts the posting
+gate, a merchant alone does not, and the notice says whether the message posted or still waits.
+The sheet is not offered for ignored, informational or never parsed messages, nor for posted
+transactions.
 
 A match is never posting authority. The mapper/finalizer validates facts;
 application guards check the current fingerprint, revision, ownership and human
@@ -370,7 +378,7 @@ Unused columns are null. Indices: `(rawSmsId, sequence)` for "latest decision fo
 | `EXTERNAL_TRANSFER` | `ReviewWorkflowService.resolveTransferAsExternal` → `RoomManualReviewResolutionRepository.persistSingleResolution` | posted row + review `USER_EXTERNAL_TRANSFER` |
 | `SELF_TRANSFER_PAIR` | `ReviewWorkflowService.resolveSelfTransferPair` → `RoomManualReviewResolutionRepository.persistPairResolution` | posted row + both reviews `USER_SELF_TRANSFER_PAIR` |
 | `NON_FINANCIAL` | `ReviewWorkflowService.resolveAsNonFinancial` | review `USER_NON_FINANCIAL` |
-| `CORRECTION` | `ReviewWorkflowService.applyCorrection` | none: the decision row is the correction (the later `USER_CORRECTION` review closure is its consequence, not a second decision) |
+| `CORRECTION` | `ReviewWorkflowService.applyCorrection`, from the review detail's correction sheet; it checks inside the transaction that the review still waits | none: the decision row is the correction (the later `USER_CORRECTION` review closure is its consequence, not a second decision) |
 | `RECLASSIFY` | `TransactionReclassificationService.reclassify` → `RoomTransactionReclassificationRepository.updateWithDecision` | row type/endpoints + review `USER_FINANCIAL_TYPE` |
 | `IGNORE` | `TransactionIgnoreService` → `RoomTransactionIgnoreRepository.ignoreSingle` | row deleted + review `USER_NON_FINANCIAL` |
 | `RESTORE` | `TransactionRestoreService.restore`, with a `HISTORICAL_BATCH` retry row cleared when its pass ends, so recovery finishes a cut one | review back to `REQUIRED` with its resolution cleared; the same restore closes it as `USER_FINANCIAL_TYPE` when its pass posts the message, a later pass that posts it closes it as `AUTO_NO_LONGER_REQUIRED` (a chosen type adds its own `RECLASSIFY` row, or `FINANCIAL_TYPE` when it is chosen on the reopened review) |
@@ -428,7 +436,7 @@ The user's answers about recurring-payment series are kept in `user_decision` it
 
 Known limits: a posted type or endpoint edited without a review or correction has no decision. Reconciliation keeps it only because the row stays posted; an emptied ledger rebuilds it from the evidence (`ManualDecisionReplayTest.typeEditedOnlyOnTheRow_isKeptWhilePosted_andAutomaticOnceTheLedgerIsEmptied`). A rebuilt row has no exchange-rate pair until enrichment runs again, and a backfilled pair whose outgoing leg was unknown takes the counterparty of its subject leg first. `ManualDecisionReplayTest` empties the ledger and replays for every outcome kind and a correction; a bank selection is a reparse input and does not depend on the ledger.
 
-The learning store is schema 2 and the analytics store is schema 4; both open through `PreservingOpenHelperFactory` (above). Posted type edits atomically update the financial transaction and its latest `USER_FINANCIAL_TYPE` review decision, and append a `RECLASSIFY` row to `user_decision`. Message learning rebuilds from durable decisions before enabling personal assistance; no derived message-model cache is written or loaded. Exact template suppressions include bank and feature identity and revoke human-template assistance. Financial `EXPENSE`/`INCOME`, ownership decisions and field-only edits do not invent family labels. Unsupported or ambiguous decisions have an explicit feedback disposition.
+The learning store and the analytics store are both schema version 1; both open through `PreservingOpenHelperFactory` (above). Posted type edits atomically update the financial transaction and its latest `USER_FINANCIAL_TYPE` review decision, and append a `RECLASSIFY` row to `user_decision`. Message learning rebuilds from durable decisions before enabling personal assistance; no derived message-model cache is written or loaded. Exact template suppressions include bank and feature identity and revoke human-template assistance. Financial `EXPENSE`/`INCOME`, ownership decisions and field-only edits do not invent family labels. Unsupported or ambiguous decisions have an explicit feedback disposition.
 
 `USER_EXTERNAL_TRANSFER` now teaches an incoming/outgoing family from the external type committed with the resolved review, including compatible retained decisions. The UI sends the direction explicitly displayed by its action. A changed direction is rejected before assembly; a changed effective evidence snapshot is rejected inside the financial write transaction. The refreshed detail explains the rejection. Missing decision evidence remains pending; later contradictory edits supersede the label and can suppress the template. Broad financial types still do not count as learned family corrections.
 
@@ -460,7 +468,7 @@ See [AGENTS.md](../AGENTS.md) for enforced boundaries and [ANALYTICS.md](ANALYTI
 
 Plan 5.1, design approved by the owner on 2026-11-12. The message-pattern document (the `MessagePatternConfigurationCodec` text, revisions, deleted ids and role profiles included) is one row of `masroof.db`: `pattern_configuration(id INTEGER NOT NULL, generation INTEGER NOT NULL, document TEXT NOT NULL, PRIMARY KEY(id))`, id always 1, `generation` repeating the document's own. No row means an empty configuration.
 
-`MessagePatternStore` keeps its API. Each write (`saveBank`, `deletePattern`, `installMissingBanks`) reads, checks the expected generation and replaces the row in one database transaction; the generation still grows by one per write, and the size cap, codec validation and revision rules are unchanged. No Kotlin lock is held around database access, so a read from inside the financial write transaction (`PatternInterpretationWritePolicy`, through `AutomaticInterpretationWriteGuard`) runs on that transaction's connection and never waits on a writer. The decoded document is cached per process keyed by the stored generation and text, so another database, a restore or another writer is always seen. A row whose generation column disagrees with its document is refused like a corrupt one. The store uses plain SQL on the open connection, not a DAO, because the open callback has no DAO yet; every touch holds a `DatabaseAccessGate.withBlockingAccess` admission (immediate inside a lease of the gate, also on a Room transaction thread), and retirement waits for admitted ones, so a read or write after a restore or close retired the gate throws `DatabaseRestartRequiredException` (handled like a repository call) and never reopens the file. Room's change tracking does not observe the table.
+`MessagePatternStore` keeps its API. Each write (`saveBank`, `deletePattern`, `installMissingBanks`) reads, checks the expected generation and replaces the row in one database transaction; the generation still grows by one per write, and the size cap, codec validation and revision rules are unchanged. No Kotlin lock is held around database access, so a read from inside the financial write transaction (`PatternInterpretationWritePolicy`, through `AutomaticInterpretationWriteGuard`) runs on that transaction's connection and never waits on a writer. The document is read and decoded again only when the stored generation changed, so another writer is always seen; the decoded copy belongs to one store, not to the process, so a restored or imported file that repeats a generation with other patterns is never answered from it. A row whose generation column disagrees with its document is refused like a corrupt one. The store uses plain SQL on the open connection, not a DAO, because the open callback has no DAO yet; every touch holds a `DatabaseAccessGate.withBlockingAccess` admission (immediate inside a lease of the gate, also on a Room transaction thread), and retirement waits for admitted ones, so a read or write after a restore or close retired the gate throws `DatabaseRestartRequiredException` (handled like a repository call) and never reopens the file. Room's change tracking does not observe the table.
 
 The live database's Room `onOpen` callback (`StorageContainer`) seeds the bundled banks before the open returns, so no reader sees the patterns before that is done.
 
@@ -506,15 +514,20 @@ ledger or the deduplicated overall Home expense scope.
 - Home has one chart with two scopes. Daily purchases (default): attributed credit/Mada
   purchases, cash withdrawals and external outgoing transfers, less card-attributed refunds.
   Bills, repayments and standalone fees appear only in All daily expenses.
-- Credit charts: purchases, bills and ordinary fees less refunds. Mada charts: only confirmed
+- Credit charts and the card's spending numbers share one rule: purchases, bills and ordinary fees
+  less refunds that involve the card by its message or its stored container; settling the card is not
+  spending, and more refunds than spending give a negative net in both. Chart and salary-period
+  number stop at today; the statement-period number runs to the period end. A card with no saved type and
+  no credit message is listed, but is in no credit total or credit chart (`CardRegistryDebitClassifier.hasCreditEvidence`)
+  and its charge stays in the account its message names. Mada charts: only confirmed
   card purchases, cash withdrawals and refunds; an account link alone never assigns an
   unidentified withdrawal to a card.
 - Account charts (`AccountDailySpendingTrendsBuilder`) use confirmed single-account source
   attribution for purchases, bills, loan installments, card settlements, external outgoing
   transfers, withdrawals and fees, less verified account refunds, through the same
   registry-linked debit scope as account summaries (including Google Pay purchases without an
-  account SMS field). Credit charges/refunds are excluded even when their evidence mentions an
-  account. The aggregate excludes self-transfers; per-account charts include only the outgoing
+  account SMS field). Credit charges/refunds are excluded from the account's chart and totals
+  (`AccountFlowClassifier`) even when their evidence mentions an account. The aggregate excludes self-transfers; per-account charts include only the outgoing
   self-transfer leg. Inflows never raise the expense line. Links stay qualified by bank and
   account identity.
 - FX needs a resolved local equivalent; unresolved foreign amounts and unknown sources stay out.

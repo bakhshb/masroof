@@ -72,9 +72,9 @@ internal class DashboardCustomizeActions(
         }
     }
 
-    fun toggleCustomizeQuickIncome() {
+    fun toggleCustomizeQuickDailyAverage() {
         mutateCustomizeDraft { snapshot ->
-            snapshot.copy(quickIncomeVisible = !snapshot.quickIncomeVisible)
+            snapshot.copy(quickDailyAverageVisible = !snapshot.quickDailyAverageVisible)
         }
     }
 

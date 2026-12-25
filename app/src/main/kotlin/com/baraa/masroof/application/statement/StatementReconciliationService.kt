@@ -1,9 +1,18 @@
 package com.baraa.masroof.application.statement
 
+import com.baraa.masroof.application.dashboard.AccountFlowClassifier
+import com.baraa.masroof.application.dashboard.CurrentAccountTransactionScope
+import com.baraa.masroof.application.dashboard.DebitCardScopeFactory
+import com.baraa.masroof.application.dashboard.accountBehindMovement
+import com.baraa.masroof.application.dashboard.partyName
 import com.baraa.masroof.core.money.Currency
 import com.baraa.masroof.core.money.Money
 import com.baraa.masroof.domain.assembly.BankTransactionTimePolicy
+import com.baraa.masroof.domain.ids.FinancialContainerIdFactory
+import com.baraa.masroof.domain.ids.FinancialContainerIdParser
+import com.baraa.masroof.domain.model.AccountRegistryEntry
 import com.baraa.masroof.domain.model.Bank
+import com.baraa.masroof.domain.model.CardRegistryEntry
 import com.baraa.masroof.domain.model.FinancialTransaction
 import com.baraa.masroof.domain.model.FinancialTransactionType
 import com.baraa.masroof.domain.repository.FinancialTransactionRepository
@@ -13,6 +22,7 @@ import com.baraa.masroof.domain.statement.ParsedBankStatement
 import com.baraa.masroof.domain.statement.StatementComparisonStatus
 import com.baraa.masroof.domain.statement.StatementDirection
 import com.baraa.masroof.domain.statement.StatementMatchPolicy
+import com.baraa.masroof.parsing.model.isDebitCardSms
 import com.baraa.masroof.parsing.repository.ParsedEventRepository
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -27,7 +37,7 @@ import java.time.ZoneOffset
  */
 class StatementReconciliationService(
     private val financialTransactionRepository: FinancialTransactionRepository,
-    private val referencesFor: suspend (List<FinancialTransaction>) -> Map<String, Set<String>> = { emptyMap() },
+    private val evidenceFor: suspend (List<FinancialTransaction>) -> Map<String, LedgerEvidence> = { emptyMap() },
 ) {
     suspend fun compare(statement: ParsedBankStatement): StatementReconciliationReport {
         val coverage = statement.coverage
@@ -44,8 +54,8 @@ class StatementReconciliationService(
             .atStartOfDay(ZoneOffset.UTC)
             .toInstant()
         val posted = financialTransactionRepository.listOccurredBetween(start, end)
-        val referencesByTransaction = referencesFor(posted)
-        val ledgerSides = projectLedger(posted, accountKeys, period, referencesByTransaction)
+        val evidenceByTransaction = evidenceFor(posted)
+        val ledgerSides = projectLedger(posted, accountKeys, period, evidenceByTransaction)
         val paired = pair(statement.entries, ledgerSides)
         return buildReport(statement, paired, period)
     }
@@ -63,18 +73,18 @@ class StatementReconciliationService(
         posted: List<FinancialTransaction>,
         accountKeys: Set<String>,
         period: Pair<LocalDate, LocalDate>,
-        referencesByTransaction: Map<String, Set<String>>,
+        evidenceByTransaction: Map<String, LedgerEvidence>,
     ): List<LedgerSide> {
         val sides = mutableListOf<LedgerSide>()
         posted.forEach { transaction ->
-            val references = referencesByTransaction[transaction.id].orEmpty()
+            val evidence = evidenceByTransaction[transaction.id] ?: LedgerEvidence()
             sides += side(
                 transaction = transaction,
                 containerId = transaction.sourceContainerId,
                 endpoint = StatementMatchPolicy.AccountEndpoint.SOURCE,
                 accountKeys = accountKeys,
                 period = period,
-                references = references,
+                evidence = evidence,
             )
             sides += side(
                 transaction = transaction,
@@ -82,7 +92,7 @@ class StatementReconciliationService(
                 endpoint = StatementMatchPolicy.AccountEndpoint.DESTINATION,
                 accountKeys = accountKeys,
                 period = period,
-                references = references,
+                evidence = evidence,
             )
         }
         return sides
@@ -94,9 +104,12 @@ class StatementReconciliationService(
         endpoint: StatementMatchPolicy.AccountEndpoint,
         accountKeys: Set<String>,
         period: Pair<LocalDate, LocalDate>,
-        references: Set<String>,
+        evidence: LedgerEvidence,
     ): List<LedgerSide> {
-        val account = StatementMatchPolicy.qualifiedAccount(containerId) ?: return emptyList()
+        if (evidence.creditCardCharge) return emptyList()
+        val account = StatementMatchPolicy.qualifiedAccount(
+            if (FinancialContainerIdParser.isCardContainer(containerId)) evidence.madaAccountId else containerId,
+        ) ?: return emptyList()
         if (accountKey(account.bank, account.accountMasked) !in accountKeys) return emptyList()
         val direction = StatementMatchPolicy.cashDirection(transaction.type, endpoint)
         val localDateTime = transaction.occurredAt.atZone(BankTransactionTimePolicy.RIYADH).toLocalDateTime()
@@ -110,48 +123,42 @@ class StatementReconciliationService(
                 direction = direction ?: StatementDirection.DEBIT,
                 civilDate = civilDate,
                 localDateTime = localDateTime,
-                references = references,
+                references = evidence.references,
                 comparable = direction != null,
             ),
         )
     }
 
+    /**
+     * A line and a ledger side match when each is the other's only candidate; any other candidate leaves both
+     * unsettled. Counts and the last candidate are enough: thousands of equal rows would make millions of pairs.
+     */
     private fun pair(statementEntries: List<BankStatementEntry>, ledgerSides: List<LedgerSide>): Paired {
-        val edges = mutableListOf<Edge>()
+        val statementCounts = IntArray(statementEntries.size)
+        val statementCandidate = IntArray(statementEntries.size)
+        val ledgerCounts = IntArray(ledgerSides.size)
+        val ledgerCandidate = IntArray(ledgerSides.size)
         statementEntries.forEachIndexed { statementIndex, entry ->
-            ledgerSides.forEachIndexed ledger@{ ledgerIndex, ledgerSide ->
-                if (!ledgerSide.comparable) return@ledger
-                if (compatible(entry, ledgerSide)) {
-                    edges += Edge(statementIndex, ledgerIndex)
+            ledgerSides.forEachIndexed { ledgerIndex, ledgerSide ->
+                if (ledgerSide.comparable && compatible(entry, ledgerSide)) {
+                    statementCounts[statementIndex]++
+                    statementCandidate[statementIndex] = ledgerIndex
+                    ledgerCounts[ledgerIndex]++
+                    ledgerCandidate[ledgerIndex] = statementIndex
                 }
             }
         }
-        val ambiguousStatements = mutableSetOf<Int>()
-        val ambiguousLedgers = mutableSetOf<Int>()
-        val byStatement = edges.groupBy { it.statementIndex }
-        val byLedger = edges.groupBy { it.ledgerIndex }
-        val crowdedStatements = byStatement.filterValues { it.size > 1 }.keys
-        val crowdedLedgers = byLedger.filterValues { it.size > 1 }.keys
-        edges.forEach { edge ->
-            if (edge.statementIndex in crowdedStatements || edge.ledgerIndex in crowdedLedgers) {
-                ambiguousStatements += edge.statementIndex
-                ambiguousLedgers += edge.ledgerIndex
-            }
-        }
-        val matched = mutableMapOf<Int, Int>()
-        byStatement.forEach { (statementIndex, statementEdges) ->
-            if (statementIndex in ambiguousStatements || statementEdges.size != 1) return@forEach
-            val ledgerIndex = statementEdges.single().ledgerIndex
-            if (ledgerIndex !in ambiguousLedgers && byLedger[ledgerIndex]?.size == 1) {
-                matched[statementIndex] = ledgerIndex
-            }
+        val (matched, ambiguousStatements) = statementEntries.indices.filter { statementCounts[it] > 0 }
+            .partition { statementCounts[it] == 1 && ledgerCounts[statementCandidate[it]] == 1 }
+        val ambiguousLedgers = ledgerSides.indices.filter {
+            ledgerCounts[it] > 1 || (ledgerCounts[it] == 1 && statementCounts[ledgerCandidate[it]] > 1)
         }
         return Paired(
             statementEntries = statementEntries,
             ledgerSides = ledgerSides,
-            matched = matched,
-            ambiguousStatements = ambiguousStatements,
-            ambiguousLedgers = ambiguousLedgers,
+            matched = matched.associateWith { statementCandidate[it] },
+            ambiguousStatements = ambiguousStatements.toSet(),
+            ambiguousLedgers = ambiguousLedgers.toSet(),
         )
     }
 
@@ -196,6 +203,7 @@ class StatementReconciliationService(
             }
             LedgerLineComparison(
                 transactionId = side.transaction.id,
+                name = side.transaction.partyName(),
                 type = side.transaction.type,
                 bank = side.bank,
                 accountMasked = side.accountMasked,
@@ -323,11 +331,6 @@ class StatementReconciliationService(
         val comparable: Boolean,
     )
 
-    private data class Edge(
-        val statementIndex: Int,
-        val ledgerIndex: Int,
-    )
-
     private data class Paired(
         val statementEntries: List<BankStatementEntry>,
         val ledgerSides: List<LedgerSide>,
@@ -344,27 +347,42 @@ class StatementReconciliationService(
 }
 
 /**
- * References carried by the parsed events already linked to each posted row.
- * A transaction with no linked reference is an empty set, which cannot support
- * a statement line that supplies one.
+ * What the messages linked to one posted row say about it. No [references]
+ * cannot support a statement line that supplies one. [madaAccountId] is the
+ * account behind a mada card, so a row stored on the card is compared on its
+ * account. A credit card's message never gives one, and a [creditCardCharge]
+ * is on no account's statement even when the row is stored on the account.
  */
-suspend fun statementLedgerReferences(
+data class LedgerEvidence(
+    val references: Set<String> = emptySet(),
+    val madaAccountId: String? = null,
+    val creditCardCharge: Boolean = false,
+)
+
+suspend fun statementLedgerEvidence(
     parsedEventRepository: ParsedEventRepository,
     transactions: List<FinancialTransaction>,
-): Map<String, Set<String>> {
+    registryCards: List<CardRegistryEntry>,
+    ownedAccounts: List<AccountRegistryEntry>,
+): Map<String, LedgerEvidence> {
     val ids = transactions.flatMap { it.linkedParsedEventIds }.distinct()
-    val byEvent = if (ids.isEmpty()) {
-        emptyMap()
-    } else {
-        parsedEventRepository.listByIds(ids).associate { record ->
-            record.event.id to StatementMatchPolicy.normalizeReference(record.details.transactionReference)
-        }
-    }
+    val byEvent = if (ids.isEmpty()) emptyMap() else parsedEventRepository.listByIds(ids).associateBy { it.event.id }
+    val scope = CurrentAccountTransactionScope(
+        ownedContainerIds = ownedAccounts.mapNotNullTo(mutableSetOf()) { FinancialContainerIdFactory.accountId(it.bank, it.maskedNumber) },
+        cards = DebitCardScopeFactory.fromRegistry(registryCards,
+            byEvent.values + parsedEventRepository.listLatestCreditCardRowFacts(), ownedAccounts),
+    )
+    val flowContext = AccountFlowClassifier.buildContext(byEvent.values.toList(), Currency.SAR, emptyMap())
     return transactions.associate { transaction ->
-        val references = transaction.linkedParsedEventIds
-            .map { byEvent[it].orEmpty() }
-            .filter { it.isNotEmpty() }
-            .toSet()
-        transaction.id to references
+        val records = transaction.linkedParsedEventIds.mapNotNull(byEvent::get)
+        transaction.id to LedgerEvidence(
+            references = records
+                .map { StatementMatchPolicy.normalizeReference(it.details.transactionReference) }
+                .filter { it.isNotEmpty() }
+                .toSet(),
+            madaAccountId = records.filter { it.details.isDebitCardSms() }
+                .firstNotNullOfOrNull { it.accountBehindMovement() },
+            creditCardCharge = AccountFlowClassifier.isCreditCardCharge(transaction, scope, flowContext),
+        )
     }
 }

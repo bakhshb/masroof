@@ -10,6 +10,9 @@ import com.baraa.masroof.data.room.ExchangeRatePairWrite
 import com.baraa.masroof.data.room.entity.FinancialTransactionEntity
 import com.baraa.masroof.data.room.entity.FinancialTransactionRawSmsLinkEntity
 
+/** The id and time of a stored transaction, for ordering without reading the whole row. */
+data class TransactionDate(val id: String, val occurredAtEpochMillis: Long)
+
 @Dao
 interface FinancialTransactionDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
@@ -72,6 +75,12 @@ interface FinancialTransactionDao {
 
     @Query("SELECT * FROM financial_transaction WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): FinancialTransactionEntity?
+
+    @Query("SELECT MIN(occurredAtEpochMillis) FROM financial_transaction")
+    suspend fun firstOccurredAtEpochMillis(): Long?
+
+    @Query("SELECT id, occurredAtEpochMillis FROM financial_transaction WHERE id IN (:ids)")
+    suspend fun listDates(ids: List<String>): List<TransactionDate>
 
     @Query("SELECT * FROM financial_transaction ORDER BY occurredAtEpochMillis, id")
     suspend fun listAll(): List<FinancialTransactionEntity>

@@ -37,7 +37,7 @@ import java.time.*
 
 /** Read-only financial adapter; advisory writes target only AnalyticsDatabase. */
 class AnalyticsWorkflow(private val container: AppContainer, private val context: Context,
-    private val clock: Clock = Clock.systemDefaultZone()) : AutoCloseable {
+    private val clock: Clock = Clock.system(com.baraa.masroof.domain.assembly.BankTransactionTimePolicy.RIYADH)) : AutoCloseable {
     private val scopeJob = SupervisorJob()
     private val scope = CoroutineScope(scopeJob + Dispatchers.Default)
     private var refreshJob: Job? = null
@@ -153,7 +153,7 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
             candidates.firstOrNull { it.seriesKey == row.seriesKey }?.let { AnalysisRecurringCorrection(row.seriesKey, it.name, row.kind) }
         }
         val alerts = dao.alerts().filterNot { it.resolved }
-        mutable.update { finish(it.copy(snapshot = cached, updating = true, unavailable = false, alerts = alerts, preferences = prefs,
+        mutable.update { finish(it.copy(snapshot = cached, updating = true, unavailable = false, alerts = alerts, preferences = prefs, preferencesLoaded = true,
             history = history, forecastPerformance = ForecastPerformancePolicy.evaluate(comparisons),
             forecastComparisons = comparisons, learning = learning, recurringCorrections = corrections)) }
     }
@@ -199,8 +199,10 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
             val onboarding = container.storage.onboardingPreferencesRepository
             val importedFrom = if (onboarding.isHistoricalImportCompleted()) onboarding.getHistoricalImportStartEpochMillis()
                 ?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toEpochDay() } else null
-            // A successful historical import also covers days with no financial rows.
-            val covered = importedFrom
+            // A successful historical import also covers days with no financial rows, from his first transaction on:
+            // it may have asked further back than the inbox holds.
+            val firstDay = read.firstTransactionAt?.atZone(zone)?.toLocalDate()?.toEpochDay()
+            val covered = if (importedFrom == null || firstDay == null) null else maxOf(importedFrom, firstDay)
             val retry = read.retry
             val noPermission = smsPermissionMissing()
             val importBusy = AnalyticsImportGate.active()
@@ -296,7 +298,7 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
         val latest = dao.latest()
         val captureMissing = ForecastPerformancePolicy.eligibleOrigin(input.start,input.end,input.today) &&
             !input.blocked && input.reasons.isEmpty() && !ForecastPerformancePolicy.hasComparison(comparisons,input.start)
-        if (latest?.sourceHash == input.fingerprint && !captureMissing) { loadCached { finished(it, input) }; return@withLock }
+        if (latest?.sourceHash == input.fingerprint && (!captureMissing || !canPair(latest))) { loadCached { finished(it, input) }; return@withLock }
         val previous = dao.models().filterNot { it.id.startsWith("baseline:") }.mapNotNull { runCatching { json.decodeFromString<StoredHuber>(it.payload).takeIf { it.modelVersion == AnalyticsVersion.MODEL && it.cleaningVersion == AnalyticsVersion.CLEANING && it.evaluationVersion == AnalyticsVersion.EVALUATION }?.model() }.getOrNull() }.maxByOrNull { it.trainedThrough }
         val result = PurchaseForecaster.forecast(input.clean, input.start, input.end, input.today, input.completed,
             ::periodOffset, previous, { before -> completedAnalysisPeriods(input.clean, before) }, allowPersonal = performance.allowPersonal)
@@ -331,7 +333,7 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
         val futureDays = result.points.map { point -> AnalysisDay(point.day, null, Math.addExact(input.plannedTransfers[point.day] ?: 0,
             if (point.day == input.today) Math.addExact(todayFacts.net, (point.gross - todayFacts.gross).coerceAtLeast(0)) else point.gross)) }
         val snapshot = AnalysisSnapshot(input.start, input.end, at, input.fingerprint, result.status, result.method,
-            result.actual, remaining, total, result.lower, result.upper,
+            result.actual, remaining, total, lower = null, upper = null,
             input.clean.days.filter { it.day >= input.start }.map { AnalysisDay(it.day, it.net, null) } + futureDays,
             quality, suggested, (input.dues + estimates).nearestFirst(), input.completed,
             trainingFrom = if (result.method == AnalyticsVersion.MODEL) result.model?.trainedFrom else result.baseline?.from,
@@ -351,7 +353,8 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
                 !ForecastPerformancePolicy.hasComparison(dao.comparisons(),input.start)) {
                 dao.comparison(ForecastComparisonRow("${input.start}:${AnalyticsVersion.MODEL}:${ForecastPerformancePolicy.VERSION}",
                     input.start,input.end,at,input.fingerprint,AnalyticsVersion.MODEL,ForecastPerformancePolicy.VERSION,
-                    requireNotNull(result.personalTotal),requireNotNull(result.baselineTotal),originDay = input.today))
+                    // Both estimates carry the known transfers, as the total shown that day does.
+                    Math.addExact(requireNotNull(result.personalTotal),planned),Math.addExact(requireNotNull(result.baselineTotal),planned),originDay = input.today))
             }
             result.model?.let {
                 val payload = json.encodeToString(StoredHuber.from(it))
@@ -373,22 +376,31 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
         if (generation.get() == version) AnalyticsNotifications.publish(
             com.baraa.masroof.application.locale.AppLocaleContextFactory.wrap(context, container.storage.appLocaleRepository.getLanguageTag()), store, snapshot, prefs, clock.millis())
     }
+    /** A pair needs an accepted personal model; the stored result of the same inputs says whether there was one. */
+    private fun canPair(stored: AnalysisSnapshotRow): Boolean =
+        runCatching { json.decodeFromString<AnalysisSnapshot>(stored.payload).modelReason }.map { it in PERSONAL_MODEL_REASONS }.getOrDefault(true)
+
     private suspend fun settleComparisons(input: Source): List<ForecastComparisonRow> {
         val dao = store.analytics()
-        for(row in dao.comparisons().filter { it.periodEnd <= input.today }) {
-            val days = input.clean.days.filter { it.day in row.periodStart until row.periodEnd }
-            val complete = days.size.toLong() == row.periodEnd - row.periodStart && days.all { it.covered }
-            val actual = if(complete) days.fold(0L) { sum,day -> Math.addExact(sum,day.net) } else null
+        // Only one year is read: an older period keeps the actual it was settled with.
+        val readFrom = input.clean.days.first().day
+        for(row in dao.comparisons().filter { it.periodStart >= readFrom && it.periodEnd <= input.today }) {
+            val actual = completeActual(input, row.periodStart, row.periodEnd)
             dao.evaluateComparison(row.id,actual,input.clean.fingerprint,if(actual == null) null else clock.millis())
         }
         return dao.comparisons()
     }
 
+    /** The net purchases from [start] to [end] (exclusive), or null unless every one of those days is covered. */
+    private fun completeActual(input: Source, start: Long, end: Long): Long? {
+        val days = input.clean.days.filter { it.day in start until end }
+        if (days.size.toLong() != end - start || days.any { !it.covered }) return null
+        return days.fold(0L) { sum, day -> Math.addExact(sum, day.net) }
+    }
+
     private fun finished(state: AnalysisUiState, input: Source): AnalysisUiState {
         val actuals = state.history.filter { it.periodEnd <= input.today }.distinctBy { it.periodStart }.mapNotNull { past ->
-            val days = input.clean.days.filter { it.day in past.periodStart until past.periodEnd }
-            if (days.size.toLong() != past.periodEnd - past.periodStart || days.any { !it.covered }) null
-            else past.periodStart to days.fold(0L) { sum, day -> Math.addExact(sum, day.net) }
+            completeActual(input, past.periodStart, past.periodEnd)?.let { past.periodStart to it }
         }.toMap()
         val observations = if (input.blocked || input.reasons.isNotEmpty() || !input.clean.quality.coverageKnown) emptyList() else
             SpendingObservationBuilder.build(input.clean.recurring, input.start, input.today,
@@ -488,7 +500,7 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
         request()
     }
 
-    /** Bounded, live read; projection and evidence enrichment happen outside the financial read transaction. */
+    /** Bounded, live read in the order given; projection and evidence enrichment happen outside the financial read transaction. */
     suspend fun evidence(ids: List<String>): List<AnalysisEvidence> = withContext(Dispatchers.IO) {
         require(ids.size <= 20)
         container.storage.databaseAccessGate.withAccess {
@@ -501,20 +513,13 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
             }
             val byId = rows.associateBy { it.id }
             val cards = container.storage.cardRegistryRepository.listAll().filter { it.ownership == com.baraa.masroof.domain.model.OwnershipStatus.OWNED }
-            ids.distinct().sortedWith(compareByDescending<String> { byId[it]?.occurredAt }.thenBy { it })
-                .map { AnalysisEvidence(it, byId[it], facts[it], cards) }
+            ids.distinct().map { AnalysisEvidence(it, byId[it], facts[it], cards) }
         }
     }
+    /** The one order of evidence: newest first, ids without a stored transaction last. [evidence] keeps it. */
     suspend fun sortEvidenceIds(ids: List<String>): List<String> = withContext(Dispatchers.IO) {
         container.storage.databaseAccessGate.withAccess {
-            val dates = mutableMapOf<String, Long>()
-            // Only read ordering metadata for the referenced IDs, in bounded SQLite batches.
-            ids.distinct().chunked(400).forEach { batch ->
-                val placeholders = batch.joinToString(",") { "?" }
-                container.storage.database.openHelper.readableDatabase.query(
-                    "SELECT id, occurredAtEpochMillis FROM financial_transaction WHERE id IN ($placeholders)", batch.toTypedArray()
-                ).use { cursor -> while (cursor.moveToNext()) dates[cursor.getString(0)] = cursor.getLong(1) }
-            }
+            val dates = container.storage.financialTransactionRepository.datesByIds(ids)
             ids.distinct().sortedWith(compareByDescending<String> { dates[it] }.thenBy { it })
         }
     }
@@ -522,16 +527,7 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
     fun commitmentsView(snapshot: AnalysisSnapshot) = AnalysisPresentationBuilder.commitments(snapshot, LocalDate.now(clock).toEpochDay())
 
     fun money(cents: Long): Money = Money(BigDecimal.valueOf(cents, 2), Currency.SAR)
-    fun budgetStatus(): String {
-        val s = state.value.snapshot ?: return "NONE"
-        val budget = state.value.preferences.budget ?: return "NONE"
-        return when {
-            s.actual > budget -> "ACTUAL"
-            s.lower != null && s.lower > budget -> "EXPECTED"
-            s.actual.toDouble() >= budget * .8 || (s.total ?: 0) >= budget -> "NEAR"
-            else -> "WITHIN"
-        }
-    }
+    fun budgetStatus(): String = state.value.snapshot?.let { AnalysisAlertPolicy.budgetStatus(it, state.value.preferences.budget) } ?: "NONE"
     fun editorDraft(candidate: AnalysisCandidate) = SettingsCommitmentsWorkflow.CommitmentEditorDraft(
         candidate.name, money(candidate.amount), LocalDate.ofEpochDay(candidate.latestDay),
         com.baraa.masroof.domain.model.CommitmentRecurrence.valueOf(candidate.cadence), LocalDate.ofEpochDay(candidate.nextDay))
@@ -563,6 +559,7 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
         /** Matches [com.baraa.masroof.data.analytics.AnalyticsDao.recentSnapshots], the oldest snapshot ever read. */
         private const val KEPT_SNAPSHOTS = 20
         private const val KEPT_MODELS = 5
+        private val PERSONAL_MODEL_REASONS = setOf("PERSONAL_MODEL", "LIVE_BASELINE_BETTER")
         fun from(context: Context): AnalyticsWorkflow = (context.applicationContext as MasroofApplication).container.analytics
     }
 }

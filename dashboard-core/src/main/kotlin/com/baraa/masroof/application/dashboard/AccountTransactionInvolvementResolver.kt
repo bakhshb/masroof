@@ -16,7 +16,7 @@ object AccountTransactionInvolvementResolver {
         transactions: List<FinancialTransaction>,
         parsedRecords: List<ParsedEventRecord>,
         ownedAccounts: List<AccountRegistryEntry>,
-        debitCardScope: DebitCardScopeFacts = DebitCardScopeFacts(emptySet(), emptyMap()),
+        debitCardScope: DebitCardScopeFacts = DebitCardScopeFacts(),
     ): Map<String, Set<String>> {
         if (transactions.isEmpty() || ownedAccounts.isEmpty()) return emptyMap()
 
@@ -27,8 +27,7 @@ object AccountTransactionInvolvementResolver {
             containerId to CurrentAccountTransactionScope(
                 ownedContainerIds = setOf(containerId),
                 mode = AccountFlowScopeMode.SingleAccount,
-                ownedDebitCardContainerIds = debitCardScope.ownedDebitCardContainerIds,
-                debitCardLinkedAccountIds = debitCardScope.debitCardLinkedAccountIds,
+                cards = debitCardScope,
             )
         }.toMap()
 

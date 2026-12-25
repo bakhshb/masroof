@@ -3,6 +3,7 @@ package com.baraa.masroof.presentation.onboarding
 
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
+import com.baraa.masroof.application.dashboard.TransactionLocalDate
 import com.baraa.masroof.ui.theme.MasroofSizes
 import com.baraa.masroof.ui.theme.MasroofIconSizes
 import com.baraa.masroof.ui.theme.MasroofSpacing
@@ -32,7 +33,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.rememberScrollState
@@ -80,16 +80,14 @@ fun OnboardingRoute(
     LaunchedEffect(state.step, registry.updating, registry.followedCards, registry.followedAccounts) {
         if (!registry.updating) viewModel.refreshOwnership()
     }
-    CompositionLocalProvider(LocalSettingsBankNames provides state.bankCatalog?.banks.orEmpty().mapNotNull { bank ->
-        bank.displayName?.let { bank.bankId to it }
-    }.toMap()) {
+    com.baraa.masroof.presentation.settings.ProvideSettingsBankNames(state.bankCatalog) {
     val workflow = viewModel.messagePatternsWorkflow
     val catalog = state.bankCatalog
     if (editingBank && catalog != null && workflow != null) {
         SettingsBankEditorScreen(catalog, null, workflow, { editingBank = false }, { id ->
             editingBank = false; viewModel.onBankAdded(id)
         })
-        return@CompositionLocalProvider
+        return@ProvideSettingsBankNames
     }
     OnboardingScreen(
         state = state,
@@ -254,33 +252,28 @@ private fun WelcomeStep(
     }
     var restoreExpanded by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(MasroofSpacing.sectionGap)) {
-        MasroofCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(
-            horizontal = MasroofSpacing.periodDisplayHorizontalPadding + MasroofSpacing.borderWidth,
-            vertical = com.baraa.masroof.ui.theme.MasroofReference.headerTop + MasroofSpacing.borderWidth)) {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(MasroofSpacing.sectionGap)) {
-                MasroofLogo(size = com.baraa.masroof.ui.theme.MasroofReference.aboutLogo, contentDescription = null)
-                Text(stringResource(R.string.onboarding_welcome_title), style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center)
-                Text(stringResource(R.string.onboarding_banks_welcome), style = MaterialTheme.typography.bodySmall,
-                    textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                com.baraa.masroof.presentation.common.MasroofGuidanceLabel(stringResource(R.string.onboarding_welcome_local_only),
-                    stringResource(R.string.settings_about_privacy_body))
-                com.baraa.masroof.presentation.common.MasroofButton(onStart, Modifier.fillMaxWidth(), enabled = !restoringBackup) {
-                    Text(stringResource(R.string.reference_start_setup))
-                }
-                com.baraa.masroof.presentation.common.MasroofOutlinedButton({ restoreExpanded = !restoreExpanded },
-                    Modifier.fillMaxWidth(), enabled = !restoringBackup) { Text(stringResource(R.string.onboarding_restore_backup)) }
-                if (restoreExpanded) {
-                    OutlinedTextField(restorePassphrase, onRestorePassphraseChange, Modifier.fillMaxWidth(),
-                        label = { Text(stringResource(R.string.settings_import_passphrase_label)) },
-                        visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), singleLine = true)
-                    com.baraa.masroof.presentation.common.MasroofButton(onRequestRestoreBackup, Modifier.fillMaxWidth(),
-                        enabled = !restoringBackup && restorePassphrase.isNotEmpty()) { Text(stringResource(R.string.onboarding_restore_backup)) }
-                }
-                if (restoringBackup) CircularProgressIndicator()
+        com.baraa.masroof.presentation.common.MasroofCenteredCard {
+            MasroofLogo(size = com.baraa.masroof.ui.theme.MasroofReference.aboutLogo, contentDescription = null)
+            Text(stringResource(R.string.onboarding_welcome_title), style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center)
+            Text(stringResource(R.string.onboarding_banks_welcome), style = MaterialTheme.typography.bodySmall,
+                textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            com.baraa.masroof.presentation.common.MasroofGuidanceLabel(stringResource(R.string.onboarding_welcome_local_only),
+                stringResource(R.string.settings_about_privacy_body))
+            com.baraa.masroof.presentation.common.MasroofButton(onStart, Modifier.fillMaxWidth(), enabled = !restoringBackup) {
+                Text(stringResource(R.string.reference_start_setup))
             }
-        }
+            com.baraa.masroof.presentation.common.MasroofOutlinedButton({ restoreExpanded = !restoreExpanded },
+                Modifier.fillMaxWidth(), enabled = !restoringBackup) { Text(stringResource(R.string.onboarding_restore_backup)) }
+            if (restoreExpanded) {
+                OutlinedTextField(restorePassphrase, onRestorePassphraseChange, Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.settings_import_passphrase_label)) },
+                    visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), singleLine = true)
+                com.baraa.masroof.presentation.common.MasroofButton(onRequestRestoreBackup, Modifier.fillMaxWidth(),
+                    enabled = !restoringBackup && restorePassphrase.isNotEmpty()) { Text(stringResource(R.string.onboarding_restore_backup)) }
+            }
+            if (restoringBackup) CircularProgressIndicator()
+}
     }
 }
 
@@ -340,8 +333,7 @@ private fun BanksStep(state: OnboardingUiState, onToggle: (String) -> Unit, onCo
             stringResource(R.string.onboarding_select_banks_hint), style = MaterialTheme.typography.titleMedium)
         if (state.loadingBanks) CircularProgressIndicator()
         else if (state.error == OnboardingError.BANKS_LOAD_FAILED || state.bankCatalog == null) {
-            Text(stringResource(R.string.settings_update_failed), color = MaterialTheme.colorScheme.error)
-            com.baraa.masroof.presentation.common.MasroofOutlinedButton(onRetry) { Text(stringResource(R.string.dashboard_retry)) }
+            com.baraa.masroof.presentation.settings.SettingsLoadFailed(onRetry)
         } else {
             SettingsImportBankChoices(state.bankCatalog.banks, state.selectedBankIds, true, onToggle)
             com.baraa.masroof.presentation.common.MasroofOutlinedButton(onAdd, Modifier.fillMaxWidth()) { Text(stringResource(R.string.settings_add_bank)) }
@@ -358,8 +350,8 @@ private fun BanksStep(state: OnboardingUiState, onToggle: (String) -> Unit, onCo
 private fun ImportDateStep(modifier: Modifier, state: OnboardingUiState,
     onSelectDateOption: (ImportDateOption) -> Unit, onSelectCustomDate: (LocalDate) -> Unit,
     onContinue: () -> Unit, onSelectThroughDate: (LocalDate) -> Unit) {
-    val from = state.selectedImportDate ?: LocalDate.now()
-    val through = state.importThroughDate ?: LocalDate.now()
+    val from = state.selectedImportDate ?: TransactionLocalDate.today()
+    val through = state.importThroughDate ?: TransactionLocalDate.today()
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(MasroofSpacing.screenHorizontal),
         verticalArrangement = Arrangement.spacedBy(MasroofSpacing.sectionGap)) {
         MasroofSectionHeader(stringResource(R.string.settings_import_period), icon = MasroofIcons.calendar)
@@ -373,7 +365,7 @@ private fun ImportDateStep(modifier: Modifier, state: OnboardingUiState,
         DateOptionRow(state.selectedDateOption == ImportDateOption.LAST_30_DAYS, stringResource(R.string.onboarding_date_last_30)) { onSelectDateOption(ImportDateOption.LAST_30_DAYS) }
         DateOptionRow(state.selectedDateOption == ImportDateOption.LAST_27TH, stringResource(R.string.onboarding_date_last_27)) { onSelectDateOption(ImportDateOption.LAST_27TH) }
         IconTextButton(onContinue, icon = MasroofIcons.rescan, text = stringResource(R.string.onboarding_start_import),
-            enabled = !from.isAfter(through) && !through.isAfter(LocalDate.now()) && state.selectedBankIds.isNotEmpty(), modifier = Modifier.fillMaxWidth())
+            enabled = !from.isAfter(through) && !through.isAfter(TransactionLocalDate.today()) && state.selectedBankIds.isNotEmpty(), modifier = Modifier.fillMaxWidth())
     }
 }
 

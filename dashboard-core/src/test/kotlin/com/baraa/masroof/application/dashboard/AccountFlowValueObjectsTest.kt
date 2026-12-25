@@ -2,6 +2,7 @@ package com.baraa.masroof.application.dashboard
 
 import com.baraa.masroof.core.money.Currency
 import com.baraa.masroof.core.money.Money
+import com.baraa.masroof.domain.model.Bank
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
@@ -69,14 +70,11 @@ class AccountFlowValueObjectsTest {
             posPurchases = Money.of("50", currency),
             fees = Money.zero(currency),
         )
-        val fleet = FleetAccountFlow(listOf(accountA.accountFlow(), accountB.accountFlow()))
-        val external = fleet.externalSummary()!!
-        val position = fleet.accountSummary()!!
-        assertEquals(Money.of("1000.00", currency), external.inflow)
-        assertEquals(Money.of("1300.00", currency), position.inflow)
-        assertEquals(Money.of("250.00", currency), external.outflow)
-        assertEquals(Money.of("550.00", currency), position.outflow)
-        assertEquals(SignedMoneyAmount.of(Money.of("750.00", currency)), external.remaining)
-        assertEquals(SignedMoneyAmount.of(Money.of("750.00", currency)), position.remaining)
+        val fleet = AccountsSummary(listOf("3001" to accountA, "3002" to accountB)
+            .map { (masked, summary) -> OwnedAccountPeriodSummary(Bank.BANK_ALJAZIRA, masked, summary) })
+        assertEquals(Money.of("1000.00", currency), fleet.totalInflow)
+        assertEquals(Money.of("250.00", currency), fleet.totalOutflow)
+        assertEquals(SignedMoneyAmount.of(Money.of("750.00", currency)), fleet.totalRemaining)
+        assertEquals(Money.of("500.00", currency), accountA.cashPosition().outflow)
     }
 }

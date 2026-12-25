@@ -56,7 +56,7 @@ class NotificationCenterViewModel(
     }
 
     fun onNotificationOpened(item: NotificationItem): NotificationAction {
-        notificationCenterService.markRead(item.id)
+        notificationCenterService.markRead(item)
         refresh(lastExternalState)
         return item.action
     }

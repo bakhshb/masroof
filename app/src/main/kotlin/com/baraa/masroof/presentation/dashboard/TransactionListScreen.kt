@@ -93,7 +93,7 @@ fun TransactionListScreen(
     MasroofSecondaryScaffold(
         title = stringResource(R.string.transaction_list_title),
         onBack = onBack,
-        backContentDescription = onBack?.let { stringResource(R.string.review_back) },
+        backContentDescription = onBack?.let { stringResource(R.string.settings_back) },
         actions = {
             ShareActionIcon(
                 enabled = canShare,

@@ -32,7 +32,15 @@ class AndroidSmsDataSource(
             selection = null
             selectionArgs = null
         }
+        return query(selection, selectionArgs, block)
+    }
 
+    override suspend fun find(providerMessageId: String): ProviderSmsRecord? =
+        query("${Telephony.Sms._ID} = ?", arrayOf(providerMessageId)) { rows ->
+            (rows.firstOrNull() as? InboxRow.Valid)?.record
+        }
+
+    private suspend fun <T> query(selection: String?, selectionArgs: Array<String>?, block: suspend (rows: Sequence<InboxRow>) -> T): T {
         val cursor = try {
             contentResolver.query(
                 INBOX_URI,
@@ -93,6 +101,7 @@ class AndroidSmsDataSource(
         if (id.isNullOrBlank() || address.isNullOrBlank() || body == null) {
             return InboxRow.Malformed
         }
+        val arrivedAt = Instant.ofEpochMilli(c.getLong(dateIdx))
         return InboxRow.Valid(
             ProviderSmsRecord(
                 providerMessageId = id,
@@ -101,8 +110,9 @@ class AndroidSmsDataSource(
                 // DATE is the phone's arrival time; DATE_SENT is the service-center time a live row stores.
                 receivedAt = LiveReceiptTimestamp.resolve(
                     providerTimestampsMillis = listOf(c.getLong(dateSentIdx)),
-                    deviceNow = Instant.ofEpochMilli(c.getLong(dateIdx)),
+                    deviceNow = arrivedAt,
                 ),
+                arrivedAt = arrivedAt,
             ),
         )
     }

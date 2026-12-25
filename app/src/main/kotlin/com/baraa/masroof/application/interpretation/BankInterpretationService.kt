@@ -83,9 +83,9 @@ class BankInterpretationService(
             else if(pendingFeedback) changes.trySend(Unit)
         }
     }
-    /** One stable version for all banks, so refresh work started for an older set of models is skipped. */
     /** Whether any bank's template memory can propose a family right now. */
     val suggesting: Boolean get() = classifiers?.values?.any { it.canSuggest } == true
+    /** One stable version for all banks, so refresh work started for an older set of models is skipped. */
     val modelVersion: String? get() = classifiers?.entries?.sortedBy { it.key }?.joinToString(",") { "${it.key}=${it.value.version}" }
     /**
      * Every configured bank remembers the user's decisions. A remembered "not financial" applies in any bank;

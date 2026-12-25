@@ -1,6 +1,5 @@
 package com.baraa.masroof.application.dashboard
 
-import com.baraa.masroof.domain.ids.FinancialContainerIdFactory
 import com.baraa.masroof.domain.model.FinancialTransaction
 
 /** Precomputed display scopes. No presentation code sums or classifies money. */
@@ -36,14 +35,14 @@ object DashboardSpendingTrendsBuilder {
 
         val cardRows = linkedMapOf<String, List<FinancialTransaction>>()
         val creditKeys = mutableSetOf<String>()
+        val provenCreditKeys = mutableSetOf<String>()
         val debitKeys = mutableSetOf<String>()
         cards.creditFacilities.facilities.flatMap { it.allCards }.forEach { card ->
             val key = CardTransactionInvolvementResolver.cardKey(card.bank.id, card.last4)
-            val container = FinancialContainerIdFactory.cardId(card.bank, card.last4)
             creditKeys.add(key)
+            if (key in debitCardScope.ownedCreditCardKeys) provenCreditKeys.add(key)
             cardRows[key] = transactions.filter { transaction ->
-                key in cards.transactionCardInvolvement[transaction.id].orEmpty() ||
-                    transaction.sourceContainerId == container || transaction.destinationContainerId == container
+                key in cards.transactionCardInvolvement[transaction.id].orEmpty()
             }
         }
         cards.creditFacilities.debitCards.forEach { card ->
@@ -63,14 +62,14 @@ object DashboardSpendingTrendsBuilder {
         val purchaseRows = transactions.filter {
             DailyPurchasesScope.includes(it, it.id in cardTransactionIds, parsedById)
         }
-        val accountTrends = AccountDailySpendingTrendsBuilder.build(context, accounts.transactionAccountInvolvement, creditKeys,
-            cards.transactionCardInvolvement)
+        val accountTrends = AccountDailySpendingTrendsBuilder.build(context, accounts.transactionAccountInvolvement)
         DashboardSpendingTrends(
             overall = configurable(transactions, ChartCategoryTrendsBuilder.overall, outflows = true),
             accounts = accountTrends.aggregate,
-            creditCards = configurable(creditKeys.flatMap { cardRows[it].orEmpty() }, ChartCategoryTrendsBuilder.credit),
+            creditCards = configurable(provenCreditKeys.flatMap { cardRows[it].orEmpty() }, ChartCategoryTrendsBuilder.credit),
             byAccount = accountTrends.byAccount,
-            byCard = cardRows.mapValues { (key, rows) -> configurable(rows,
+            // A card with no proof it is credit is listed, but its charges stay in the account's figures.
+            byCard = cardRows.mapValues { (key, rows) -> configurable(rows.takeIf { key in debitKeys || key in provenCreditKeys }.orEmpty(),
                 if (key in debitKeys) ChartCategoryTrendsBuilder.debit else ChartCategoryTrendsBuilder.credit,
                 outflows = key in debitKeys) },
             debitCards = configurable(debitKeys.flatMap { cardRows[it].orEmpty() }, ChartCategoryTrendsBuilder.debit, outflows = true),

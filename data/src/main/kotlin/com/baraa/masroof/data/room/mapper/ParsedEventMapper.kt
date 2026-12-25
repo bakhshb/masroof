@@ -123,7 +123,7 @@ object ParsedEventMapper {
             biller = entity.biller,
             billerCode = entity.billerCode,
             occurredAtLocal = entity.occurredAtLocal?.let { LocalDateTime.parse(it) },
-            cardSmsChannel = entity.cardSmsChannel?.let { cardSmsChannel(it) },
+            cardSmsChannel = entity.cardSmsChannel?.let { enumValue(CardSmsChannel::class.java, it) },
             paymentDueDate = entity.paymentDueDate?.let { java.time.LocalDate.parse(it) },
             exchangeRate = entity.exchangeRate?.toBigDecimalOrNull(),
             internationalFee = MoneyPersistence.fromColumns(
@@ -134,7 +134,7 @@ object ParsedEventMapper {
                 entity.labeledForeignAmountDecimal,
                 entity.labeledForeignAmountCurrency,
             ),
-            loanType = entity.loanType?.let(::loanType),
+            loanType = entity.loanType?.let { enumValue(LoanType::class.java, it) },
             debitSourceAccountLast4 = entity.debitSourceAccountLast4,
             salaryIncomeWording = entity.salaryIncomeWording?.let(::intToBoolean),
         )
@@ -158,20 +158,6 @@ object ParsedEventMapper {
     private fun booleanToInt(value: Boolean): Int = if (value) 1 else 0
 
     private fun intToBoolean(value: Int): Boolean = value != 0
-
-    private fun loanType(name: String): LoanType =
-        try {
-            LoanType.valueOf(name)
-        } catch (e: IllegalArgumentException) {
-            throw IllegalArgumentException("Unrecognized persisted LoanType value '$name'", e)
-        }
-
-    private fun cardSmsChannel(name: String): CardSmsChannel =
-        try {
-            CardSmsChannel.valueOf(name)
-        } catch (e: IllegalArgumentException) {
-            throw IllegalArgumentException("Unrecognized persisted CardSmsChannel value '$name'", e)
-        }
 
     private fun <E : Enum<E>> enumValue(type: Class<E>, name: String): E =
         try {

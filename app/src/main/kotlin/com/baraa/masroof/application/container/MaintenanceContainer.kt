@@ -35,27 +35,21 @@ class MaintenanceContainer(
     internal val startupCancelled: Boolean get() = startupMaintenanceJob?.isCancelled == true
 
     fun runStartupMaintenance() {
-        startupMaintenanceJob = storage.applicationScope.launch {
-            val outcome = runStartupMaintenanceAttempt()
-            startupMaintenanceOutcome.value = outcome
-            if (outcome == StartupMaintenanceOutcome.READY) {
-                runPostStartupBackgroundWork()
-            }
-        }
+        startupMaintenanceJob = storage.applicationScope.launch { runStartup() }
     }
 
     /**
      * Retry a previously blocked startup maintenance attempt from the gated UI. The work runs in the
      * application scope, so a rotation that cancels the caller does not stop it between repair and rescheduling.
      */
-    suspend fun retryStartupMaintenance(): StartupMaintenanceOutcome = storage.applicationScope.async {
+    suspend fun retryStartupMaintenance(): StartupMaintenanceOutcome = storage.applicationScope.async { runStartup() }.await()
+
+    private suspend fun runStartup(): StartupMaintenanceOutcome {
         val outcome = runStartupMaintenanceAttempt()
         startupMaintenanceOutcome.value = outcome
-        if (outcome == StartupMaintenanceOutcome.READY) {
-            runPostStartupBackgroundWork()
-        }
-        outcome
-    }.await()
+        if (outcome == StartupMaintenanceOutcome.READY) runPostStartupBackgroundWork()
+        return outcome
+    }
 
     private suspend fun runStartupMaintenanceAttempt(): StartupMaintenanceOutcome =
         try {

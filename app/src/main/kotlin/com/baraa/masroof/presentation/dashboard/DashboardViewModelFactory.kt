@@ -10,7 +10,6 @@ import com.baraa.masroof.application.container.PatternsContainer
 import com.baraa.masroof.application.container.ReviewContainer
 import com.baraa.masroof.application.container.StorageContainer
 import com.baraa.masroof.application.analytics.AnalyticsWorkflow
-import java.time.ZoneId
 
 fun dashboardViewModelFactory(
     storage: StorageContainer,
@@ -20,7 +19,6 @@ fun dashboardViewModelFactory(
     review: ReviewContainer,
     analytics: () -> AnalyticsWorkflow,
     permissionStateProvider: () -> Boolean,
-    zoneId: ZoneId = ZoneId.systemDefault(),
 ): ViewModelProvider.Factory = viewModelFactory {
     initializer {
         DashboardViewModel(
@@ -42,7 +40,6 @@ fun dashboardViewModelFactory(
             appContext = storage.appContext,
             appLocaleRepository = storage.appLocaleRepository,
             appLogService = storage.appLogService,
-            zoneId = zoneId,
             maintenanceCompletions = maintenance.completionSignal.completions,
         )
     }
