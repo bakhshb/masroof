@@ -190,7 +190,13 @@ private fun statusRes(state: AnalysisUiState): Pair<Int, Int?> {
         // The form copies the stored values once, so it waits for them: after process death it can open first.
         if (state.preferencesLoaded) Preferences(workflow, state, leave)
         else MasroofSecondaryScaffold(stringResource(R.string.lab_analysis_settings), leave, stringResource(R.string.settings_back)) { modifier ->
-            Box(modifier, contentAlignment = androidx.compose.ui.Alignment.Center) { CircularProgressIndicator() }
+            Box(modifier, contentAlignment = androidx.compose.ui.Alignment.Center) {
+                // Both the stored read and the refresh failed: say so and offer the retry, still without an empty form.
+                if (state.unavailable) Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                    Status(state)
+                    MasroofTextButton(onClick = workflow::request) { Text(stringResource(R.string.dashboard_retry)) }
+                } else CircularProgressIndicator()
+            }
         }
         return
     }
