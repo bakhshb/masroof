@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -160,9 +161,11 @@ class HardeningJourneySmokeTest {
     }
 
     private fun awaitText(value: String, scroll: Boolean) {
-        waitUntil("text '$value'") { textExists(value) }
-        if (scroll) composeRule.scrollTo(textMatcher(value))
-        composeRule.onAllNodes(textMatcher(value))[0].assertIsDisplayed()
+        // A load that lands after the scroll moves the row away again, so scrolling and looking repeat together.
+        waitUntil("displayed text '$value'") {
+            if (scroll) composeRule.scrollTo(textMatcher(value))
+            textExists(value) && composeRule.onAllNodes(textMatcher(value))[0].isDisplayed()
+        }
     }
 
     private fun clickText(value: String, scroll: Boolean = false) {
