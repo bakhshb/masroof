@@ -26,6 +26,7 @@ import com.baraa.masroof.domain.model.OwnershipStatus
 import com.baraa.masroof.domain.model.RawSms
 import com.baraa.masroof.domain.model.ReviewKind
 import com.baraa.masroof.domain.repository.LoanRegistryRepository
+import com.baraa.masroof.parsing.model.CardSmsChannel
 import com.baraa.masroof.parsing.model.ParsedEventDetails
 import com.baraa.masroof.sms.hash.SmsBodyHasher
 import com.baraa.masroof.sms.time.InstantClock
@@ -114,6 +115,18 @@ class ManualTransactionTypeTest {
         val movement = "account:BANK_ALJAZIRA:3001 > loan:BANK_ALJAZIRA:PERSONAL"
         assertEquals(movement to movement, chosenOnBothScreens(FinancialTransactionType.LOAN_REPAYMENT, source,
             details = ParsedEventDetails(loanType = LoanType.PERSONAL)))
+    }
+
+    /** Mada spending leaves the account, so without an account in the message the row keeps no container, as before. */
+    @Test
+    fun aCreditPurchaseTurnedIntoAFeeOrABillStaysOnItsCard() = runBlocking {
+        for (type in listOf(FinancialTransactionType.FEE, FinancialTransactionType.BILL_PAYMENT)) {
+            val onCard = "card:BANK_ALJAZIRA:7271 > null"
+            assertEquals("$type", onCard to onCard,
+                chosenOnBothScreens(type, card = card, details = ParsedEventDetails(cardSmsChannel = CardSmsChannel.CREDIT)))
+            assertEquals("$type", "null > null" to "null > null",
+                chosenOnBothScreens(type, card = card, details = ParsedEventDetails(cardSmsChannel = CardSmsChannel.DEBIT)))
+        }
     }
 
     /** What each screen stored for [type] (review, then the transaction screen), or the reason it refused. */

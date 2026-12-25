@@ -7,6 +7,7 @@ import com.baraa.masroof.domain.model.LoanReference
 import com.baraa.masroof.domain.model.OwnershipStatus
 import com.baraa.masroof.domain.ownership.OwnershipConfirmationService
 import com.baraa.masroof.domain.ownership.OwnershipResolver
+import com.baraa.masroof.parsing.model.isDebitCardSms
 import com.baraa.masroof.parsing.repository.ParsedEventRecord
 import kotlinx.coroutines.CancellationException
 
@@ -24,10 +25,11 @@ internal fun manualEndpoints(type: FinancialTransactionType, record: ParsedEvent
         FinancialTransactionType.INCOME -> null to destination
         FinancialTransactionType.CREDIT_CARD_PAYMENT -> source to card
         FinancialTransactionType.REFUND -> null to (destination ?: card)
-        FinancialTransactionType.CASH_WITHDRAWAL,
+        FinancialTransactionType.CASH_WITHDRAWAL -> source to null
+        // Paid by credit card, it counts in that card's spending. A Mada card is not where the money came from.
         FinancialTransactionType.BILL_PAYMENT,
         FinancialTransactionType.FEE,
-        -> source to null
+        -> (source ?: card.takeUnless { record.details.isDebitCardSms() }) to null
         else -> null
     }
 }
