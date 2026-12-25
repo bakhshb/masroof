@@ -122,8 +122,11 @@ class ManualTransactionTypeTest {
     fun aCreditPurchaseTurnedIntoAFeeOrABillStaysOnItsCard() = runBlocking {
         for (type in listOf(FinancialTransactionType.FEE, FinancialTransactionType.BILL_PAYMENT)) {
             val onCard = "card:BANK_ALJAZIRA:7271 > null"
-            assertEquals("$type", onCard to onCard,
-                chosenOnBothScreens(type, card = card, details = ParsedEventDetails(cardSmsChannel = CardSmsChannel.CREDIT)))
+            // A message that does not say which kind of card keeps it too, as the purchase it was did.
+            for (channel in listOf(CardSmsChannel.CREDIT, null)) {
+                assertEquals("$type $channel", onCard to onCard,
+                    chosenOnBothScreens(type, card = card, details = ParsedEventDetails(cardSmsChannel = channel)))
+            }
             assertEquals("$type", "null > null" to "null > null",
                 chosenOnBothScreens(type, card = card, details = ParsedEventDetails(cardSmsChannel = CardSmsChannel.DEBIT)))
         }
