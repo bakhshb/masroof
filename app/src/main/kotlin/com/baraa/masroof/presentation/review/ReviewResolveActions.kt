@@ -48,7 +48,7 @@ internal class ReviewResolveActions(
                     is ReviewWorkflowResult.Rejected -> Unit
                 }
             }
-            loads.applySummaries(detailLoader.loadSummaries())
+            loads.applyCurrentSummaries()
             state.update {
                 it.copy(
                     resolving = false,
@@ -101,7 +101,7 @@ internal class ReviewResolveActions(
                     error = null,
                 )
             }
-            loads.applySummaries(detailLoader.loadSummaries())
+            loads.applyCurrentSummaries()
         }
     }
 
@@ -132,8 +132,7 @@ internal class ReviewResolveActions(
                 RestoreResult.AwaitingReview -> ReviewMessage.RESTORED_PENDING
                 is RestoreResult.TypeNotChanged -> ReviewMessage.RESTORED_TYPE_KEPT
             }
-            val summaries = loads.loadCurrentSummaries()
-            loads.applySummaries(summaries)
+            loads.applyCurrentSummaries()
             state.update {
                 it.copy(
                     loading = false,
@@ -192,9 +191,9 @@ internal class ReviewResolveActions(
                         error = null,
                     )
                 }
-                loads.applySummaries(detailLoader.loadSummaries())
+                loads.applyCurrentSummaries()
             } else {
-                loads.applySummaries(detailLoader.loadSummaries())
+                loads.applyCurrentSummaries()
                 state.update { it.copy(resolving = false, message = ReviewMessage.RESOLVED) }
             }
         }

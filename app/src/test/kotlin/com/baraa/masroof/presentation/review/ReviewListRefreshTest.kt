@@ -140,6 +140,21 @@ class ReviewListRefreshTest {
     }
 
     @Test
+    fun dismissAllInformational_showsTheListOfTheTabHeMovedTo() = runTest {
+        World().use { world ->
+            world.persistPurchase("sms-notice", "pe-notice", amount = null, last4 = null, family = MessageFamily.NON_FINANCIAL)
+            world.requireReview("sms-notice", "non_financial_or_informational_message")
+            world.requireReview("sms-waiting", "needs a person")
+
+            world.viewModel.setListMode(ReviewListMode.IGNORED)
+            world.viewModel.dismissAllInformational()
+            advanceUntilIdle()
+
+            assertEquals(listOf("sms-notice"), world.viewModel.uiState.value.items.map { it.id.substringAfter("review:") })
+        }
+    }
+
+    @Test
     fun aMessageSettledByOpeningItClosesInsteadOfOfferingChoices() = runTest {
         World().use { world ->
             val id = world.requireReview("sms-read-again", "missing_amount")

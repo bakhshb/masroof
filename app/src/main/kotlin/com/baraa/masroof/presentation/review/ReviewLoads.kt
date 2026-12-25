@@ -15,8 +15,7 @@ internal class ReviewLoads(
         message: ReviewMessage,
         closeDetail: Boolean,
     ) {
-        val summaries = loadCurrentSummaries()
-        val items = summaries.map(mapper::toListItem)
+        val items = loadCurrentSummaries().map(mapper::toListItem)
         state.update {
             it.copy(
                 loading = false,
@@ -30,7 +29,7 @@ internal class ReviewLoads(
         }
     }
 
-    suspend fun loadCurrentSummaries(): List<ReviewDetailLoader.ReviewSummary> =
+    private suspend fun loadCurrentSummaries(): List<ReviewDetailLoader.ReviewSummary> =
         when (state.value.listMode) {
             ReviewListMode.PENDING -> detailLoader.loadSummaries()
             ReviewListMode.IGNORED -> detailLoader.loadIgnoredSummaries()
@@ -43,8 +42,9 @@ internal class ReviewLoads(
             emptyList()
         }
 
-    fun applySummaries(summaries: List<ReviewDetailLoader.ReviewSummary>) {
-        val items = summaries.map(mapper::toListItem)
+    /** Shows the list of the tab the user is on now, which may not be the one an action started from. */
+    suspend fun applyCurrentSummaries() {
+        val items = loadCurrentSummaries().map(mapper::toListItem)
         state.update {
             it.copy(
                 loading = false,

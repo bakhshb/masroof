@@ -72,8 +72,7 @@ class ReviewViewModel(
         refreshJob?.cancel()
         refreshJob = launchLogged(appLogService, AppLogCategories.REVIEW, "Review refresh", onError = { _uiState.update { it.copy(loading = false, error = ReviewError.LOAD_FAILED) } }) {
             _uiState.update { it.copy(loading = true, error = null) }
-            val summaries = loads.loadCurrentSummaries()
-            loads.applySummaries(summaries)
+            loads.applyCurrentSummaries()
         }
     }
 
@@ -148,7 +147,7 @@ class ReviewViewModel(
             val detail = detailLoader.loadDetail(id)
             val resolved = detail?.review?.status == ReviewStatus.RESOLVED
             val updated = if (detail == null || resolved) null else mapper.toDetailUi(detail, loads.pairCandidatesFor(detail))
-            loads.applySummaries(loads.loadCurrentSummaries())
+            loads.applyCurrentSummaries()
             _uiState.update {
                 if (it.selectedDetail?.id != id) it
                 else it.copy(selectedDetail = updated, message = if (resolved) ReviewMessage.RESOLVED else null)
