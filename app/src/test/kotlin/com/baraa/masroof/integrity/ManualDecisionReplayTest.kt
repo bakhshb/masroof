@@ -332,6 +332,34 @@ class ManualDecisionReplayTest {
         listOf(rawId)
     }
 
+    /** A message the app read but did not trust: the corrected amount posts, and reading the message again keeps it. */
+    @Test
+    fun waitingPurchaseWithACorrectedAmount_postsIt_andAReprocessKeepsIt() = runBlocking {
+        DashboardLedgerWorld(context()).use { world ->
+            val ledger = purchaseLedger(world)
+            val batch = ledger.openBatch()
+            val body = "شراء عبر الانترنت\nمبلغ: SAR 18.00\nلدى: TEST_CORRECTION"
+            val parsed = batch.ingestProvider(providerRow("waiting-amount", body, "2026-09-05T06:15:00Z"))
+            assertTrue("parse: $parsed", parsed is SmsIngestionResult.ReviewRequired)
+            assertTrue(batch.finish() is HistoricalBatchDerivedResult.Succeeded)
+            val rawId = (parsed as SmsIngestionResult.ReviewRequired).rawSmsId
+            val message = world.rawRepo.getById(rawId)
+            val read = world.parsedRepo.findByRawSmsId(rawId)
+            assertNull(world.ftRepo.findByRawSmsId(rawId))
+
+            val corrected = Money.of("12.00", Currency.SAR)
+            val result = ledger.workflow.applyCorrection(world.reviewRepo.findByRawSmsId(rawId)!!.id, correctedAmount = corrected)
+            assertTrue("correction: $result", result is ReviewWorkflowResult.Success)
+            assertEquals(corrected, world.ftRepo.findByRawSmsId(rawId)?.amount)
+
+            ledger.replayProduction()
+            assertEquals(corrected, world.ftRepo.findByRawSmsId(rawId)?.amount)
+            assertEquals(Money.of("18.00", Currency.SAR), world.parsedRepo.findByRawSmsId(rawId)!!.event.amount)
+            assertEquals(read, world.parsedRepo.findByRawSmsId(rawId))
+            assertEquals(message, world.rawRepo.getById(rawId))
+        }
+    }
+
     @Test
     fun emptiedLedger_approvedCorrection_isReappliedToTheEvidence() = emptiedLedgerCase(::purchaseLedger) { world, ledger ->
         val batch = ledger.openBatch()

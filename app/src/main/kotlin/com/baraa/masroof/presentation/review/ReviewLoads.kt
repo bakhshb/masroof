@@ -12,7 +12,7 @@ internal class ReviewLoads(
     private val mapper: ReviewPresentationMapper,
 ) {
     suspend fun refreshAfterAction(
-        message: ReviewMessage,
+        message: ReviewMessage?,
         closeDetail: Boolean,
     ) {
         val items = loadCurrentItems()

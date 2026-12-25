@@ -2,6 +2,7 @@ package com.baraa.masroof.presentation.review
 
 import androidx.annotation.StringRes
 import com.baraa.masroof.R
+import com.baraa.masroof.core.money.Money
 import com.baraa.masroof.domain.model.CardReference
 import com.baraa.masroof.domain.model.FinancialTransactionType
 import com.baraa.masroof.domain.model.MessageFamily
@@ -54,7 +55,12 @@ data class ReviewDetailUi(
     val provenance: com.baraa.masroof.application.interpretation.InterpretationProvenance? = null,
     val bankId: String? = null,
     val transferBetweenOwnAccounts: Boolean = false,
-)
+    /** The value behind [amountLabel], which a correction starts from. */
+    val amount: Money? = null,
+    val showCorrectionAction: Boolean = false,
+) {
+    val correctsMerchant: Boolean get() = messageFamily !in TRANSFER_MESSAGE_FAMILIES
+}
 
 enum class ReviewListMode {
     PENDING,
@@ -82,6 +88,9 @@ enum class ReviewError {
 enum class ReviewMessage(@param:StringRes val label: Int, val warning: Boolean = false) {
     RESOLVED(R.string.review_resolved),
     STILL_NEEDS_REVIEW(R.string.review_still_pending, warning = true),
+    CORRECTED(R.string.review_corrected),
+    CORRECTION_PENDING(R.string.review_correction_pending, warning = true),
+    CORRECTION_INCOMPLETE(R.string.review_correction_incomplete, warning = true),
     RESTORED(R.string.review_restored),
     RESTORED_PENDING(R.string.review_restored_pending, warning = true),
     RESTORED_TYPE_KEPT(R.string.review_restored_type_kept, warning = true),

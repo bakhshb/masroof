@@ -499,6 +499,15 @@
 <string name="review_reason_user_ignored_transaction">تم التجاهل من تفاصيل الحركة</string>
     <string name="review_load_error">تعذر تحميل قائمة المراجعة</string>
     <string name="review_resolved">تمت المعالجة بنجاح</string>
+    <string name="review_correct_action">تصحيح المبلغ أو التاجر</string>
+    <string name="review_correct_amount_action">تصحيح المبلغ</string>
+    <string name="review_correct_title">تصحيح الرسالة</string>
+    <string name="review_correct_amount">المبلغ (%1$s)</string>
+    <string name="review_correct_merchant">التاجر</string>
+    <string name="review_correct_amount_invalid">اكتب مبلغ أكبر من صفر</string>
+    <string name="review_corrected">انحفظ التصحيح وتسجلت الحركة</string>
+    <string name="review_correction_pending">انحفظ التصحيح، والحركة لا تزال تحتاج مراجعة</string>
+    <string name="review_correction_incomplete">انحفظ التصحيح ولم يكتمل تسجيل الحركة. سيعيد مصروف المحاولة تلقائيا</string>
     <string name="review_restored">تمت استعادة الرسالة بنجاح</string>
     <string name="review_restored_pending">تمت الاستعادة، والرسالة الآن في قائمة المراجعة</string>
     <string name="review_restored_type_kept">تمت الاستعادة بنوعها الحالي ولم يتغير النوع، ويمكنك تغييره من المعاملة</string>

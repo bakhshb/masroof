@@ -123,6 +123,7 @@ fun ReviewRoute(viewModel: ReviewViewModel, onBack: (() -> Unit)? = null) {
             onMarkOwnershipCardExternal = viewModel::markOwnershipCardExternal,
             onRestoreIgnored = viewModel::restoreIgnoredMessage,
             onTeachPattern = if (patterns != null) ({ teaching = true }) else null,
+            onCorrect = viewModel::correct,
         )
     } else {
         ReviewListScreen(
@@ -357,17 +358,19 @@ internal fun ReviewDetailScreen(
     onMarkOwnershipCardExternal: () -> Unit,
     onRestoreIgnored: (FinancialTransactionType?) -> Unit,
     onTeachPattern: (() -> Unit)? = null,
+    onCorrect: (ReviewCorrectionDraft) -> Unit = {},
 ) {
     var showTypeSheet by androidx.compose.runtime.remember(detail.id) { androidx.compose.runtime.mutableStateOf(false) }
     var showWhy by androidx.compose.runtime.remember(detail.id) { androidx.compose.runtime.mutableStateOf(false) }
     var showReport by androidx.compose.runtime.remember(detail.id) { androidx.compose.runtime.mutableStateOf(false) }
     val unfamiliar = !detail.showRestoreActions && detail.messageFamily in listOf(null, MessageFamily.UNKNOWN) &&
         detail.reasonLabels.any { it in setOf("unknown_message_family", "unsupported_bank_message_format", "parse_review_required", "parse_partial") }
-    if (showTypeSheet) {
-        val reasonLabel = actionErrorDetail?.let { ReviewReasonLabels.labelRes(it) }
-        ReviewTypeSheet(resolving, { if (!resolving) showTypeSheet = false }, onResolveType,
-            error = if (error == ReviewError.ACTION_FAILED) stringResource(reasonLabel ?: R.string.review_action_failed) else null)
-    }
+    // Bound to the values it corrects: a saved correction changes them, which closes the sheet and drops its draft.
+    var showCorrection by rememberSaveable(detail.id, detail.amount, detail.merchant) { mutableStateOf(false) }
+    val sheetError = if (error != ReviewError.ACTION_FAILED) null
+        else stringResource(actionErrorDetail?.let(ReviewReasonLabels::labelRes) ?: R.string.review_action_failed)
+    if (showTypeSheet) ReviewTypeSheet(resolving, { if (!resolving) showTypeSheet = false }, onResolveType, error = sheetError)
+    if (showCorrection) ReviewCorrectionSheet(detail, resolving, sheetError, onDismiss = { showCorrection = false }, onSave = onCorrect)
     if (showReport) ReviewReportSheet(detail) { showReport = false }
     MasroofSecondaryScaffold(
         title = stringResource(R.string.review_detail_title),
@@ -488,6 +491,14 @@ internal fun ReviewDetailScreen(
                 }
             }
 
+            if (detail.showCorrectionAction) {
+                com.baraa.masroof.presentation.common.MasroofButton(
+                    onClick = { showCorrection = true }, enabled = !resolving,
+                    modifier = Modifier.fillMaxWidth().testTag("review-correct-values"),
+                ) {
+                    Text(stringResource(if (detail.correctsMerchant) R.string.review_correct_action else R.string.review_correct_amount_action))
+                }
+            }
             if (detail.showFinancialTypeActions) {
                 com.baraa.masroof.presentation.common.MasroofOutlinedButton(
                     onClick = { showTypeSheet = true }, enabled = !resolving,
