@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -43,10 +44,10 @@ internal fun PatternApprovalMessage(examples: List<PatternApprovalExample>, sele
 @Composable
 internal fun PatternApprovalAccounts(accounts: List<PatternAccountOption>, selectedId: String?, enabled: Boolean,
     onChoose: (String?) -> Unit, onConfirm: (String) -> Unit) {
-    var adding by remember { mutableStateOf(false) }
-    var last4 by remember { mutableStateOf("") }
-    var confirmed by remember { mutableStateOf(false) }
-    var priorAccountId by remember { mutableStateOf<String?>(null) }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var last4 by rememberSaveable { mutableStateOf("") }
+    var confirmed by rememberSaveable { mutableStateOf(false) }
+    var priorAccountId by rememberSaveable { mutableStateOf<String?>(null) }
     val addLabel = stringResource(R.string.pattern_approval_add_account)
     val cancelLabel = stringResource(R.string.pattern_approval_cancel_account)
     val numberLabel = stringResource(R.string.pattern_financial_account_last4)

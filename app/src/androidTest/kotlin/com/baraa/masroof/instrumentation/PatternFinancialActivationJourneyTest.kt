@@ -7,6 +7,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.baraa.masroof.R
@@ -71,6 +72,37 @@ class PatternFinancialActivationJourneyTest {
                 compose.onNodeWithTag("pattern-financial-save").assertIsEnabled()
             }
         } finally { c.close(); context.getDatabasePath("masroof.db").parentFile?.deleteRecursively() }
+    }
+
+    @Test fun rotatingKeepsTheTypedMessageAndTheChoices() = runBlocking {
+        val context = TestStorageContext(compose.activity, "financial-pattern-${java.util.UUID.randomUUID()}")
+        val c = AppContainer(context)
+        try {
+            val w = c.patterns.messagePatternsWorkflow
+            w.confirmPatternAccount("BANK_STC", "4321")
+            c.sms.processRawSmsUseCase.ingest(sms("pending", "10"))
+            val restoration = StateRestorationTester(compose)
+            restoration.setContent {
+                val localized = AppLocaleContext.wrap(LocalContext.current, "ar")
+                CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides localized.resources.configuration,
+                    androidx.activity.compose.LocalActivityResultRegistryOwner provides compose.activity) {
+                    MasroofTheme { Surface { MessagePatternsScreen(w, "BANK_STC", onBack = {}) } }
+                }
+            }
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("pattern-open-BANK_STC-stc-internal-in").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("pattern-open-BANK_STC-stc-internal-in").performScrollTo().performClick()
+            openApproval()
+            val typed = sms("typed", "25").body
+            compose.onNodeWithText(compose.ar(R.string.pattern_approval_manual_message)).performScrollTo().performClick()
+            compose.onNodeWithTag("pattern-financial-body").performScrollTo().performTextInput(typed)
+            restoration.emulateSavedInstanceStateRestore()
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("pattern-financial-body").fetchSemanticsNodes().isNotEmpty() }
+            // The imported example does not come back over the typed text, and the reference need not be chosen again.
+            compose.waitUntil(10_000) { runCatching { compose.onNodeWithTag("pattern-financial-save").assertIsEnabled() }.isSuccess }
+            compose.onNodeWithTag("pattern-financial-body").assert(hasText(typed, substring = true))
+            compose.onNodeWithTag("pattern-reference-context").assertIsSelected()
+        } finally { c.close(); context.getDatabasePath("masroof.db").parentFile?.deleteRecursively() }
+        Unit
     }
 
     @Test fun singlePageApprovalUsesImportedExamplesAndPostsVaryingCounterpartyReferencesToTheSelectedAccount() = runBlocking {

@@ -7,6 +7,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringArrayResource
@@ -27,19 +28,23 @@ internal fun PatternFinancialApprovalScreen(workflow: MessagePatternsWorkflow, g
     var accounts by remember { mutableStateOf(emptyList<PatternAccountOption>()) }
     var cards by remember { mutableStateOf(emptyList<PatternAccountOption>()) }
     var examples by remember { mutableStateOf(emptyList<PatternApprovalExample>()) }
-    var exampleIndex by remember { mutableStateOf<Int?>(null) }
-    var cardId by remember { mutableStateOf<String?>(null) }
-    var accountId by remember { mutableStateOf<String?>(null) }
-    var operation by remember { mutableStateOf((pattern.approval?.operation ?: PatternOperation.entries.firstOrNull { it.name == pattern.label })?.takeIf { it in pattern.operations }) }
+    // What the user chose survives a rotation. A bank message is only saved as the id of its review and read again.
+    var exampleId by rememberSaveable { mutableStateOf<String?>(null) }
+    var typedBody by rememberSaveable { mutableStateOf("") }
+    var prefilled by rememberSaveable { mutableStateOf(false) }
+    var cardId by rememberSaveable { mutableStateOf<String?>(null) }
+    var accountId by rememberSaveable { mutableStateOf<String?>(null) }
+    var operation by rememberSaveable { mutableStateOf((pattern.approval?.operation ?: PatternOperation.entries.firstOrNull { it.name == pattern.label })?.takeIf { it in pattern.operations }) }
     // A built-in rule keeps its movement and reads its own values: only the account or card it may link is chosen.
     val builtIn = pattern.recognitionPhrases.isNotEmpty()
     val cardOperation = operation in setOf(PatternOperation.PURCHASE, PatternOperation.REFUND, PatternOperation.CARD_PAYMENT)
     val showCards = "card" in pattern.fields || cardOperation
     val showAccounts = !builtIn || operation !in setOf(PatternOperation.PURCHASE, PatternOperation.REFUND)
-    var body by remember { mutableStateOf(initialBody) }
-    var reference by remember { mutableStateOf(pattern.approval?.referenceField) }
-    var referenceChosen by remember { mutableStateOf(pattern.referenceFields.isEmpty() || pattern.approval != null) }
-    var currency by remember { mutableStateOf(pattern.approval?.currency) }
+    val exampleIndex = examples.indexOfFirst { it.reviewId == exampleId }.takeIf { it >= 0 }
+    val body = if (readOnlyBody) initialBody else exampleIndex?.let { examples[it].body } ?: typedBody
+    var reference by rememberSaveable { mutableStateOf(pattern.approval?.referenceField) }
+    var referenceChosen by rememberSaveable { mutableStateOf(pattern.referenceFields.isEmpty() || pattern.approval != null) }
+    var currency by rememberSaveable { mutableStateOf(pattern.approval?.currency) }
     var checked by remember { mutableStateOf<Pair<List<Any?>, PatternFinancialPreview>?>(null) }
     var loading by remember { mutableStateOf(true) }
     var validating by remember { mutableStateOf(false) }
@@ -65,23 +70,21 @@ internal fun PatternFinancialApprovalScreen(workflow: MessagePatternsWorkflow, g
             finally { busy = false }
         }
     }
-    suspend fun loadOptions(initialLoad: Boolean = false) {
+    suspend fun loadOptions() {
         accounts = workflow.patternAccounts(pattern.bankId)
         cards = workflow.patternCards(pattern.bankId)
-        if (initialLoad) {
-            // A built-in link is always the user's explicit choice: only a previously approved one is shown again.
-            accountId = accounts.singleOrNull { it.last4 == pattern.approval?.accountLast4 }?.id
-                ?: accounts.singleOrNull()?.takeIf { !builtIn && "card" !in pattern.fields }?.id
-            cardId = cards.singleOrNull { it.last4 == pattern.approval?.cardLast4 }?.id
-                ?: cards.singleOrNull()?.takeIf { !builtIn && "card" in pattern.fields }?.id
-        }
-        if (!initialLoad || !readOnlyBody) {
-            examples = workflow.approvalExamples(pattern.bankId, generation, pattern.id)
-            if (body.isBlank() && examples.isNotEmpty()) { exampleIndex = 0; body = examples.first().body }
-        }
+        if (!readOnlyBody) examples = workflow.approvalExamples(pattern.bankId, generation, pattern.id)
+        if (prefilled) return
+        // A built-in link is always the user's explicit choice: only a previously approved one is shown again.
+        accountId = accountId ?: accounts.singleOrNull { it.last4 == pattern.approval?.accountLast4 }?.id
+            ?: accounts.singleOrNull()?.takeIf { !builtIn && "card" !in pattern.fields }?.id
+        cardId = cards.singleOrNull { it.last4 == pattern.approval?.cardLast4 }?.id
+            ?: cards.singleOrNull()?.takeIf { !builtIn && "card" in pattern.fields }?.id
+        if (typedBody.isBlank()) exampleId = examples.firstOrNull()?.reviewId
+        prefilled = true
     }
     LaunchedEffect(workflow, pattern.bankId) {
-        try { loadOptions(initialLoad = true) }
+        try { loadOptions() }
         catch (e: CancellationException) { throw e }
         catch (caught: Exception) { workflow.reportFailure("PatternFinancialApprovalScreen", caught); failed = true }
         finally { loading = false }
@@ -108,9 +111,9 @@ internal fun PatternFinancialApprovalScreen(workflow: MessagePatternsWorkflow, g
                 MasroofOutlinedButton({ work { loadOptions() } }) { Text(stringResource(R.string.dashboard_retry)) }
             }
             PatternApprovalMessage(examples, exampleIndex, body, readOnlyBody, !busy && !loading,
-                onSelect = { index -> exampleIndex = index; body = examples[index].body },
-                onManual = { exampleIndex = null; body = "" },
-                onBody = { body = it })
+                onSelect = { index -> exampleId = examples[index].reviewId },
+                onManual = { exampleId = null; typedBody = "" },
+                onBody = { typedBody = it })
             MasroofCard {
                 val select = stringResource(R.string.pattern_financial_select_operation)
                 val operations = pattern.operations
