@@ -7,6 +7,8 @@ import com.baraa.masroof.testsupport.TestSmsBodies.PURCHASE_BODY
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.baraa.masroof.application.ingestion.ProcessingRecovery
+import com.baraa.masroof.application.sms.HistoricalDerivedRecovery
 import com.baraa.masroof.application.review.EffectiveParsedEventProvider
 import com.baraa.masroof.application.review.IngestionReviewService
 import com.baraa.masroof.application.review.ReviewQueueUpdater
@@ -42,6 +44,10 @@ import com.baraa.masroof.sms.time.InstantClock
 import com.baraa.masroof.testsupport.ingest
 import com.baraa.masroof.testsupport.processRawSmsUseCaseOf
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -56,6 +62,7 @@ import org.robolectric.annotation.Config
 import java.time.Instant
 import com.baraa.masroof.testsupport.NoOpAppLog
 import com.baraa.masroof.testsupport.noOpOwnershipConfirmation
+import com.baraa.masroof.testsupport.noOpOwnershipDiscovery
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
@@ -73,6 +80,10 @@ class StoredSmsReprocessorTest {
     private lateinit var ingestionReviews: IngestionReviewService
     private lateinit var retries: RoomProcessingRetryRepository
     private val clock = InstantClock { Instant.parse("2026-08-11T12:00:00Z") }
+    private var scheduledRecoveries = 0
+    private val recoveryScheduling by lazy {
+        ProcessingRecovery(retries, reviewRepo, correctionRepo, ingestionReviews, clock, { scheduledRecoveries++ })
+    }
 
     @Before
     fun setUp() = runBlocking {
@@ -178,6 +189,7 @@ class StoredSmsReprocessorTest {
                 reviewQueueUpdater.applyReport(reconciliation.reconcileStoredEventsDetailed())
             },
             processingRetryRepository = retries,
+            processingRecovery = recoveryScheduling,
             appLogService = NoOpAppLog,
         )
 
@@ -230,10 +242,34 @@ class StoredSmsReprocessorTest {
             setOf("android-sms:m-a", "android-sms:m-b"),
             retries.listRetryableRawSmsIds(ProcessingRetryMode.HISTORICAL_BATCH).toSet(),
         )
+        assertEquals(1, scheduledRecoveries)
 
         reprocessor(EngineFixtureParser()).reprocessAll()
 
+        assertEquals("a finished run needs no recovery", 1, scheduledRecoveries)
         assertTrue(retries.listRetryableRawSmsIds(ProcessingRetryMode.HISTORICAL_BATCH).isEmpty())
+        assertEquals(2, ftRepo.listAll().size)
+    }
+
+    @Test
+    fun closingTheScreenAfterTwoRows_schedulesTheRecoveryThatPostsBoth() = runBlocking {
+        for (day in 3..5) rawRepo.insertIfAbsent(purchase("android-sms:cut-$day", at = Instant.parse("2026-08-0${day}T10:00:00Z")))
+        var parsed = 0
+        lateinit var run: Job
+        val parser = SmsParseGateway { input ->
+            if (++parsed == 3) run.cancel()
+            EngineFixtureParser().parse(input)
+        }
+        run = launch(Dispatchers.IO, CoroutineStart.LAZY) { reprocessor(parser).reprocessAll() }
+
+        run.join()
+
+        assertTrue(run.isCancelled)
+        assertEquals(2, db.parsedEventDao().listAll().size)
+        assertTrue(ftRepo.listAll().isEmpty())
+        assertEquals(1, scheduledRecoveries)
+        HistoricalDerivedRecovery(parsedRepo, retries, noOpOwnershipDiscovery(), reconciliation, reviewQueueUpdater, rawRepo, NoOpAppLog)
+            .recoverPending()
         assertEquals(2, ftRepo.listAll().size)
     }
 
@@ -284,6 +320,7 @@ class StoredSmsReprocessorTest {
         processRawSms = useCase(pipeline),
         refreshDerivedState = refreshDerivedState,
         processingRetryRepository = retries,
+        processingRecovery = recoveryScheduling,
         appLogService = NoOpAppLog,
     )
 

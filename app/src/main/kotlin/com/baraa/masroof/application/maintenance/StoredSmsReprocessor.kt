@@ -1,6 +1,7 @@
 package com.baraa.masroof.application.maintenance
 
 import com.baraa.masroof.application.ingestion.ProcessRawSmsUseCase
+import com.baraa.masroof.application.ingestion.ProcessingRecovery
 import com.baraa.masroof.application.ingestion.SmsIngestionResult
 import com.baraa.masroof.application.logging.AppLogCategories
 import com.baraa.masroof.application.logging.AppLog
@@ -28,6 +29,7 @@ class StoredSmsReprocessor(
     private val processRawSms: ProcessRawSmsUseCase,
     private val refreshDerivedState: suspend () -> Unit,
     private val processingRetryRepository: ProcessingRetryRepository,
+    private val processingRecovery: ProcessingRecovery,
     private val appLogService: AppLog,
 ) {
     suspend fun reprocessAll(): ReparseAllStoredEventsResult {
