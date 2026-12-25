@@ -468,7 +468,7 @@ The live database's Room `onOpen` callback (`StorageContainer`) seeds the bundle
 
 Application shutdown stops producers and drains admitted startup/database work before closing Room. Never cancel a first-open Room continuation and assume SQLite has stopped: its connection callback can still own the open-helper monitor while invalidation setup requests the Room close read lock. Taking Room's close write lock at that point deadlocks. Startup, learning/audit and analytics drain normally; the database access gate also drains independent WorkManager leases. `StartupQueryShutdownTest` controls that native first-open boundary.
 
-## Recurring suggestions and forecast replay
+## Recurring suggestions and forecast baseline
 
 Recurring suggestions come from rules only; there is no recurrence model. The user's
 answers are `RECURRING` rows of `user_decision` (see "Recurring answers"), including an
@@ -478,9 +478,8 @@ dismissal; explicit "not recurring" decisions stay until undone. The analysis
 archive is version 1.
 
 The forecast baseline is a capped weekday mean (stored key `WEEKDAY_MEDIAN` for
-compatibility); the personal Huber model must beat it to be used. `ForecastReplay`
-runs the forecaster on a strict historical prefix; replay results never become
-published forecast history. See [ANALYTICS.md](ANALYTICS.md).
+compatibility); the personal Huber model must beat it to be used. See
+[ANALYTICS.md](ANALYTICS.md).
 
 ## Transaction list projection and confirmation state
 

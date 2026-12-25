@@ -178,6 +178,12 @@ class ForecastLifecycleTest {
                 assertEquals(beforeRent.days.single { it.day==due.day && it.forecast!=null }.forecast!!+due.amount,
                     withRent.days.single { it.day==due.day && it.forecast!=null }.forecast)
             }
+            // A settled period that loses a day's coverage keeps no actual to judge the two forecasts by.
+            val lost=origin.plusDays(1)
+            sidecar.analytics().preferences(sidecar.analytics().preferences()!!.copy(gapDays=lost.toEpochDay().toString()))
+            workflow.refresh()
+            assertNull(sidecar.analytics().comparisons().single().actual)
+            awaitGapRescan(lost)
         } finally { workflow.close();sidecar.close();c.close();androidx.work.testing.WorkManagerTestInitHelper.closeWorkDatabase();context.getDatabasePath("masroof.db").parentFile?.deleteRecursively() }
     }
 }
