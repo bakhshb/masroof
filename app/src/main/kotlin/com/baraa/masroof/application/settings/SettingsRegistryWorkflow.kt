@@ -1,5 +1,6 @@
 package com.baraa.masroof.application.settings
 
+import com.baraa.masroof.application.dashboard.CardRegistryDebitClassifier
 import com.baraa.masroof.domain.model.AccountReference
 import com.baraa.masroof.domain.model.AccountRegistryEntry
 import com.baraa.masroof.domain.model.AccountType
@@ -77,14 +78,21 @@ class SettingsRegistryWorkflow(
         val cards: List<CardRegistryEntry>,
         val accounts: List<AccountRegistryEntry>,
         val loans: List<LoanRegistryEntry>,
+        /** Entry ids of the cards the dashboard treats as mada, so both screens group a card the same way. */
+        val debitCardIds: Set<String>,
     )
 
-    suspend fun loadSnapshot(): Snapshot =
-        Snapshot(
-            cards = cardRegistryRepository.listAll(),
+    suspend fun loadSnapshot(): Snapshot {
+        val cards = cardRegistryRepository.listAll()
+        val debitFacts = parsedEvents.listFirstDebitCardFacts(cards.filter { it.cardType == null }.map { it.last4 })
+        return Snapshot(
+            cards = cards,
             accounts = accountRegistryRepository.listAll(),
             loans = loanRegistryRepository.listAll(),
+            debitCardIds = cards.filter { CardRegistryDebitClassifier.isDebitRegistryEntry(it, debitFacts) }
+                .mapTo(mutableSetOf()) { it.id },
         )
+    }
 
     suspend fun updateCardDisplayName(card: CardReference, displayName: String?) {
         cardRegistryRepository.updateDisplayName(card, displayName)

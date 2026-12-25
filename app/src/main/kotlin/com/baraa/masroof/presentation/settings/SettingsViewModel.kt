@@ -111,12 +111,9 @@ class SettingsViewModel(
             try {
                 val catalog = messagePatternsWorkflow?.catalog()
                 _uiState.update { it.copy(bankCatalog = catalog) }
-                val snapshot = settingsRegistryWorkflow.loadSnapshot()
                 applyRegistries(
                     _uiState,
-                    cards = snapshot.cards,
-                    accounts = snapshot.accounts,
-                    loans = snapshot.loans,
+                    settingsRegistryWorkflow.loadSnapshot(),
                     commitments = settingsCommitmentsWorkflow.listAll(),
                 )
             } catch (ce: CancellationException) {

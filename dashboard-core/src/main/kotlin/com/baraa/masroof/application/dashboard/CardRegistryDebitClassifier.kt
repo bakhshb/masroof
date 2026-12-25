@@ -32,9 +32,7 @@ object CardRegistryDebitClassifier {
     fun isCreditRegistryEntry(
         entry: CardRegistryEntry,
         parsedRecords: List<ParsedEventRecord> = emptyList(),
-    ): Boolean =
-        entry.cardType == CardType.CREDIT ||
-            (entry.cardType == null && !isDebitRegistryEntry(entry, parsedRecords))
+    ): Boolean = !isDebitRegistryEntry(entry, parsedRecords)
 
     private fun inferDebitFromSms(
         entry: CardRegistryEntry,

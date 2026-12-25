@@ -42,13 +42,7 @@ internal class SettingsMaintenanceActions(
                 val reparsed = reparseStoredEvents()
                 check(reparsed.succeeded) { "Manual reparse incomplete: ${reparsed.failedCount} messages failed" }
                 val count = reparsed.refreshedCount
-                val snapshot = settingsRegistryWorkflow.loadSnapshot()
-                applyRegistries(
-                    settingsState,
-                    cards = snapshot.cards,
-                    accounts = snapshot.accounts,
-                    loans = snapshot.loans,
-                )
+                applyRegistries(settingsState, settingsRegistryWorkflow.loadSnapshot())
                 appLogService.info(AppLogCategories.SETTINGS, "Manual reparse finished: $count events refreshed")
                 settingsState.update { it.copy(reparsingStored = false, error = it.error.withoutBusyRefusal()) }
             } catch (ce: CancellationException) {
@@ -150,8 +144,7 @@ internal class SettingsMaintenanceActions(
             settingsState.update { it.copy(importingSms = true, importScanned = 0, scopedSmsImportResult = null, scopedSmsImportFailed = false) }
             val result = workflow.import(bankIds, from, through) { scanned -> settingsState.update { it.copy(importScanned = scanned) } }
             settingsState.update { it.copy(scopedSmsImportResult = result) }
-            val snapshot = settingsRegistryWorkflow.loadSnapshot()
-            applyRegistries(settingsState, snapshot.cards, snapshot.accounts, snapshot.loans)
+            applyRegistries(settingsState, settingsRegistryWorkflow.loadSnapshot())
         }
     }
 
