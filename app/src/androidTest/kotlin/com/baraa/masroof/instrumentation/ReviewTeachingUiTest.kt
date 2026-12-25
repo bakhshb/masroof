@@ -5,6 +5,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -117,7 +118,7 @@ class ReviewTeachingUiTest {
         lateinit var notice: String
         val restoration = StateRestorationTester(compose)
         restoration.setContent {
-            notice = LocalContext.current.getString(ReviewMessage.CORRECTION_PENDING.label)
+            notice = stringResource(ReviewMessage.CORRECTION_PENDING.label)
             MasroofTheme { Surface {
                 ReviewDetailScreen(detail, false, message.value, null, null, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
             } }
