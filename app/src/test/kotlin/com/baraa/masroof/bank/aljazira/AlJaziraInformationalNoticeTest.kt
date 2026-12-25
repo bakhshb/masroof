@@ -89,6 +89,18 @@ class AlJaziraInformationalNoticeTest {
         "فاتورة: TEST_BILLER\nمبلغ: 210.00 SAR\nحالة: نشط",
     ).forEach(::assertReviewable)
 
+    /** The bank sends two messages for one card payment: the payment itself, then this confirmation of it (owner, 2026-12-25). */
+    @Test
+    fun cardPaymentConfirmation_isANotice_andThePaymentItselfStillReadsAsAPayment() {
+        assertFamily(MessageFamily.NON_FINANCIAL,
+            "بطاقة ائتمانية: تأكيد السداد\nبطاقة ائتمانية رقم 7271\nبمبلغ SAR 210.00\nفي 10:00 01-12-2026\nالرصيد المتاح 4,000.00 SAR")
+        senders.forEach { sender ->
+            val result = parse("بطاقة إئتمانية: تسديد\nبطاقة: 7271\nمبلغ: 210.00 SAR\nمن حساب: 3001\nفي: 10:00 01-12-2026", sender)
+            assertTrue("$sender: $result", result is ParseResult.Success)
+            assertEquals(MessageFamily.CARD_PAYMENT, (result as ParseResult.Success).event.messageFamily)
+        }
+    }
+
     @Test
     fun courtesyHeaderAloneStillHidesNothing() {
         // A greeting followed by a purchase is still reviewed, never read as a notice.
