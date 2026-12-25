@@ -385,19 +385,22 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
         // Only one year is read: an older period keeps the actual it was settled with.
         val readFrom = input.clean.days.first().day
         for(row in dao.comparisons().filter { it.periodStart >= readFrom && it.periodEnd <= input.today }) {
-            val days = input.clean.days.filter { it.day in row.periodStart until row.periodEnd }
-            val complete = days.size.toLong() == row.periodEnd - row.periodStart && days.all { it.covered }
-            val actual = if(complete) days.fold(0L) { sum,day -> Math.addExact(sum,day.net) } else null
+            val actual = completeActual(input, row.periodStart, row.periodEnd)
             dao.evaluateComparison(row.id,actual,input.clean.fingerprint,if(actual == null) null else clock.millis())
         }
         return dao.comparisons()
     }
 
+    /** The net purchases from [start] to [end] (exclusive), or null unless every one of those days is covered. */
+    private fun completeActual(input: Source, start: Long, end: Long): Long? {
+        val days = input.clean.days.filter { it.day in start until end }
+        if (days.size.toLong() != end - start || days.any { !it.covered }) return null
+        return days.fold(0L) { sum, day -> Math.addExact(sum, day.net) }
+    }
+
     private fun finished(state: AnalysisUiState, input: Source): AnalysisUiState {
         val actuals = state.history.filter { it.periodEnd <= input.today }.distinctBy { it.periodStart }.mapNotNull { past ->
-            val days = input.clean.days.filter { it.day in past.periodStart until past.periodEnd }
-            if (days.size.toLong() != past.periodEnd - past.periodStart || days.any { !it.covered }) null
-            else past.periodStart to days.fold(0L) { sum, day -> Math.addExact(sum, day.net) }
+            completeActual(input, past.periodStart, past.periodEnd)?.let { past.periodStart to it }
         }.toMap()
         val observations = if (input.blocked || input.reasons.isNotEmpty() || !input.clean.quality.coverageKnown) emptyList() else
             SpendingObservationBuilder.build(input.clean.recurring, input.start, input.today,
