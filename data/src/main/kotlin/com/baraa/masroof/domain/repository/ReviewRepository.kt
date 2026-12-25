@@ -33,7 +33,8 @@ interface ReviewRepository {
 
     /**
      * Create or refresh a REQUIRED review for [rawSmsId].
-     * Preserves [ReviewItem.createdAt] when the row already exists.
+     * Preserves [ReviewItem.createdAt] when the row already exists. A resolved row stays resolved, except
+     * the row of a message the user restored that no transaction links: it is REQUIRED again.
      */
     suspend fun upsertRequired(
         rawSmsId: String,
@@ -47,6 +48,9 @@ interface ReviewRepository {
      * no longer holds. A user's resolution is never reopened. Returns whether a row changed.
      */
     suspend fun reopenAutomatic(rawSmsId: String, now: Instant): Boolean = false
+
+    /** Puts the review of a message the user ignored back in the queue, for its restore. Returns whether a row changed. */
+    suspend fun reopenIgnored(rawSmsId: String, now: Instant): Boolean = false
 
     suspend fun markResolved(
         id: String,

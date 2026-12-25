@@ -81,31 +81,35 @@ class PendingPatternsWorkflow(
             val batch = requireNotNull(batches).startBatch(Bank(bankId))
             val processed = mutableListOf<String>()
             var failed = 0
-            for (row in report.rows.filter { it.status == PendingPatternStatus.MATCHED && it.matches.single().patternId in approved &&
-                    (patternId == null || it.matches.single().patternId == patternId) }) {
-                requireNotNull(inTransaction).invoke {
-                    val review = reviews.getById(row.reviewId) ?: return@invoke SmsIngestionResult.Duplicate
-                    val decided = decisions.effectiveFor(review.rawSmsId)
-                    if (review.status != ReviewStatus.REQUIRED || review.resolutionKind != null ||
-                        decided.corrections.isNotEmpty() || transactions.isRawSmsLinked(review.rawSmsId)) {
-                        return@invoke SmsIngestionResult.Duplicate
-                    }
-                    val event = parsedEvents.findByRawSmsId(review.rawSmsId)?.event
-                    if (event?.parseStatus == ParseStatus.SUCCESS) return@invoke SmsIngestionResult.Duplicate
-                    val raw = rawMessages.getById(review.rawSmsId) ?: return@invoke SmsIngestionResult.Duplicate
-                    val selected = decided.selectedBankId ?: event?.bank?.takeUnless { it == Bank.UNKNOWN }?.id
-                    if (selected != null && selected != bankId) return@invoke SmsIngestionResult.Duplicate
-                    if (selected == null) {
-                        val route = registry.route(raw.sender, raw.body)
-                        if (route !is BankRoutingResult.Matched || route.adapter.bank.id != bankId) return@invoke SmsIngestionResult.Duplicate
-                    }
-                    batch.reprocess(raw).also {
-                        if (it is SmsIngestionResult.Failed) { failed++; markParseFailed?.invoke(raw.id) }
-                        else if (it !is SmsIngestionResult.Duplicate && it !is SmsIngestionResult.NotRelevant) processed += raw.id
+            val derived = try {
+                for (row in report.rows.filter { it.status == PendingPatternStatus.MATCHED && it.matches.single().patternId in approved &&
+                        (patternId == null || it.matches.single().patternId == patternId) }) {
+                    requireNotNull(inTransaction).invoke {
+                        val review = reviews.getById(row.reviewId) ?: return@invoke SmsIngestionResult.Duplicate
+                        val decided = decisions.effectiveFor(review.rawSmsId)
+                        if (review.status != ReviewStatus.REQUIRED || review.resolutionKind != null ||
+                            decided.corrections.isNotEmpty() || transactions.isRawSmsLinked(review.rawSmsId)) {
+                            return@invoke SmsIngestionResult.Duplicate
+                        }
+                        val event = parsedEvents.findByRawSmsId(review.rawSmsId)?.event
+                        if (event?.parseStatus == ParseStatus.SUCCESS) return@invoke SmsIngestionResult.Duplicate
+                        val raw = rawMessages.getById(review.rawSmsId) ?: return@invoke SmsIngestionResult.Duplicate
+                        val selected = decided.selectedBankId ?: event?.bank?.takeUnless { it == Bank.UNKNOWN }?.id
+                        if (selected != null && selected != bankId) return@invoke SmsIngestionResult.Duplicate
+                        if (selected == null) {
+                            val route = registry.route(raw.sender, raw.body)
+                            if (route !is BankRoutingResult.Matched || route.adapter.bank.id != bankId) return@invoke SmsIngestionResult.Duplicate
+                        }
+                        batch.reprocess(raw).also {
+                            if (it is SmsIngestionResult.Failed) { failed++; markParseFailed?.invoke(raw.id) }
+                            else if (it !is SmsIngestionResult.Duplicate && it !is SmsIngestionResult.NotRelevant) processed += raw.id
+                        }
                     }
                 }
+                batch.finish()
+            } finally {
+                batch.recoverIfUnfinished()
             }
-            val derived = batch.finish()
             var posted = 0
             for (id in processed) if (transactions.isRawSmsLinked(id)) posted++
             val financialFailed = batch.reconciliationSummary?.failed

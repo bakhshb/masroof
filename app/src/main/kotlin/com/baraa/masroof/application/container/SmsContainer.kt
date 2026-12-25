@@ -211,6 +211,7 @@ class SmsContainer(
                 dashboard.enrichExchangeRatesBestEffort()
             },
             processingRetryRepository = storage.processingRetryRepository,
+            processingRecovery = review.processingRecovery,
             appLogService = storage.appLogService,
         )
     }

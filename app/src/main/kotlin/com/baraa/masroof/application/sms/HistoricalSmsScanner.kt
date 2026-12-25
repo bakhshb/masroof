@@ -15,6 +15,8 @@ import java.time.Instant
 import com.baraa.masroof.application.ingestion.DerivedProcessingStage
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /**
@@ -51,7 +53,8 @@ sealed interface SmsScanFailure {
  * discovery, reconciliation, review refresh) for the batch. Catches permission/provider
  * failures from both sequence creation and lazy iteration, preserving partial
  * counters when failure occurs mid-scan; evidence already stored by a failed scan
- * still gets its derived pass.
+ * still gets its derived pass. Any other exception, or a cancellation, is rethrown and
+ * leaves that pass to the scheduled batch recovery.
  */
 class HistoricalSmsScanner(
     private val dataSource: SmsDataSource,
@@ -68,11 +71,15 @@ class HistoricalSmsScanner(
     suspend fun scan(receivedAfter: Instant? = null, receivedBefore: Instant? = null,
         bankScopes: Set<Bank>? = null, onProgress: (scanned: Int) -> Unit = {}): SmsScanResult = withContext(ioDispatcher) {
         require(receivedAfter == null || receivedBefore == null || receivedAfter < receivedBefore)
-        com.baraa.masroof.application.analytics.AnalyticsImportGate.during { scanOnDispatcher(receivedAfter, receivedBefore, bankScopes, onProgress) }
+        com.baraa.masroof.application.analytics.AnalyticsImportGate.during {
+            val batch = batchProcessor.startBatch(bankScopes = bankScopes)
+            try { scanOnDispatcher(batch, receivedAfter, receivedBefore, bankScopes, onProgress) }
+            finally { batch.recoverIfUnfinished() }
+        }
     }
 
-    private suspend fun scanOnDispatcher(receivedAfter: Instant?, receivedBefore: Instant?, bankScopes: Set<Bank>?,
-        onProgress: (Int) -> Unit = {}): SmsScanResult {
+    private suspend fun scanOnDispatcher(batch: HistoricalSmsBatchProcessor.Batch, receivedAfter: Instant?,
+        receivedBefore: Instant?, bankScopes: Set<Bank>?, onProgress: (Int) -> Unit): SmsScanResult {
         val scanStartedAt = clock.instant()
         appLogService.info(
             AppLogCategories.SCAN,
@@ -103,8 +110,6 @@ class HistoricalSmsScanner(
             failure = failure,
         )
 
-        val batch = batchProcessor.startBatch(bankScopes = bankScopes)
-
         suspend fun finishAfterFailure(failure: SmsScanFailure): SmsScanResult {
             if (batch.storedEventCount > 0) {
                 batch.finish()
@@ -116,6 +121,7 @@ class HistoricalSmsScanner(
 
         try {
             dataSource.withInbox(receivedAfter) { rows -> for (row in rows) {
+                currentCoroutineContext().ensureActive()
                 if (row is InboxRow.Valid) {
                     if (receivedAfter != null && row.record.receivedAt < receivedAfter) continue
                     // Rows are ordered by arrival time but receivedAt is the carrier time, so skip rather than stop.

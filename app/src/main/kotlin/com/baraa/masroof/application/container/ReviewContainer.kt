@@ -185,6 +185,7 @@ class ReviewContainer(
             appLogService = storage.appLogService,
             reviewQueueUpdater = reviewQueueUpdater,
             processingRecovery = processingRecovery,
+            chooseReviewType = reviewWorkflowService::resolveAsFinancialType,
         )
 
     /** Discovers ownership candidates from all already-persisted ParsedEvents. */

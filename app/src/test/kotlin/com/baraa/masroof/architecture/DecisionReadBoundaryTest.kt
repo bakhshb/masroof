@@ -63,7 +63,7 @@ class DecisionReadBoundaryTest {
         val ALLOWED: Map<String, String> = mapOf(
             "application/review/ReviewWorkflowService.kt" to WRITER,
             "application/transaction/TransactionRestoreService.kt" to WRITER,
-            "application/review/ReviewQueueUpdater.kt" to "$WRITER; never overwrites a user resolution",
+            "application/review/ReviewQueueUpdater.kt" to "$WRITER; never closes over a user resolution",
             "data/repository/RoomManualReviewResolutionRepository.kt" to WRITER,
             "data/repository/RoomTransactionIgnoreRepository.kt" to WRITER,
             "data/repository/RoomTransactionReclassificationRepository.kt" to WRITER,

@@ -93,7 +93,11 @@ class RoomReviewRepository(
     }
 
     override suspend fun reopenAutomatic(rawSmsId: String, now: Instant): Boolean = accessGate.withAccess {
-        dao.reopenAutomatic(rawSmsId, now.toEpochMilli()) > 0
+        dao.reopen(rawSmsId, ReviewResolutionKind.AUTO_NO_LONGER_REQUIRED.name, now.toEpochMilli()) > 0
+    }
+
+    override suspend fun reopenIgnored(rawSmsId: String, now: Instant): Boolean = accessGate.withAccess {
+        dao.reopen(rawSmsId, ReviewResolutionKind.USER_NON_FINANCIAL.name, now.toEpochMilli()) > 0
     }
 
     private companion object {

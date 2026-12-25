@@ -44,8 +44,9 @@ class RoomManualReviewResolutionRepository(
         secondReviewId: String,
         resolutionKind: ReviewResolutionKind,
         resolvedAt: Instant,
+        validateBeforeWrite: suspend () -> Boolean,
     ): ManualReviewResolutionResult =
-        persistResolution(transaction, rawSmsIds, listOf(firstReviewId, secondReviewId), resolutionKind, resolvedAt)
+        persistResolution(transaction, rawSmsIds, listOf(firstReviewId, secondReviewId), resolutionKind, resolvedAt, validateBeforeWrite)
 
     /** Saves the transaction, then resolves [reviewIds] in order; any review failure rolls back all. */
     private suspend fun persistResolution(
@@ -54,12 +55,12 @@ class RoomManualReviewResolutionRepository(
         reviewIds: List<String>,
         resolutionKind: ReviewResolutionKind,
         resolvedAt: Instant,
-        validateBeforeWrite: (suspend () -> Boolean)? = null,
+        validateBeforeWrite: suspend () -> Boolean,
     ): ManualReviewResolutionResult = accessGate.withAccess {
         val decisionKind = decisionKind(resolutionKind)
         try {
             database.withTransaction {
-                if (validateBeforeWrite != null && !validateBeforeWrite()) {
+                if (!validateBeforeWrite()) {
                     throw ReviewResolutionRollback("transfer_evidence_changed")
                 }
                 when (

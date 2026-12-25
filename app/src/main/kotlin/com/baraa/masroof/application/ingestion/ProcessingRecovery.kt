@@ -8,7 +8,6 @@ import com.baraa.masroof.domain.repository.ProcessingRetryRepository
 import com.baraa.masroof.domain.repository.ReviewRepository
 import com.baraa.masroof.domain.repository.UserDecisionRepository
 import com.baraa.masroof.sms.time.InstantClock
-import kotlinx.coroutines.CancellationException
 
 /**
  * Records a pass that did not finish in `processing_retry`, the raw SMS ids still to project.
@@ -54,10 +53,20 @@ class ProcessingRecovery(
         val affected = ids.filterNot { decisions.getValue(it).isNonFinancial }
         if (affected.isEmpty()) return
         processingRetryRepository.markRequired(affected, clock.now(), ProcessingRetryMode.HISTORICAL_BATCH)
+        scheduleBatchRecovery()
+    }
+
+    /** The `HISTORICAL_BATCH` row alone, for a write transaction whose own caller runs the pass; [clear] follows it. */
+    suspend fun markPending(rawSmsId: String) =
+        processingRetryRepository.markRequired(rawSmsId, clock.now(), ProcessingRetryMode.HISTORICAL_BATCH)
+
+    /**
+     * Enqueues the one recovery pass for rows already saved, by [retryLater] or by a parse transaction.
+     * Never throws: callers run it in a `finally`, where it would hide the failure that stopped them.
+     */
+    fun scheduleBatchRecovery() {
         try {
             historicalRecoveryScheduler.schedule()
-        } catch (e: CancellationException) {
-            throw e
         } catch (_: Exception) {
             // The retry set is durable. Startup enqueues the one batch worker.
         }

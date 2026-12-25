@@ -129,7 +129,6 @@ internal class ReviewResolveActions(
                     return@launchLogged
                 }
                 is RestoreResult.Success -> ReviewMessage.RESTORED
-                // It posts later with the type the engine reads; the message says the type is changed from the transaction.
                 RestoreResult.AwaitingReview -> ReviewMessage.RESTORED_PENDING
                 is RestoreResult.TypeNotChanged -> ReviewMessage.RESTORED_TYPE_KEPT
             }

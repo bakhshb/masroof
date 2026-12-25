@@ -458,12 +458,13 @@ class IntraBankSelfTransferReconciliationTest {
             reviewQueueUpdater = reviewQueueUpdater,
             appLogService = NoOpAppLog,
             processingRecovery = noOpProcessingRecovery(),
+            chooseReviewType = { _, _ -> error("no type is chosen in review here") },
         )
 
         val result = restore.restore("sms-out")
 
         assertEquals(RestoreResult.AwaitingReview, result)
-        assertEquals(ReviewResolutionKind.USER_FINANCIAL_TYPE, reviewRepo.findByRawSmsId("sms-out")!!.resolutionKind)
+        assertEquals(listOf("transfer_pending_match"), reviewRepo.listRequired().single().reasons)
         assertTrue(ftRepo.listAll().isEmpty())
         // Once ownership is answered, the kept decision posts the transfer.
         ownBothAccounts()

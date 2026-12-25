@@ -495,6 +495,7 @@ class ReconciliationAuthorityTest : ReconciliationTestFixture() {
             appLogService = NoOpAppLog,
             processingRecovery = noOpProcessingRecovery(),
             reviewQueueUpdater = noOpReviewQueueUpdater(),
+            chooseReviewType = { _, _ -> error("no type is chosen in review here") },
         )
         val result = restore.restore("sms-rr-restore")
 

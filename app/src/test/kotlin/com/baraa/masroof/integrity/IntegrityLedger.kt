@@ -321,6 +321,7 @@ internal class IntegrityLedger(val world: DashboardLedgerWorld) {
         appLogService = NoOpAppLog,
         reviewQueueUpdater = ReviewQueueUpdater(world.reviewRepo, world.ftRepo, clock),
         processingRecovery = noOpProcessingRecovery(),
+        chooseReviewType = workflow::resolveAsFinancialType,
     )
 
     fun openBatch(): HistoricalSmsBatchProcessor.Batch = processor.startBatch()

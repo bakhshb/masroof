@@ -40,6 +40,7 @@ import com.baraa.masroof.domain.repository.ManualReviewResolutionResult
 import com.baraa.masroof.domain.repository.RawSmsRepository
 import com.baraa.masroof.domain.repository.ReviewRepository
 import com.baraa.masroof.domain.repository.UserDecisionRepository
+import com.baraa.masroof.parsing.repository.ParsedEventRecord
 import com.baraa.masroof.parsing.repository.ParsedEventRepository
 import com.baraa.masroof.sms.time.InstantClock
 import java.time.Instant
@@ -322,9 +323,7 @@ class ReviewWorkflowService(
                 reviewId = review.id,
                 resolutionKind = ReviewResolutionKind.USER_EXTERNAL_TRANSFER,
                 resolvedAt = clock.now(),
-                validateBeforeWrite = {
-                    effectiveParsedEventProvider.findEffectiveByRawSmsId(review.rawSmsId) == record
-                },
+                validateBeforeWrite = { isCurrent(record) },
             ),
         ).also { result ->
             if (result is ReviewWorkflowResult.Success) {
@@ -446,6 +445,7 @@ class ReviewWorkflowService(
                 secondReviewId = inReview.id,
                 resolutionKind = ReviewResolutionKind.USER_SELF_TRANSFER_PAIR,
                 resolvedAt = clock.now(),
+                validateBeforeWrite = { isCurrent(outRecord) && isCurrent(inRecord) },
             ),
         ).also { result ->
             if (result is ReviewWorkflowResult.Success) {
@@ -469,12 +469,17 @@ class ReviewWorkflowService(
         val now = clock.now()
         val decision = UserDecision(review.rawSmsId, UserDecisionKind.NON_FINANCIAL, now)
         val marked = userDecisionRepository.recordWith(decision, { reviewRepository.getById(review.id) }) {
-            reviewRepository.markResolved(
+            // Read again inside the write: a pass may have posted it since the check above.
+            if (financialTransactionRepository.isRawSmsLinked(review.rawSmsId)) null
+            else reviewRepository.markResolved(
                 id = review.id,
                 resolutionKind = ReviewResolutionKind.USER_NON_FINANCIAL,
                 resolvedAt = now,
                 resolvedTransactionId = null,
-            )
+            )?.also {
+                // No pass lists the retry row of a dismissed message, so none would clear it.
+                processingRecovery.clear(listOf(review.rawSmsId))
+            }
         } ?: return ReviewWorkflowResult.Rejected("review_resolution_failed")
         logReviewAction("Dismissed as non-financial", reviewId)
         return ReviewWorkflowResult.Success(review = marked, transaction = null)
@@ -579,9 +584,7 @@ class ReviewWorkflowService(
                 reviewId = review.id,
                 resolutionKind = ReviewResolutionKind.USER_FINANCIAL_TYPE,
                 resolvedAt = clock.now(),
-                validateBeforeWrite = {
-                    effectiveParsedEventProvider.findEffectiveByRawSmsId(review.rawSmsId) == record
-                },
+                validateBeforeWrite = { isCurrent(record) },
             ),
         ).also { result ->
             if (result is ReviewWorkflowResult.Success) {
@@ -593,6 +596,10 @@ class ReviewWorkflowService(
             }
         }
     }
+
+    /** The message still reads as it did when the user's choice was built from [record]. */
+    private suspend fun isCurrent(record: ParsedEventRecord): Boolean =
+        effectiveParsedEventProvider.findEffectiveByRawSmsId(record.event.rawSmsId) == record
 
     /** Same instant and zone as automatic reconciliation ([TransactionTiming]). */
     private fun resolvedTransactionTime(

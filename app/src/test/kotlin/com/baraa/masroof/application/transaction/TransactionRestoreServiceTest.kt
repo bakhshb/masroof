@@ -14,6 +14,8 @@ import com.baraa.masroof.core.money.Currency
 import com.baraa.masroof.core.money.Money
 import com.baraa.masroof.domain.model.FinancialTransaction
 import com.baraa.masroof.domain.model.FinancialTransactionType
+import com.baraa.masroof.domain.model.MessageFamily
+import com.baraa.masroof.domain.model.ParseStatus
 import com.baraa.masroof.domain.model.ReviewItem
 import com.baraa.masroof.domain.model.ReviewKind
 import com.baraa.masroof.domain.model.ReviewResolutionKind
@@ -31,7 +33,7 @@ import java.time.Instant
 
 class TransactionRestoreServiceTest {
     @Test
-    fun restore_rollsBackReviewWhenReconcilePostsNothing() = runBlocking {
+    fun restore_rollsBackReviewOfAnInformationalMessage() = runBlocking {
         val review = ignoredReview()
         val reviewRepo = TrackingReviewRepository(review)
         val service = service(
@@ -197,6 +199,13 @@ class TransactionRestoreServiceTest {
         reviewRepository = reviewRepository,
         financialTransactionRepository = financialTransactionRepository,
         clock = InstantClock { Instant.parse("2026-08-02T00:00:00Z") },
+        reconciledEvents = object : EmptyParsedEventRepository() {
+            private val otp = purchaseRecord().let {
+                it.copy(event = it.event.copy(messageFamily = MessageFamily.OTP, parseStatus = ParseStatus.NON_FINANCIAL))
+            }
+            override suspend fun findByRawSmsId(rawSmsId: String) = otp.takeIf { rawSmsId == "sms-1" }
+            override suspend fun listAll() = listOf(otp)
+        },
     )
 
     private open class TrackingReviewRepository(
@@ -211,6 +220,12 @@ class TransactionRestoreServiceTest {
 
         override suspend fun listAll(): List<ReviewItem> = listOf(review)
 
+        override suspend fun reopenIgnored(rawSmsId: String, now: Instant): Boolean {
+            if (review.resolutionKind != ReviewResolutionKind.USER_NON_FINANCIAL) return false
+            review = review.copy(status = ReviewStatus.REQUIRED, resolutionKind = null, resolvedAt = null)
+            return true
+        }
+
         override suspend fun markResolved(
             id: String,
             resolutionKind: ReviewResolutionKind,
@@ -219,6 +234,7 @@ class TransactionRestoreServiceTest {
         ): ReviewItem? {
             lastResolutionKind = resolutionKind
             review = review.copy(
+                status = ReviewStatus.RESOLVED,
                 resolutionKind = resolutionKind,
                 resolvedAt = resolvedAt,
                 resolvedTransactionId = resolvedTransactionId,
@@ -227,19 +243,14 @@ class TransactionRestoreServiceTest {
         }
     }
 
-    /** The first write (clear to financial) succeeds; the rollback write fails. */
+    /** The restore write succeeds; the rollback write fails. */
     private class FailingRollbackReviewRepository(review: ReviewItem) : TrackingReviewRepository(review) {
-        private var markResolvedCalls = 0
-
         override suspend fun markResolved(
             id: String,
             resolutionKind: ReviewResolutionKind,
             resolvedAt: Instant,
             resolvedTransactionId: String?,
-        ): ReviewItem? {
-            markResolvedCalls += 1
-            return if (markResolvedCalls == 1) super.markResolved(id, resolutionKind, resolvedAt, resolvedTransactionId) else null
-        }
+        ): ReviewItem? = null
     }
 
     private class RollbackFriendlyEmptyFinancialTransactionRepository :

@@ -28,6 +28,7 @@ import com.baraa.masroof.domain.model.FinancialTransactionType
 import com.baraa.masroof.domain.model.ProcessingRetryMode
 import com.baraa.masroof.domain.repository.FinancialTransactionRepository
 import com.baraa.masroof.domain.repository.FinancialTransactionSaveResult
+import com.baraa.masroof.domain.repository.RawSmsRepository
 import com.baraa.masroof.domain.model.LoanReference
 import com.baraa.masroof.domain.model.LoanType
 import com.baraa.masroof.domain.model.MessageFamily
@@ -102,10 +103,11 @@ class ReviewWorkflowServiceTest {
         reviewQueueReviews: com.baraa.masroof.domain.repository.ReviewRepository = reviewRepo,
         reconcileWithReviews: Boolean = true,
         processingRecovery: ProcessingRecovery = noOpProcessingRecovery(),
+        raw: RawSmsRepository = rawRepo,
     ) = RoomReviewWiring(
         db = db,
         clock = clock,
-        raw = rawRepo,
+        raw = raw,
         parsed = parsedRepo,
         ledger = ledger,
         reviews = reviewRepo,
@@ -496,45 +498,7 @@ class ReviewWorkflowServiceTest {
 
     @Test
     fun resolveSelfTransferPair_withoutAutoBridge() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-        confirmation.confirmAccountOwned(AccountReference(Bank("D360"), "6810"))
-        persistEvent(
-            smsId = "sms-out",
-            event = event(
-                id = "pe-out",
-                rawSmsId = "sms-out",
-                family = MessageFamily.TRANSFER_OUT,
-                amount = money("500.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                destination = AccountReference(Bank.UNKNOWN, "9999"),
-                network = BankNetworkType.INTER_BANK,
-            ),
-        )
-        persistEvent(
-            smsId = "sms-in",
-            event = event(
-                id = "pe-in",
-                rawSmsId = "sms-in",
-                bank = Bank("D360"),
-                family = MessageFamily.TRANSFER_IN,
-                amount = money("500.00"),
-                destination = AccountReference(Bank("D360"), "6810"),
-                network = BankNetworkType.INTER_BANK,
-                direction = MoneyDirection.OUTGOING,
-            ),
-        )
-        reviewRepo.upsertRequired(
-            rawSmsId = "sms-out",
-            kind = ReviewKind.PENDING_MATCH,
-            reasons = listOf("transfer_pending_match"),
-            now = clock.now(),
-        )
-        reviewRepo.upsertRequired(
-            rawSmsId = "sms-in",
-            kind = ReviewKind.PENDING_MATCH,
-            reasons = listOf("transfer_pending_match"),
-            now = clock.now(),
-        )
+        persistPendingPair("500.00")
         assertEquals(0, ftRepo.listAll().size)
         assertEquals(2, reviewRepo.listRequired().size)
 
@@ -558,29 +522,7 @@ class ReviewWorkflowServiceTest {
 
     @Test
     fun transferResolutions_rejectAZeroAmount() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-        confirmation.confirmAccountOwned(AccountReference(Bank("D360"), "6810"))
-        persistEvent(
-            smsId = "sms-out",
-            event = event(
-                id = "pe-out", rawSmsId = "sms-out", family = MessageFamily.TRANSFER_OUT, amount = money("0.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"), destination = AccountReference(Bank.UNKNOWN, "9999"),
-                network = BankNetworkType.INTER_BANK,
-            ),
-        )
-        persistEvent(
-            smsId = "sms-in",
-            event = event(
-                id = "pe-in", rawSmsId = "sms-in", bank = Bank("D360"), family = MessageFamily.TRANSFER_IN,
-                amount = money("0.00"), destination = AccountReference(Bank("D360"), "6810"),
-                network = BankNetworkType.INTER_BANK,
-                direction = MoneyDirection.OUTGOING,
-            ),
-        )
-        listOf("sms-out", "sms-in").forEach {
-            reviewRepo.upsertRequired(rawSmsId = it, kind = ReviewKind.PENDING_MATCH,
-                reasons = listOf("transfer_pending_match"), now = clock.now())
-        }
+        persistPendingPair("0.00")
 
         assertEquals(ReviewWorkflowResult.Rejected("missing_amount"), workflow.resolveTransferAsExternal(
             ReviewIdFactory.fromRawSmsId("sms-out"), ExternalTransferDirection.OUTGOING))
@@ -589,6 +531,31 @@ class ReviewWorkflowServiceTest {
             incomingReviewId = ReviewIdFactory.fromRawSmsId("sms-in"),
         ))
         assertTrue(ftRepo.listAll().isEmpty())
+    }
+
+    @Test
+    fun resolveSelfTransferPair_savesNothingWhenEitherLegIsReadAgainBeforeTheSave() = runBlocking {
+        for (changedLeg in listOf("sms-out", "sms-in")) {
+            db.clearAllTables()
+            persistPendingPair("500.00")
+            // Both legs are read by the time their messages are loaded: a reparse of one lands here.
+            val reparsing = object : RawSmsRepository by rawRepo {
+                override suspend fun getById(id: String) = rawRepo.getById(id).also {
+                    val stored = parsedRepo.findByRawSmsId(changedLeg)!!
+                    parsedRepo.save(stored.event.copy(amount = money("900.00")), stored.details)
+                }
+            }
+
+            val result = wiring(raw = reparsing).workflow.resolveSelfTransferPair(
+                outgoingReviewId = ReviewIdFactory.fromRawSmsId("sms-out"),
+                incomingReviewId = ReviewIdFactory.fromRawSmsId("sms-in"),
+            )
+
+            assertEquals(changedLeg, ReviewWorkflowResult.Rejected("transfer_evidence_changed"), result)
+            assertTrue(ftRepo.listAll().isEmpty())
+            assertEquals(2, reviewRepo.listRequired().size)
+            assertTrue(db.userDecisionDao().listAll().isEmpty())
+        }
     }
 
     @Test
@@ -1137,6 +1104,33 @@ class ReviewWorkflowServiceTest {
         clock = clock,
         historicalRecoveryScheduler = com.baraa.masroof.testsupport.NoOpHistoricalBatchRecoveryScheduler,
     )
+
+    /** An outgoing and an incoming leg between two of his banks, each waiting in review for its match. */
+    private suspend fun persistPendingPair(amount: String) {
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+        confirmation.confirmAccountOwned(AccountReference(Bank("D360"), "6810"))
+        persistEvent(
+            smsId = "sms-out",
+            event = event(
+                id = "pe-out", rawSmsId = "sms-out", family = MessageFamily.TRANSFER_OUT, amount = money(amount),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"), destination = AccountReference(Bank.UNKNOWN, "9999"),
+                network = BankNetworkType.INTER_BANK,
+            ),
+        )
+        persistEvent(
+            smsId = "sms-in",
+            event = event(
+                id = "pe-in", rawSmsId = "sms-in", bank = Bank("D360"), family = MessageFamily.TRANSFER_IN,
+                amount = money(amount), destination = AccountReference(Bank("D360"), "6810"),
+                network = BankNetworkType.INTER_BANK,
+                direction = MoneyDirection.OUTGOING,
+            ),
+        )
+        listOf("sms-out", "sms-in").forEach {
+            reviewRepo.upsertRequired(rawSmsId = it, kind = ReviewKind.PENDING_MATCH,
+                reasons = listOf("transfer_pending_match"), now = clock.now())
+        }
+    }
 
     private suspend fun persistEvent(
         smsId: String,
