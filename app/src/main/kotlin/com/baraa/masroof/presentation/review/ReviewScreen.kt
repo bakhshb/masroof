@@ -382,7 +382,14 @@ internal fun ReviewDetailScreen(
         backContentDescription = stringResource(R.string.settings_back),
     ) { contentModifier ->
         val scroll = rememberScrollState()
-        LaunchedEffect(message) { if (message != null) scroll.animateScrollTo(0) }
+        // Saved, so a rotation does not take the reader back to a message already shown.
+        var shown by rememberSaveable { mutableStateOf<ReviewMessage?>(null) }
+        LaunchedEffect(message) {
+            if (message != shown) {
+                shown = message
+                if (message != null) scroll.animateScrollTo(0)
+            }
+        }
         Column(
             modifier = contentModifier
                 .fillMaxSize()
