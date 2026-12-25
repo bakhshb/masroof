@@ -14,6 +14,7 @@ import androidx.compose.ui.res.stringResource
 import com.baraa.masroof.R
 import com.baraa.masroof.application.patterns.*
 import com.baraa.masroof.core.money.Currency
+import com.baraa.masroof.presentation.locale.formatLocalizedMoney
 import com.baraa.masroof.presentation.common.*
 import com.baraa.masroof.presentation.common.MasroofText as Text
 import com.baraa.masroof.ui.theme.MasroofSpacing
@@ -152,7 +153,7 @@ internal fun PatternFinancialApprovalScreen(workflow: MessagePatternsWorkflow, g
                 problem?.let { Text(stringResource(patternApprovalProblemText(it)), color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.testTag("pattern-approval-error")) }
                 preview?.let { validated ->
-                    MasroofAmountText("${validated.amount.amount.toPlainString()} ${validated.amount.currency}", MasroofAmountRole.Card)
+                    MasroofAmountText(formatLocalizedMoney(validated.amount), MasroofAmountRole.Card)
                     Text(validated.occurredAt)
                     validated.accountLast4?.let { Text(stringResource(R.string.pattern_approval_account_summary, it)) }
                     validated.cardLast4?.let { Text(stringResource(R.string.pattern_approval_card_summary, it)) }
