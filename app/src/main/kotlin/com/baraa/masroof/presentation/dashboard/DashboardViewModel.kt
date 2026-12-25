@@ -123,7 +123,7 @@ class DashboardViewModel(
 
     fun toggleCustomizeQuickExpense() = customize.toggleCustomizeQuickExpense()
 
-    fun toggleCustomizeQuickIncome() = customize.toggleCustomizeQuickIncome()
+    fun toggleCustomizeQuickDailyAverage() = customize.toggleCustomizeQuickDailyAverage()
 
     fun refresh() {
         syncSmsPermissionState()

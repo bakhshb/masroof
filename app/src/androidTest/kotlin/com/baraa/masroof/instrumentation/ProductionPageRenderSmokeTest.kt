@@ -159,7 +159,7 @@ class ProductionPageRenderSmokeTest {
                 onToggleCustomizeSection = {},
                 onMoveCustomizeSection = { _, _ -> },
                 onToggleCustomizeQuickExpense = {},
-                onToggleCustomizeQuickIncome = {}
+                onToggleCustomizeQuickDailyAverage = {}
             )
             "transactions" -> TransactionListScreen(
                 periodLabel = periodLabel,

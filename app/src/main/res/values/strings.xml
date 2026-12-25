@@ -286,7 +286,7 @@
 <string name="dashboard_remaining_title">صافي حركة الفترة</string>
     <string name="dashboard_hero_remaining_title">صافي حركة الحسابات</string>
     <string name="dashboard_quick_total_expense">إجمالي المصاريف</string>
-    <string name="dashboard_quick_total_income">متوسط المصاريف اليومية</string>
+    <string name="dashboard_quick_daily_average">متوسط المصاريف اليومية</string>
     <string name="dashboard_accounts_summary_screen_title">الحسابات</string>
     <string name="dashboard_accounts_summary_empty">لا توجد حسابات مضافة</string>
     <string name="dashboard_account_remaining_calculated_hint">وارد − منصرف (تحويلات خارجية، سداد البطاقة الائتمانية، سحب نقدي، فواتير، أقساط تمويل، مدى، رسوم)</string>
