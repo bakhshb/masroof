@@ -290,6 +290,7 @@ class DatabaseBackupService(
             val databasesDir = liveDb.parentFile ?: error("Database directory missing")
             databasesDir.mkdirs()
             DatabaseRestoreRecovery.recover(appContext)
+            check(!DatabaseRestoreRecovery.isRestoreWaiting(liveDb)) { "An earlier restore is still waiting to finish" }
             val incoming = DatabaseRestoreRecovery.incomingFile(liveDb)
             discardDatabaseFiles(incoming)
             try {

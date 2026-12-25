@@ -1,7 +1,10 @@
 package com.baraa.masroof.application.backup
 
 import android.content.Context
+import android.database.sqlite.SQLiteCantOpenDatabaseException
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDiskIOException
+import android.database.sqlite.SQLiteFullException
 import com.baraa.masroof.application.locale.AppLocale
 import com.baraa.masroof.application.locale.AppLocalePreferences
 import com.baraa.masroof.application.maintenance.MaintenancePreferences
@@ -12,6 +15,7 @@ import com.baraa.masroof.data.preferences.SharedPrefsThemePreferencesRepository
 import com.baraa.masroof.data.room.MasroofDatabase
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -25,6 +29,11 @@ import java.nio.file.StandardCopyOption
  * pair: the original database with its preferences, or a fully committed import
  * with its preferences. A database file that is not valid SQLite, with no valid
  * rollback, fails closed instead of letting Room create an empty database.
+ *
+ * A check that cannot run (a full disk) says nothing about the file. When the
+ * choice depends on it, no database file is deleted or renamed, the snapshots
+ * stay, and a later launch finishes the restore. Until then the app opens only
+ * on a live database that is complete and paired with its preferences.
  *
  * Preferences and maintenance markers are one commit with the new database.
  * [rollbackFile] is the only candidate for the current original database.
@@ -40,6 +49,16 @@ object DatabaseRestoreRecovery {
         NEW_INSTALLED,
         ORIGINAL_SELECTED,
         COMMITTED,
+    }
+
+    private enum class DatabaseCheck {
+        VALID,
+
+        /** Missing, or SQLite says it is not an intact database. */
+        DAMAGED,
+
+        /** The check itself could not run, so the file may well be intact. */
+        UNCHECKED,
     }
 
     /** Points where a rollback onto the original database can be interrupted. */
@@ -205,7 +224,8 @@ object DatabaseRestoreRecovery {
      * In-process import failure. A committed import whose live database is
      * valid is only cleaned up. A committed import whose live database is not
      * valid selects the original database and its preferences. Every earlier
-     * stage puts the original database and preferences back.
+     * stage puts the original database and preferences back. A database that
+     * cannot be checked leaves the files and the journal for the next launch.
      */
     internal fun failImport(context: Context, live: File) {
         when (val read = readJournalState(live)) {
@@ -222,24 +242,28 @@ object DatabaseRestoreRecovery {
         }
     }
 
-    /** Returns false when the import was rolled back onto the original database. */
+    /**
+     * Returns false when the import was rolled back onto the original database.
+     * True means the import stands: cleaned up, or, when the live database
+     * could not be checked, with its clean-up left to a later launch.
+     */
     internal fun cleanupCommitted(context: Context, live: File): Boolean {
-        if (isSqliteOk(live)) {
-            discardDatabase(rollbackFile(live))
-            discardDatabase(preservedRollbackFile(live))
-            discardDatabase(incomingFile(live))
-            deleteSnapshots(live)
-            journalFile(live).delete()
-            return true
+        when (checkDatabase(live)) {
+            DatabaseCheck.VALID -> {
+                discardDatabase(rollbackFile(live))
+                discardDatabase(preservedRollbackFile(live))
+                discardDatabase(incomingFile(live))
+                deleteSnapshots(live)
+                journalFile(live).delete()
+                return true
+            }
+            DatabaseCheck.UNCHECKED -> return true
+            DatabaseCheck.DAMAGED -> Unit
         }
         // Imported preferences are already active. The current original is
         // .rollback only after it verifies. A preserved rollback is older
         // evidence and cannot fill in for a missing or corrupt .rollback.
-        if (!isSqliteOk(rollbackFile(live))) {
-            throw IncompleteRestoreException(
-                "Committed restore has no valid database",
-            )
-        }
+        requireValid(rollbackFile(live), "Committed restore has no valid database")
         val recorded = when (val read = readJournalState(live)) {
             is JournalRead.Ready -> read.journal
             else -> Journal(stage = Stage.COMMITTED, preservedRollback = false)
@@ -254,6 +278,14 @@ object DatabaseRestoreRecovery {
         )
         return false
     }
+
+    /**
+     * True when [recover] returned but left a restore for a later launch. A new
+     * import must not start then: it would write over the files that wait.
+     */
+    internal fun isRestoreWaiting(live: File): Boolean =
+        journalFile(live).exists() ||
+            (hasRestoreEvidence(live) && checkDatabase(live) == DatabaseCheck.UNCHECKED)
 
     internal fun deleteRestoreArtifacts(live: File) {
         discardDatabase(rollbackFile(live))
@@ -276,18 +308,20 @@ object DatabaseRestoreRecovery {
                 "A database file exists but neither copy is a valid SQLite database",
             )
         }
-        if (isSqliteOk(live)) {
-            reclaimOrphanedPreservedRollback(live)
-            dropStagedImport(live)
-            return
+        when (checkDatabase(live)) {
+            DatabaseCheck.VALID -> {
+                reclaimOrphanedPreservedRollback(live)
+                dropStagedImport(live)
+            }
+            DatabaseCheck.UNCHECKED -> Unit
+            DatabaseCheck.DAMAGED -> {
+                requireValid(
+                    rollbackFile(live),
+                    "A database file exists but neither copy is a valid SQLite database",
+                )
+                selectOriginalDatabase(context, live)
+            }
         }
-        if (isSqliteOk(rollbackFile(live))) {
-            selectOriginalDatabase(context, live)
-            return
-        }
-        throw IncompleteRestoreException(
-            "A database file exists but neither copy is a valid SQLite database",
-        )
     }
 
     /**
@@ -302,9 +336,7 @@ object DatabaseRestoreRecovery {
     }
 
     private fun selectOriginalDatabase(context: Context, live: File) {
-        if (!isSqliteOk(rollbackFile(live))) {
-            throw IncompleteRestoreException("Original rollback database is not valid")
-        }
+        requireValid(rollbackFile(live), "Original rollback database is not valid")
         val preserved = preservedRollbackFile(live)
         val preservedRollback = preserved.exists() || hasSidecar(preserved)
         writeJournal(live, Stage.ORIGINAL_SELECTED, preservedRollback)
@@ -319,12 +351,11 @@ object DatabaseRestoreRecovery {
      * A torn journal is not a commit marker. A parked rollback is restored
      * with the original preference snapshot. A live database that was never
      * parked keeps that snapshot and does not receive imported preferences.
+     * An unchecked rollback is still a parked one, so it is never skipped.
      */
     private fun recoverCorruptJournal(context: Context, live: File) {
-        val rollbackOk = isSqliteOk(rollbackFile(live))
-        val liveOk = isSqliteOk(live)
-        when {
-            rollbackOk -> restoreOriginalFiles(
+        when (checkDatabase(rollbackFile(live))) {
+            DatabaseCheck.VALID -> restoreOriginalFiles(
                 context,
                 live,
                 Journal(
@@ -333,10 +364,20 @@ object DatabaseRestoreRecovery {
                         hasSidecar(preservedRollbackFile(live)),
                 ),
             )
-            liveOk -> recoverUnparkedLive(context, live)
-            else -> throw IncompleteRestoreException(
-                "Restore journal is unreadable and neither database is valid",
-            )
+            DatabaseCheck.UNCHECKED -> throw uncheckedDatabase(rollbackFile(live))
+            DatabaseCheck.DAMAGED -> when (checkDatabase(live)) {
+                DatabaseCheck.VALID -> recoverUnparkedLive(context, live)
+                // Opens only where recoverUnparkedLive would also keep this live database.
+                DatabaseCheck.UNCHECKED -> if (
+                    hasPreexistingRollback(live) ||
+                    (readPreferences(originalPrefsFile(live)) == null && readPreferences(incomingPrefsFile(live)) != null)
+                ) {
+                    throw uncheckedDatabase(live)
+                }
+                DatabaseCheck.DAMAGED -> throw IncompleteRestoreException(
+                    "Restore journal is unreadable and neither database is valid",
+                )
+            }
         }
     }
 
@@ -371,51 +412,62 @@ object DatabaseRestoreRecovery {
     }
 
     private fun recoverPrepared(context: Context, live: File, journal: Journal) {
-        if (isSqliteOk(live)) {
-            discardDatabase(incomingFile(live))
-            restorePreservedRollback(live, journal)
-            deleteSnapshots(live)
-            journalFile(live).delete()
-            return
+        when (checkDatabase(live)) {
+            DatabaseCheck.VALID -> dropPreparedImport(live, journal)
+            DatabaseCheck.UNCHECKED -> Unit
+            DatabaseCheck.DAMAGED -> {
+                requireValid(rollbackFile(live), "Prepared restore has no valid original database")
+                restoreOriginalFiles(context, live, journal)
+            }
         }
-        if (isSqliteOk(rollbackFile(live))) {
-            restoreOriginalFiles(context, live, journal)
-            return
-        }
-        throw IncompleteRestoreException("Prepared restore has no valid original database")
+    }
+
+    private fun dropPreparedImport(live: File, journal: Journal) {
+        discardDatabase(incomingFile(live))
+        restorePreservedRollback(live, journal)
+        deleteSnapshots(live)
+        journalFile(live).delete()
     }
 
     private fun recoverParkedOriginal(context: Context, live: File, journal: Journal) {
-        if (!isSqliteOk(rollbackFile(live))) {
-            throw IncompleteRestoreException("Parked original database is not valid")
-        }
+        requireValid(rollbackFile(live), "Parked original database is not valid")
         restoreOriginalFiles(context, live, journal)
     }
 
     private fun recoverNewInstalled(context: Context, live: File, journal: Journal) {
         val incomingPrefs = readPreferences(incomingPrefsFile(live))
-        if (isSqliteOk(live) && incomingPrefs != null) {
-            applyPreferences(context, incomingPrefs)
-            writeJournal(live, Stage.COMMITTED, journal.preservedRollback)
-            cleanupCommitted(context, live)
-            return
+        when (checkDatabase(live)) {
+            DatabaseCheck.VALID -> if (incomingPrefs != null) {
+                commitInstalled(context, live, journal, incomingPrefs)
+                cleanupCommitted(context, live)
+                return
+            }
+            // The import was validated just before it was installed, so it only misses its preferences.
+            DatabaseCheck.UNCHECKED -> {
+                commitInstalled(context, live, journal, incomingPrefs ?: throw uncheckedDatabase(live))
+                return
+            }
+            DatabaseCheck.DAMAGED -> Unit
         }
-        if (isSqliteOk(rollbackFile(live))) {
-            restoreOriginalFiles(context, live, journal)
-            return
-        }
-        throw IncompleteRestoreException("Installed restore has no valid database")
+        requireValid(rollbackFile(live), "Installed restore has no valid database")
+        restoreOriginalFiles(context, live, journal)
+    }
+
+    private fun commitInstalled(context: Context, live: File, journal: Journal, incoming: PreferenceSnapshot) {
+        applyPreferences(context, incoming)
+        writeJournal(live, Stage.COMMITTED, journal.preservedRollback)
     }
 
     private fun abortPrepared(context: Context, live: File, journal: Journal) {
-        if (!isSqliteOk(live) && isSqliteOk(rollbackFile(live))) {
-            restoreOriginalFiles(context, live, journal)
-            return
+        when (checkDatabase(live)) {
+            DatabaseCheck.VALID -> dropPreparedImport(live, journal)
+            DatabaseCheck.UNCHECKED -> Unit
+            DatabaseCheck.DAMAGED -> when (checkDatabase(rollbackFile(live))) {
+                DatabaseCheck.VALID -> restoreOriginalFiles(context, live, journal)
+                DatabaseCheck.UNCHECKED -> Unit
+                DatabaseCheck.DAMAGED -> dropPreparedImport(live, journal)
+            }
         }
-        discardDatabase(incomingFile(live))
-        restorePreservedRollback(live, journal)
-        deleteSnapshots(live)
-        journalFile(live).delete()
     }
 
     internal fun restoreOriginalFilesForTest(context: Context, live: File) {
@@ -427,9 +479,7 @@ object DatabaseRestoreRecovery {
     }
 
     private fun restoreOriginalFiles(context: Context, live: File, journal: Journal) {
-        if (!isSqliteOk(rollbackFile(live))) {
-            throw IncompleteRestoreException("Original rollback database is not valid")
-        }
+        requireValid(rollbackFile(live), "Original rollback database is not valid")
         writeJournal(live, Stage.ORIGINAL_SELECTED, journal.preservedRollback)
         finishOriginalSelection(
             context,
@@ -449,9 +499,7 @@ object DatabaseRestoreRecovery {
         signalOriginalRestore(OriginalRestoreStep.BEFORE_MAIN)
         val rollback = rollbackFile(live)
         if (rollback.exists()) {
-            if (!isSqliteOk(rollback)) {
-                throw IncompleteRestoreException("Original rollback database is not valid")
-            }
+            requireValid(rollback, "Original rollback database is not valid")
             discardDatabase(live)
             moveBundlePart(rollback, live)
         } else if (!looksLikeSqlite(live)) {
@@ -464,9 +512,7 @@ object DatabaseRestoreRecovery {
         signalOriginalRestore(OriginalRestoreStep.AFTER_SHM)
         moveBundlePart(File(rollback.path + "-journal"), File(live.path + "-journal"))
         signalOriginalRestore(OriginalRestoreStep.AFTER_DATABASE)
-        if (!isSqliteOk(live)) {
-            throw IncompleteRestoreException("Restored original database is not valid")
-        }
+        requireValid(live, "Restored original database is not valid")
         applyOriginalPreferences(context, live)
         signalOriginalRestore(OriginalRestoreStep.AFTER_PREFERENCES)
         discardDatabase(incomingFile(live))
@@ -601,60 +647,88 @@ object DatabaseRestoreRecovery {
 
     /** Header only. Does not open SQLite or scan pages. */
     private fun looksLikeSqlite(file: File): Boolean =
-        file.isFile && readHeader(file, SQLITE_HEADER.size)?.contentEquals(SQLITE_HEADER) == true
+        file.isFile && try {
+            hasSqliteHeader(readHeader(file))
+        } catch (_: IOException) {
+            false
+        }
 
-    /** The first [size] bytes, or null when the file is shorter or cannot be read. */
-    private fun readHeader(file: File, size: Int): ByteArray? {
-        if (file.length() < size) return null
-        return try {
-            file.inputStream().use { input ->
-                val header = ByteArray(size)
-                var offset = 0
-                while (offset < header.size) {
-                    val read = input.read(header, offset, header.size - offset)
-                    if (read < 0) return null
-                    offset += read
-                }
-                header
+    private fun hasSqliteHeader(header: ByteArray): Boolean =
+        header.size >= SQLITE_HEADER.size && header.copyOf(SQLITE_HEADER.size).contentEquals(SQLITE_HEADER)
+
+    /** The first bytes, up to and including the one that names the journal format; fewer when the file is shorter. */
+    private fun readHeader(file: File): ByteArray =
+        file.inputStream().use { input ->
+            val header = ByteArray(WAL_FORMAT_OFFSET + 1)
+            var offset = 0
+            while (offset < header.size) {
+                val read = input.read(header, offset, header.size - offset)
+                if (read < 0) break
+                offset += read
             }
-        } catch (_: Exception) {
-            null
+            header.copyOf(offset)
+        }
+
+    /** Fails closed, with [damaged] as the reason unless the check itself could not run. */
+    private fun requireValid(file: File, damaged: String) {
+        when (checkDatabase(file)) {
+            DatabaseCheck.VALID -> Unit
+            DatabaseCheck.DAMAGED -> throw IncompleteRestoreException(damaged)
+            DatabaseCheck.UNCHECKED -> throw uncheckedDatabase(file)
         }
     }
+
+    private fun uncheckedDatabase(file: File) =
+        IncompleteRestoreException("${file.name} could not be checked; the restore waits for a later launch")
 
     /**
      * Checks a copy so the scan cannot rewrite the WAL or SHM that recovery
      * still has to move.
      */
-    private fun isSqliteOk(file: File): Boolean {
-        if (!looksLikeSqlite(file)) return false
-        integrityCheckCount += 1
+    private fun checkDatabase(file: File): DatabaseCheck {
+        if (!file.isFile) return DatabaseCheck.DAMAGED
         val scratchDir = File(file.parentFile, file.name + ".integrity-check")
-        SensitiveFileCleanup.delete(scratchDir)
-        if (!scratchDir.mkdirs()) return false
         return try {
+            val header = readHeader(file)
+            if (!hasSqliteHeader(header)) return DatabaseCheck.DAMAGED
+            integrityCheckCount += 1
+            discardScratch(scratchDir)
+            if (!scratchDir.mkdirs()) return DatabaseCheck.UNCHECKED
             val scratch = File(scratchDir, file.name)
             file.copyTo(scratch)
             duringIntegrityCopy?.invoke(file)
-            if (usesWriteAheadLog(file)) {
+            if (header.getOrNull(WAL_FORMAT_OFFSET) == WAL_FORMAT_VERSION) {
                 val wal = File(file.path + "-wal")
                 if (wal.isFile) wal.copyTo(File(scratch.path + "-wal"))
             }
-            SQLiteDatabase.openDatabase(scratch.path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
-                db.rawQuery("PRAGMA integrity_check", null).use { cursor ->
-                    cursor.moveToFirst() && cursor.getString(0) == "ok" && !cursor.moveToNext()
-                }
-            }
+            if (passesIntegrityCheck(scratch)) DatabaseCheck.VALID else DatabaseCheck.DAMAGED
+        } catch (_: IOException) {
+            DatabaseCheck.UNCHECKED
+        } catch (_: SQLiteFullException) {
+            DatabaseCheck.UNCHECKED
+        } catch (_: SQLiteDiskIOException) {
+            DatabaseCheck.UNCHECKED
+        } catch (_: SQLiteCantOpenDatabaseException) {
+            DatabaseCheck.UNCHECKED
         } catch (_: Exception) {
-            false
+            DatabaseCheck.DAMAGED
         } finally {
-            SensitiveFileCleanup.delete(scratchDir)
+            discardScratch(scratchDir)
         }
     }
 
-    /** Byte 18 of the SQLite header is 2 when the file uses a WAL. */
-    private fun usesWriteAheadLog(file: File): Boolean =
-        readHeader(file, WAL_FORMAT_OFFSET + 1)?.get(WAL_FORMAT_OFFSET) == WAL_FORMAT_VERSION
+    private fun passesIntegrityCheck(scratch: File): Boolean =
+        // When opening finds a corrupt file, the default handler deletes it and opens again, and that reports "cannot open".
+        SQLiteDatabase.openDatabase(scratch.path, null, SQLiteDatabase.OPEN_READONLY, { }).use { db ->
+            db.rawQuery("PRAGMA integrity_check", null).use { cursor ->
+                cursor.moveToFirst() && cursor.getString(0) == "ok" && !cursor.moveToNext()
+            }
+        }
+
+    /** Never throws. A copy that cannot be wiped is deleted plainly, so it does not keep the disk full. */
+    private fun discardScratch(scratchDir: File) {
+        runCatching { SensitiveFileCleanup.delete(scratchDir) }.onFailure { scratchDir.deleteRecursively() }
+    }
 
     private fun readJournalState(live: File): JournalRead {
         val file = journalFile(live)

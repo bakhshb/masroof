@@ -757,7 +757,8 @@ class DatabaseRestoreRecoveryTest {
                 assertEquals("$row", row.ends == "imported", onboarding().getBoolean("onboarding_completed", false))
                 assertFalse("$row", journal().exists())
                 assertFalse("$row", File(live.path + ".prefs-original").exists())
-                assertEquals("$row", row.rollback == "previous", File(live.path + ".rollback").exists())
+                // A rollback that was never this restore's original stays where it was.
+                assertEquals("$row", row.rollback == "previous" || row.rollback == DAMAGED, File(live.path + ".rollback").exists())
             }
         }
     }
@@ -833,7 +834,7 @@ class DatabaseRestoreRecoveryTest {
         }
         val half = truncated.readBytes().let { it.copyOf(it.size / 2) }
         truncated.delete()
-        for (bytes in listOf(half, DAMAGED.toByteArray())) {
+        for (bytes in listOf(half, DAMAGED_CONTENT.toByteArray())) {
             tearDown()
             setUp()
             arrange(UncheckedRow("COMMITTED", "imported", "original", unchecked = "", opens = true, ends = "original"))
@@ -848,7 +849,7 @@ class DatabaseRestoreRecoveryTest {
 
     private fun arrange(row: UncheckedRow) {
         fun put(file: File, content: String?) {
-            if (content == DAMAGED) file.writeText(content) else if (content != null) writeDatabase(file, content)
+            if (content == DAMAGED) file.writeText(DAMAGED_CONTENT) else if (content != null) writeDatabase(file, content)
         }
         put(live, row.live)
         put(File(live.path + ".rollback"), row.rollback)
@@ -1126,8 +1127,10 @@ class DatabaseRestoreRecoveryTest {
         }
 
     private companion object {
+        const val DAMAGED = "damaged"
+
         /** A valid header, so only SQLite itself can tell that the rest is damaged. */
-        val DAMAGED = "SQLite format 3\u0000" + "damaged".repeat(1_000)
+        val DAMAGED_CONTENT = "SQLite format 3\u0000" + "damaged".repeat(1_000)
         const val JOURNAL_NAME = MasroofDatabase.NAME + ".restore-journal"
     }
 }
