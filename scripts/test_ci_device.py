@@ -46,12 +46,18 @@ class DeviceProtocolTest(unittest.TestCase):
             self.assertIn('name: shared-test-apks', section)
             self.assertIn('-no-snapshot', section)
             self.assertIn('if: always()', section)
-            # No Gradle here, so no Java 21 toolchain; avdmanager still needs one JDK.
+            # No Gradle here; avdmanager still needs a JDK.
             self.assertEqual(1, section.count('uses: actions/setup-java@'))
         gate = workflow.split('  emulator-smoke:', 1)[1]
         self.assertIn('unit-test, static-analysis, emulator-app, emulator-lifecycle', gate)
         self.assertIn('Require complete CI', gate)
         self.assertIn('Require statement reconciliation screenshots', gate)
+
+    def test_workflows_use_only_the_java_21_preinstalled_on_runners(self):
+        for name, jobs in [('ci.yml', 5), ('release.yml', 1)]:
+            workflow = (device.ROOT / '.github/workflows' / name).read_text()
+            versions = [line.split(':', 1)[1].strip() for line in workflow.splitlines() if 'java-version:' in line]
+            self.assertEqual(["'21'"] * jobs, versions, name)
 
     def test_device_jobs_reserve_enough_internal_storage_for_api37(self):
         workflow = (device.ROOT / '.github/workflows/ci.yml').read_text()
