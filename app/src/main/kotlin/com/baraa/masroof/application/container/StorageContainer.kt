@@ -57,7 +57,7 @@ class StorageContainer(
 ) {
     val appContext: Context = context.applicationContext
 
-    /** Room must not open until an interrupted restore has chosen a valid file. */
+    /** Room must not open until recovery has settled which file is live after an interrupted restore. */
     private val databaseRestoreRecovered: Unit = DatabaseRestoreRecovery.recover(appContext)
 
     val clock: InstantClock = InstantClock.System
