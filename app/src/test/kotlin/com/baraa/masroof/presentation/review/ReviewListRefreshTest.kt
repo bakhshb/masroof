@@ -140,6 +140,26 @@ class ReviewListRefreshTest {
     }
 
     @Test
+    fun aMessageSettledByOpeningItClosesInsteadOfOfferingChoices() = runTest {
+        World().use { world ->
+            val id = world.requireReview("sms-read-again", "missing_amount")
+            world.reparse = { world.reviewRepo.markResolved(id, ReviewResolutionKind.AUTO_NO_LONGER_REQUIRED, clock.now(), null) }
+
+            world.viewModel.openDetail(id)
+            advanceUntilIdle()
+
+            assertNull(world.viewModel.uiState.value.selectedDetail)
+            assertEquals(ReviewMessage.RESOLVED, world.viewModel.uiState.value.message)
+
+            // A message he ignored is resolved before it is opened: its detail still opens, so he can restore it.
+            world.reparse = {}
+            world.viewModel.openDetail(id)
+            advanceUntilIdle()
+            assertEquals(id, world.viewModel.uiState.value.selectedDetail?.id)
+        }
+    }
+
+    @Test
     fun ownershipFollowUp_reconcilesTheCardWithoutFullHistory() = runTest {
         World().use { world ->
             world.persistPurchase(smsId = "sms-owned", eventId = "pe-owned", amount = "12.00", last4 = "7271")
@@ -353,6 +373,7 @@ class ReviewListRefreshTest {
         private val updater = wiring.updater
         val workflow = wiring.workflow
         val loader = ReviewDetailLoader(workflow, rawRepo, effective, wiring.decisions, provenance = { null })
+        var reparse: suspend (String) -> Unit = {}
         val viewModel = ReviewViewModel(
             reviewWorkflowService = workflow,
             detailLoader = loader,
@@ -376,7 +397,7 @@ class ReviewListRefreshTest {
                 processingRecovery = noOpProcessingRecovery(),
                 chooseReviewType = workflow::resolveAsFinancialType,
             ),
-            reparseStoredSms = {},
+            reparseStoredSms = { reparse(it) },
             appLocaleRepository = com.baraa.masroof.testsupport.FakeAppLocaleRepository("en"),
         )
 

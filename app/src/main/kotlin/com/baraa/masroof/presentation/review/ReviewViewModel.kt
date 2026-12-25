@@ -111,11 +111,18 @@ class ReviewViewModel(
                 return@launchLogged
             }
             if (detail.review.reasons.contains("missing_amount")) {
+                val wasWaiting = detail.review.status != ReviewStatus.RESOLVED
                 reparseStoredSms(detail.review.rawSmsId)
-                detail = detailLoader.loadDetail(reviewId) ?: run {
-                    if (current()) _uiState.update { it.copy(loading = false, error = ReviewError.LOAD_FAILED) }
+                val reread = detailLoader.loadDetail(reviewId)
+                if (reread == null || (wasWaiting && reread.review.status == ReviewStatus.RESOLVED)) {
+                    // The amount was found and the message settled itself: nothing is left to choose.
+                    if (current()) {
+                        requestedDetailId = null
+                        loads.refreshAfterAction(message = ReviewMessage.RESOLVED, closeDetail = true)
+                    }
                     return@launchLogged
                 }
+                detail = reread
             }
             val pairCandidates = loads.pairCandidatesFor(detail)
             if (!current()) return@launchLogged
