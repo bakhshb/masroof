@@ -288,6 +288,7 @@ class ForecastLifecycleTest {
         withDailyPurchases(purchaseDays = 3, importedDays = 3) {
             val today = "trend:$origin"; val before = "trend:${origin.minusDays(1)}"
             assertEquals(listOf(today, before, "missing"), workflow.sortEvidenceIds(listOf(before, "missing", today, before)))
+            assertEquals(listOf(before, today), workflow.evidence(listOf(before, today)).map { it.id })
         }
     }
 

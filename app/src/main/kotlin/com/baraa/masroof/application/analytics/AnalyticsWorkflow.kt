@@ -500,7 +500,7 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
         request()
     }
 
-    /** Bounded, live read; projection and evidence enrichment happen outside the financial read transaction. */
+    /** Bounded, live read in the order given; projection and evidence enrichment happen outside the financial read transaction. */
     suspend fun evidence(ids: List<String>): List<AnalysisEvidence> = withContext(Dispatchers.IO) {
         require(ids.size <= 20)
         container.storage.databaseAccessGate.withAccess {
@@ -513,13 +513,13 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
             }
             val byId = rows.associateBy { it.id }
             val cards = container.storage.cardRegistryRepository.listAll().filter { it.ownership == com.baraa.masroof.domain.model.OwnershipStatus.OWNED }
-            ids.distinct().sortedWith(compareByDescending<String> { byId[it]?.occurredAt }.thenBy { it })
-                .map { AnalysisEvidence(it, byId[it], facts[it], cards) }
+            ids.distinct().map { AnalysisEvidence(it, byId[it], facts[it], cards) }
         }
     }
+    /** The one order of evidence: newest first, ids without a stored transaction last. [evidence] keeps it. */
     suspend fun sortEvidenceIds(ids: List<String>): List<String> = withContext(Dispatchers.IO) {
         container.storage.databaseAccessGate.withAccess {
-            val dates = container.storage.financialTransactionRepository.getByIds(ids).associate { it.id to it.occurredAt }
+            val dates = container.storage.financialTransactionRepository.datesByIds(ids)
             ids.distinct().sortedWith(compareByDescending<String> { dates[it] }.thenBy { it })
         }
     }
