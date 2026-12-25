@@ -24,6 +24,11 @@ data class SignedMoneyAmount(
     val isNegative: Boolean
         get() = amount.signum() < 0
 
+    operator fun plus(other: SignedMoneyAmount): SignedMoneyAmount {
+        require(currency == other.currency) { "Currency mismatch: $currency vs ${other.currency}" }
+        return SignedMoneyAmount(amount.add(other.amount).setScale(Money.SCALE, RoundingMode.HALF_EVEN), currency)
+    }
+
     companion object {
         fun of(money: Money): SignedMoneyAmount =
             SignedMoneyAmount(money.amount, money.currency)

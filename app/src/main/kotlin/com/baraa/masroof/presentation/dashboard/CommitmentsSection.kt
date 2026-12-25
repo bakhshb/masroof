@@ -1,6 +1,7 @@
 package com.baraa.masroof.presentation.dashboard
 
 import androidx.compose.material3.MaterialTheme
+import com.baraa.masroof.application.dashboard.TransactionLocalDate
 import com.baraa.masroof.presentation.common.MasroofText as Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -18,7 +19,7 @@ fun CommitmentsSection(overview: CommitmentsOverview, modifier: Modifier = Modif
     if (!overview.hasContent) return
     val colors = MasroofThemeExtras.extendedColors
     val pending = overview.upcomingUnpaid
-    val today = java.time.LocalDate.now()
+    val today = TransactionLocalDate.today()
     com.baraa.masroof.ui.dashboard.DashboardCommitmentBand(
         stringResource(R.string.reference_period_commitments),
         stringResource(R.string.reference_waiting_payment, formatLocalizedMoney(overview.remaining)),

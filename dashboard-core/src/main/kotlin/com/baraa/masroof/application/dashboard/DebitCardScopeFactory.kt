@@ -7,8 +7,10 @@ import com.baraa.masroof.domain.model.OwnershipStatus
 import com.baraa.masroof.parsing.repository.ParsedEventRecord
 
 data class DebitCardScopeFacts(
-    val ownedDebitCardContainerIds: Set<String>,
-    val debitCardLinkedAccountIds: Map<String, String>,
+    val ownedDebitCardContainerIds: Set<String> = emptySet(),
+    val debitCardLinkedAccountIds: Map<String, String> = emptyMap(),
+    /** Owned cards registered as credit: they type a card message that does not name its type. */
+    val ownedCreditCardContainerIds: Set<String> = emptySet(),
 )
 
 object DebitCardScopeFactory {
@@ -17,13 +19,8 @@ object DebitCardScopeFactory {
         parsedRecords: List<ParsedEventRecord> = emptyList(),
         registryAccounts: List<AccountRegistryEntry> = emptyList(),
     ): DebitCardScopeFacts {
-        val ownedDebit = cards.filter {
-            it.ownership == OwnershipStatus.OWNED &&
-                CardRegistryDebitClassifier.isDebitRegistryEntry(
-                    it,
-                    parsedRecords = parsedRecords,
-                )
-        }
+        val (ownedDebit, ownedCredit) = cards.filter { it.ownership == OwnershipStatus.OWNED }
+            .partition { CardRegistryDebitClassifier.isDebitRegistryEntry(it, parsedRecords) }
         val ownedDebitCardContainerIds = ownedDebit.map { entry ->
             FinancialContainerIdFactory.cardId(entry.bank, entry.last4)
         }.toSet()
@@ -36,6 +33,7 @@ object DebitCardScopeFactory {
         return DebitCardScopeFacts(
             ownedDebitCardContainerIds = ownedDebitCardContainerIds,
             debitCardLinkedAccountIds = debitCardLinkedAccountIds,
+            ownedCreditCardContainerIds = ownedCredit.mapTo(mutableSetOf()) { FinancialContainerIdFactory.cardId(it.bank, it.last4) },
         )
     }
 

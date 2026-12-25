@@ -5,9 +5,14 @@ import com.baraa.masroof.core.money.Money
 import com.baraa.masroof.data.statement.CanonicalCsvStatementParser
 import com.baraa.masroof.data.statement.statementFixture
 import com.baraa.masroof.domain.ids.FinancialContainerIdFactory
+import com.baraa.masroof.domain.model.AccountReference
 import com.baraa.masroof.domain.model.Bank
+import com.baraa.masroof.domain.model.Confidence
 import com.baraa.masroof.domain.model.FinancialTransaction
 import com.baraa.masroof.domain.model.FinancialTransactionType
+import com.baraa.masroof.domain.model.MessageFamily
+import com.baraa.masroof.domain.model.ParseStatus
+import com.baraa.masroof.domain.model.ParsedEvent
 import com.baraa.masroof.domain.repository.FinancialTransactionRepository
 import com.baraa.masroof.domain.repository.FinancialTransactionSaveResult
 import com.baraa.masroof.domain.statement.BankStatementEntry
@@ -18,6 +23,10 @@ import com.baraa.masroof.domain.statement.StatementDirection
 import com.baraa.masroof.domain.statement.StatementParseResult
 import com.baraa.masroof.domain.statement.StatementMatchPolicy
 import com.baraa.masroof.domain.statement.StatementRejection
+import com.baraa.masroof.parsing.model.CardSmsChannel
+import com.baraa.masroof.parsing.model.ParsedEventDetails
+import com.baraa.masroof.parsing.repository.ParsedEventRecord
+import com.baraa.masroof.testsupport.EmptyParsedEventRepository
 import java.io.ByteArrayInputStream
 import java.math.BigDecimal
 import java.time.Instant
@@ -242,7 +251,7 @@ class StatementReconciliationServiceTest {
         val result = ImportStatementUseCase(
             parser,
             StatementReconciliationService(ledger) { transactions ->
-                transactions.associate { it.id to ledgerReferences[it.id].orEmpty() }
+                transactions.associate { it.id to LedgerEvidence(ledgerReferences[it.id].orEmpty()) }
             },
         ).import(ByteArrayInputStream(csv.toByteArray()), known, owned)
         val report = (result as StatementImportResult.Compared).report
@@ -307,7 +316,77 @@ class StatementReconciliationServiceTest {
         assertRejected(ByteArrayInputStream(oversized), StatementRejection.OVERSIZED)
         assertRejected(statementFixture("truncated.csv").inputStream(), StatementRejection.TRUNCATED)
         assertRejected(statementFixture("unrecognized.csv").inputStream(), StatementRejection.UNRECOGNIZED)
-        assertRejected(statementFixture("duplicate_rows.csv").inputStream(), StatementRejection.DUPLICATE_ROW)
+        assertRejected(statementFixture("duplicate_rows.csv").inputStream(), StatementRejection.DUPLICATE_ROW, line = 6)
+    }
+
+    @Test
+    fun twoIdenticalRowsWithoutAReference_areComparedAndLeftUnsettled() = runBlocking {
+        val row = "BANK_ALJAZIRA,3001,2026-04-02,DEBIT,12.00,SAR,PARKING ANON"
+        val ledger = RecordingLedger(
+            listOf(posted("parking", FinancialTransactionType.EXPENSE, "12.00", local("2026-04-02T09:00:00"), StatementDirection.DEBIT)),
+        )
+        val report = compared(ledger, acceptedText(statementCsv(row, row)))
+        assertEquals(
+            listOf(StatementComparisonStatus.AMBIGUOUS, StatementComparisonStatus.AMBIGUOUS),
+            report.statementLines.map { it.status },
+        )
+        assertEquals(0, report.counts.matched)
+    }
+
+    @Test
+    fun movementStoredOnACard_isComparedOnTheAccountItsMadaMessageNames_andACreditPurchaseStaysOut() = runBlocking {
+        val card = FinancialContainerIdFactory.cardId(Bank.BANK_ALJAZIRA, "7271")
+        val at = local("2026-04-02T09:00:00")
+        fun onCard(id: String, type: FinancialTransactionType, amount: String) =
+            posted(id, type, amount, at, StatementDirection.DEBIT)
+                .copy(sourceContainerId = card, linkedParsedEventIds = listOf(id))
+        val rows = listOf(
+            onCard("mada", FinancialTransactionType.EXPENSE, "12.00"),
+            onCard("mada-refund", FinancialTransactionType.REFUND, "4.00")
+                .copy(sourceContainerId = null, destinationContainerId = card),
+            onCard("credit", FinancialTransactionType.EXPENSE, "30.00"),
+        )
+        val messages = object : EmptyParsedEventRepository() {
+            override suspend fun listByIds(ids: Collection<String>) = ids.map { id ->
+                ParsedEventRecord(
+                    event = ParsedEvent(
+                        id = id,
+                        rawSmsId = id,
+                        bank = Bank.BANK_ALJAZIRA,
+                        messageFamily = MessageFamily.PURCHASE,
+                        direction = null,
+                        amount = null,
+                        purchaseChannel = null,
+                        sourceAccountRef = AccountReference(Bank.BANK_ALJAZIRA, "3001").takeIf { id == "credit" },
+                        destinationAccountRef = null,
+                        cardRef = null,
+                        merchant = null,
+                        counterparty = null,
+                        occurredAt = at,
+                        bankNetworkType = null,
+                        confidence = Confidence(1.0),
+                        parseStatus = ParseStatus.SUCCESS,
+                    ),
+                    details = if (id == "credit") {
+                        ParsedEventDetails(cardSmsChannel = CardSmsChannel.CREDIT)
+                    } else {
+                        ParsedEventDetails(cardSmsChannel = CardSmsChannel.DEBIT, debitSourceAccountLast4 = "3001")
+                    },
+                )
+            }
+        }
+        val report = StatementReconciliationService(RecordingLedger(rows)) { statementLedgerEvidence(messages, it) }
+            .compare(
+                acceptedText(
+                    statementCsv(
+                        "BANK_ALJAZIRA,3001,2026-04-02,DEBIT,12.00,SAR,MADA ANON",
+                        "BANK_ALJAZIRA,3001,2026-04-02,CREDIT,4.00,SAR,REFUND ANON",
+                    ),
+                ),
+            )
+        assertEquals("mada", report.line("MADA ANON").ledgerTransactionId)
+        assertEquals("mada-refund", report.line("REFUND ANON").ledgerTransactionId)
+        assertEquals(setOf("mada", "mada-refund"), report.ledgerLines.map { it.transactionId }.toSet())
     }
 
     @Test
@@ -449,20 +528,11 @@ class StatementReconciliationServiceTest {
         assertEquals(0, ledger.mutations)
     }
 
-    private suspend fun assertRejected(stream: ByteArrayInputStream, reason: StatementRejection) {
+    private suspend fun assertRejected(stream: java.io.InputStream, reason: StatementRejection, line: Int? = null) {
         val ledger = RecordingLedger(edgeLedger())
         val result = ImportStatementUseCase(parser, StatementReconciliationService(ledger))
             .import(stream, known, owned)
-        assertEquals(StatementImportResult.Rejected(reason), result)
-        assertEquals(0, ledger.mutations)
-        assertEquals(0, ledger.rangeReads)
-    }
-
-    private suspend fun assertRejected(stream: java.io.FileInputStream, reason: StatementRejection) {
-        val ledger = RecordingLedger(emptyList())
-        val result = ImportStatementUseCase(parser, StatementReconciliationService(ledger))
-            .import(stream, known, owned)
-        assertEquals(StatementImportResult.Rejected(reason), result)
+        assertEquals(StatementImportResult.Rejected(reason, line), result)
         assertEquals(0, ledger.mutations)
         assertEquals(0, ledger.rangeReads)
     }
@@ -651,7 +721,7 @@ class StatementReconciliationServiceTest {
 
     private suspend fun compared(ledger: RecordingLedger, statement: ParsedBankStatement) =
         StatementReconciliationService(ledger) { transactions ->
-            transactions.associate { it.id to ledgerReferences[it.id].orEmpty() }
+            transactions.associate { it.id to LedgerEvidence(ledgerReferences[it.id].orEmpty()) }
         }.compare(statement)
 
     private fun edgeLedger(): List<FinancialTransaction> = listOf(

@@ -37,8 +37,8 @@ class CurrentAccountSummaryCalculatorTest {
             parsedRecords = emptyList(),
         )
 
-        assertEquals(Money.of("15000.00", Currency.SAR), summary.inflow.salary)
-        assertEquals(Money.zero(Currency.SAR), summary.inflow.otherIncome)
+        assertEquals(Money.zero(Currency.SAR), summary.inflow.salary)
+        assertEquals(Money.of("15000.00", Currency.SAR), summary.inflow.otherIncome)
         assertEquals(Money.of("200.00", Currency.SAR), summary.inflow.externalTransfersIn)
         assertEquals(Money.of("500.00", Currency.SAR), summary.outflow.creditCardPayments)
         assertEquals(Money.of("100.00", Currency.SAR), summary.outflow.externalTransfersOut)

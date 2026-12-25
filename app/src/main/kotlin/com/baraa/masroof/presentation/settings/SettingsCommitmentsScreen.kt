@@ -102,7 +102,7 @@ fun SettingsCommitmentsScreen(
                 }
             }
         }
-}
+    }
 }
 
 @Composable

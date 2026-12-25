@@ -807,7 +807,6 @@ class DashboardViewModelTest {
         cardRegistry: com.baraa.masroof.domain.repository.CardRegistryRepository = FakeCardRegistry(),
         accountRegistry: com.baraa.masroof.domain.repository.AccountRegistryRepository = FakeAccountRegistry(),
         periodClock: java.time.Clock = clock,
-        periodZoneId: java.time.ZoneId = zone,
         layoutPreferencesRepository: DashboardLayoutPreferencesRepository = FakeLayoutPreferencesRepository(),
         permissionGranted: Boolean = true,
         permissionStateProvider: () -> Boolean = { permissionGranted },
@@ -817,7 +816,6 @@ class DashboardViewModelTest {
             rawSmsRepository = SettingsViewModelTestSupport.emptyRawSmsRepository(),
             provenance = { null },
         ),
-        deviceZoneId: java.time.ZoneId = zone,
     ): DashboardViewModel =
         DashboardViewModel(
             overviewLoader = loader,
@@ -825,7 +823,6 @@ class DashboardViewModelTest {
                 .dashboardRegistryWorkflow(cards = cardRegistry, accounts = accountRegistry),
             dashboardPeriodWorkflow = com.baraa.masroof.application.dashboard.DashboardPeriodWorkflow(
                 clock = object : com.baraa.masroof.sms.time.InstantClock { override fun now() = periodClock.instant() },
-                zoneId = periodZoneId,
             ),
             layoutPreferencesRepository = layoutPreferencesRepository,
             smsEvidenceLoader = smsEvidenceLoader,
@@ -861,7 +858,6 @@ class DashboardViewModelTest {
             ),
             appContext = appContext,
             appLocaleRepository = FakeAppLocaleRepository(),
-            zoneId = deviceZoneId,
             maintenanceCompletions = maintenanceCompletions,
         )
 

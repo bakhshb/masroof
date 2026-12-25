@@ -22,6 +22,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.baraa.masroof.R
+import com.baraa.masroof.core.money.Money
+import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.domain.statement.StatementComparisonStatus
 import com.baraa.masroof.domain.statement.StatementDirection
 import com.baraa.masroof.domain.statement.StatementRejection
@@ -30,6 +32,9 @@ import com.baraa.masroof.presentation.common.MasroofAmountText
 import com.baraa.masroof.presentation.common.MasroofCard
 import com.baraa.masroof.presentation.common.MasroofSecondaryScaffold
 import com.baraa.masroof.presentation.common.MasroofSectionHeader
+import com.baraa.masroof.presentation.dashboard.transactionTitle
+import com.baraa.masroof.presentation.locale.formatLocalizedMoney
+import com.baraa.masroof.presentation.settings.settingsBankLabel
 import com.baraa.masroof.ui.theme.MasroofSpacing
 
 const val STATEMENT_RECONCILIATION_PICK_TAG: String = "statement_reconciliation_pick"
@@ -186,7 +191,7 @@ private fun ReportBody(state: StatementReconciliationUiState) {
                 Text(
                     text = stringResource(
                         R.string.settings_statement_total_heading,
-                        total.bankId,
+                        settingsBankLabel(Bank(total.bankId)),
                         total.accountMasked,
                         total.periodStart,
                         total.periodEnd,
@@ -194,12 +199,12 @@ private fun ReportBody(state: StatementReconciliationUiState) {
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                AmountRow(R.string.settings_statement_matched_debit, total.matchedDebit)
-                AmountRow(R.string.settings_statement_matched_credit, total.matchedCredit)
-                AmountRow(R.string.settings_statement_statement_only_debit, total.statementOnlyDebit)
-                AmountRow(R.string.settings_statement_statement_only_credit, total.statementOnlyCredit)
-                AmountRow(R.string.settings_statement_ledger_only_debit, total.ledgerOnlyDebit)
-                AmountRow(R.string.settings_statement_ledger_only_credit, total.ledgerOnlyCredit)
+                AmountRow(R.string.settings_statement_matched_debit, Money.of(total.matchedDebit, total.currency))
+                AmountRow(R.string.settings_statement_matched_credit, Money.of(total.matchedCredit, total.currency))
+                AmountRow(R.string.settings_statement_statement_only_debit, Money.of(total.statementOnlyDebit, total.currency))
+                AmountRow(R.string.settings_statement_statement_only_credit, Money.of(total.statementOnlyCredit, total.currency))
+                AmountRow(R.string.settings_statement_ledger_only_debit, Money.of(total.ledgerOnlyDebit, total.currency))
+                AmountRow(R.string.settings_statement_ledger_only_credit, Money.of(total.ledgerOnlyCredit, total.currency))
             }
         }
     }
@@ -245,13 +250,13 @@ private fun LineSection(
         MasroofCard(modifier = Modifier.testTag(statementLineTag(status, index))) {
             Column(verticalArrangement = Arrangement.spacedBy(MasroofSpacing.inlineGap)) {
                 Text(
-                    text = line.title,
+                    text = line.ledgerType?.let { transactionTitle(line.title, it) } ?: line.title.orEmpty(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                MasroofAmountText(amount = line.amountLabel, role = MasroofAmountRole.List)
+                MasroofAmountText(amount = formatLocalizedMoney(line.amount), role = MasroofAmountRole.List)
                 Text(
-                    text = line.detail + " · " + stringResource(
+                    text = "${settingsBankLabel(line.bank)} · ${line.accountMasked} · ${line.date} · " + stringResource(
                         when (line.direction) {
                             StatementDirection.DEBIT -> R.string.settings_statement_direction_debit
                             StatementDirection.CREDIT -> R.string.settings_statement_direction_credit
@@ -278,13 +283,13 @@ private fun CountRow(labelRes: Int, count: Int, status: StatementComparisonStatu
 }
 
 @Composable
-private fun AmountRow(labelRes: Int, amount: String) {
+private fun AmountRow(labelRes: Int, amount: Money) {
     Text(
         text = stringResource(labelRes),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    MasroofAmountText(amount = amount, role = MasroofAmountRole.List)
+    MasroofAmountText(amount = formatLocalizedMoney(amount), role = MasroofAmountRole.List)
 }
 
 @Composable
@@ -299,7 +304,10 @@ private fun rejectionText(state: StatementReconciliationUiState): String? {
         StatementRejection.UNRECOGNIZED -> stringResource(R.string.settings_statement_rejection_unrecognized)
         StatementRejection.AMBIGUOUS_HEADER -> stringResource(R.string.settings_statement_rejection_ambiguous)
         StatementRejection.UNSUPPORTED_SEPARATOR -> stringResource(R.string.settings_statement_rejection_separator)
-        StatementRejection.DUPLICATE_ROW -> stringResource(R.string.settings_statement_rejection_duplicate)
+        StatementRejection.DUPLICATE_ROW -> stringResource(
+            R.string.settings_statement_rejection_duplicate,
+            state.rejectionLine.toString(),
+        )
         StatementRejection.OUT_OF_RANGE -> stringResource(R.string.settings_statement_rejection_range)
         StatementRejection.UNKNOWN_BANK -> stringResource(R.string.settings_statement_rejection_bank)
         StatementRejection.FORMULA -> stringResource(R.string.settings_statement_rejection_formula)

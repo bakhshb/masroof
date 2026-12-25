@@ -1,6 +1,7 @@
 package com.baraa.masroof.application.dashboard
 
 import com.baraa.masroof.core.money.Currency
+import com.baraa.masroof.domain.assembly.BankTransactionTimePolicy
 import com.baraa.masroof.domain.ids.FinancialContainerIdFactory
 import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.domain.model.FinancialTransaction
@@ -34,8 +35,8 @@ class DashboardProjectionBuilder(
     private val appLocaleRepository: AppLocaleRepository,
     private val sarEquivalentResolver: TransactionSarEquivalentResolver,
     private val evidenceSource: DashboardEvidenceSource,
-    private val zoneId: ZoneId = ZoneId.systemDefault(),
-    private val clock: Clock = Clock.systemDefaultZone(),
+    private val zoneId: ZoneId = BankTransactionTimePolicy.RIYADH,
+    private val clock: Clock = Clock.systemUTC(),
     private val primaryCurrency: Currency = Currency.SAR,
 ) {
     private val cardsProjection = CardsDashboardProjection(
@@ -123,7 +124,7 @@ class DashboardProjectionBuilder(
         return DashboardProjectionContext(
             period = period,
             periodEndExclusive = periodEndExclusive,
-            today = LocalDate.now(clock),
+            today = LocalDate.now(clock.withZone(zoneId)),
             evidence = evidence,
             transactions = displayedTransactions,
             sarEquivalents = sarResolutions.sarAmounts(),

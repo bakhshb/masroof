@@ -44,6 +44,7 @@ so these shared changes cannot alter current messages.
 - Explicit default account / currency setup sheet.
 - Signed (negative) available balances: they stay in review.
 - Automatic posting of a card-funded bill: it waits in review, and keeps its card when the user calls it a bill or a fee.
+  Once posted it counts in that card's spending, in the number and the chart (`docs/ARCHITECTURE.md`, "Dashboard chart scopes").
 - Cross-bank destination-suffix transfer bridging.
 
 Messages that need any of these, or that lack a local account, remain reviewable.

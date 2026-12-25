@@ -90,7 +90,7 @@ internal object LedgerSnapshotCorpus {
             .enrichPending()
         require(enriched.persisted > 0) { "no exchange rate pair was persisted" }
         val expense = requireNotNull(world.ftRepo.findByRawSmsId("android-sms:all-banks-snb-pos"))
-        val created = CommitmentFromTransactionService(world.commitments, world.ftRepo, world.zone, world.clock)
+        val created = CommitmentFromTransactionService(world.commitments, world.ftRepo, world.clock)
             .createFromTransaction(expense.id)
         require(created == CommitmentCreationResult.Success) { "commitment not created: $created" }
         val resolvedAt = Instant.parse("2026-09-16T09:00:00Z")

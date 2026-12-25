@@ -51,6 +51,7 @@ class CardsDashboardProjection(
             primaryCurrency = primaryCurrency,
             sarEquivalents = cardSarEquivalents,
             displayLocale = displayLocale,
+            registryCards = cardRegistry,
         )
         val debitSpend = DebitCardOverviewBuilder.buildSpendingByCardKey(
             salaryPeriod = period,

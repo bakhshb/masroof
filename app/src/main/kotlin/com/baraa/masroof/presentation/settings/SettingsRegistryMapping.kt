@@ -1,9 +1,8 @@
 package com.baraa.masroof.presentation.settings
 
+import com.baraa.masroof.application.settings.SettingsRegistryWorkflow
 import com.baraa.masroof.domain.model.AccountType
 import com.baraa.masroof.domain.model.Bank
-import com.baraa.masroof.domain.model.CardNetwork
-import com.baraa.masroof.domain.model.CardType
 import com.baraa.masroof.domain.model.Commitment
 import com.baraa.masroof.domain.model.OwnershipStatus
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,12 +13,10 @@ internal fun SettingsError?.withoutBusyRefusal(): SettingsError? = takeUnless { 
 
 internal fun applyRegistries(
     settingsState: MutableStateFlow<SettingsUiState>,
-    cards: List<com.baraa.masroof.domain.model.CardRegistryEntry>,
-    accounts: List<com.baraa.masroof.domain.model.AccountRegistryEntry>,
-    loans: List<com.baraa.masroof.domain.model.LoanRegistryEntry>,
+    snapshot: SettingsRegistryWorkflow.Snapshot,
     commitments: List<Commitment>? = null,
 ) {
-    val cardItems = cards
+    val cardItems = snapshot.cards
         .filter { it.bank != Bank.UNKNOWN }
         .map {
             ManagedCardUi(
@@ -36,7 +33,7 @@ internal fun applyRegistries(
             )
         }
         .sortedBy { it.last4 }
-    val accountItems = accounts
+    val accountItems = snapshot.accounts
         .filter { it.bank != Bank.UNKNOWN }
         .map {
             ManagedAccountUi(
@@ -49,7 +46,7 @@ internal fun applyRegistries(
             )
         }
         .sortedBy { it.maskedNumber }
-    val loanItems = loans
+    val loanItems = snapshot.loans
         .filter { it.bank != Bank.UNKNOWN }
         .map {
             ManagedLoanUi(
@@ -76,6 +73,7 @@ internal fun applyRegistries(
                 cards = followedCards,
                 accounts = followedAccounts,
                 loans = loanItems,
+                debitCardIds = snapshot.debitCardIds,
             ),
             bankSummaries = buildBankSummaries(
                 bankCatalog = settingsState.value.bankCatalog,
@@ -120,6 +118,7 @@ private fun buildBankTrees(
     cards: List<ManagedCardUi>,
     accounts: List<ManagedAccountUi>,
     loans: List<ManagedLoanUi>,
+    debitCardIds: Set<String>,
 ): List<SettingsBankTreeUi> {
     val bankIds = (
         cards.map { it.bank.id } +
@@ -131,7 +130,7 @@ private fun buildBankTrees(
         val bankCards = cards.filter { it.bank.id == bankId }
         val bankAccounts = accounts.filter { it.bank.id == bankId }
         val currentAccounts = bankAccounts.filter { it.accountType == AccountType.CURRENT }
-        val debitCards = bankCards.filter { it.isDebitRegistryCard() }
+        val (debitCards, creditCards) = bankCards.partition { it.id in debitCardIds }
         val assignedDebitLast4s = mutableSetOf<String>()
         val currentNodes = currentAccounts.map { account ->
             val matchedDebit = debitCards.filter { debit ->
@@ -147,7 +146,7 @@ private fun buildBankTrees(
             currentAccountNodes = currentNodes,
             savingsAccounts = bankAccounts.filter { it.accountType == AccountType.SAVINGS },
             walletAccounts = bankAccounts.filter { it.accountType == AccountType.WALLET },
-            creditCards = bankCards.filter { !it.isDebitRegistryCard() },
+            creditCards = creditCards,
             unlinkedDebitCards = unlinkedDebit,
             loans = loans.filter { it.bank.id == bankId },
         )
@@ -160,10 +159,3 @@ private fun buildBankTrees(
             tree.loans.isNotEmpty()
     }
 }
-
-private fun ManagedCardUi.isDebitRegistryCard(): Boolean =
-    when (cardType) {
-        CardType.DEBIT -> true
-        CardType.CREDIT -> false
-        null -> cardNetwork == CardNetwork.MADA || linkedAccountMaskedNumber != null
-    }

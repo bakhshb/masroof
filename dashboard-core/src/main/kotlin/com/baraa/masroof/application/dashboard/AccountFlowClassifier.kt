@@ -53,114 +53,79 @@ object AccountFlowClassifier {
         scope: CurrentAccountTransactionScope,
         context: AccountFlowClassificationContext,
     ): List<FlowAssignment> {
+        val assignments = assignmentsByType(tx, scope, context)
+        return if (isCreditCardCharge(tx, scope, context) && assignments.none { it in SETTLEMENTS }) emptyList() else assignments
+    }
+
+    private val SETTLEMENTS = setOf(
+        FlowAssignment.Expense(FlowExpenseCategory.CREDIT_CARD_PAYMENT),
+        FlowAssignment.Expense(FlowExpenseCategory.LOAN_REPAYMENT),
+    )
+
+    private val CARD_CHARGE_TYPES = setOf(
+        FinancialTransactionType.EXPENSE,
+        FinancialTransactionType.FEE,
+        FinancialTransactionType.BILL_PAYMENT,
+        FinancialTransactionType.CASH_WITHDRAWAL,
+        FinancialTransactionType.REFUND,
+    )
+
+    /**
+     * A credit-card charge or refund changes the card's debt, not the account's cash, also when its
+     * message names an account: the account pays once, at the settlement. The message says which kind of
+     * card it is; the registry answers only when no message does.
+     */
+    private fun isCreditCardCharge(
+        tx: FinancialTransaction,
+        scope: CurrentAccountTransactionScope,
+        context: AccountFlowClassificationContext,
+    ): Boolean {
+        if (tx.type !in CARD_CHARGE_TYPES) return false
+        val records = linkedRecords(tx, context)
+        if (records.any { it.details.isCreditCardSms() }) return true
+        if (records.any { it.details.isDebitCardSms() }) return false
+        val cards = records.map { record -> record.event.cardRef?.let(FinancialContainerIdFactory::cardId) } +
+            tx.sourceContainerId + tx.destinationContainerId
+        return cards.any { it in scope.cards.ownedCreditCardContainerIds }
+    }
+
+    private fun assignmentsByType(
+        tx: FinancialTransaction,
+        scope: CurrentAccountTransactionScope,
+        context: AccountFlowClassificationContext,
+    ): List<FlowAssignment> {
         val parsedRecordsById = context.parsedRecordsById
+        fun income(category: FlowIncomeCategory): List<FlowAssignment> = when {
+            !scope.involvesOwnedDestination(tx, parsedRecordsById) -> emptyList()
+            SalaryIncomeHeuristics.isSalaryIncome(tx, parsedRecordsById) -> listOf(FlowAssignment.Income(FlowIncomeCategory.SALARY))
+            else -> listOf(FlowAssignment.Income(category))
+        }
+        fun expense(category: FlowExpenseCategory): List<FlowAssignment> =
+            if (scope.involvesOwnedSource(tx, parsedRecordsById)) listOf(FlowAssignment.Expense(category)) else emptyList()
 
         return when (tx.type) {
-            FinancialTransactionType.INCOME -> {
-                if (!scope.involvesOwnedDestination(tx, parsedRecordsById)) {
-                    return emptyList()
-                }
-                listOf(
-                    if (SalaryIncomeHeuristics.isSalaryIncome(tx, parsedRecordsById)) {
-                        FlowAssignment.Income(FlowIncomeCategory.SALARY)
-                    } else {
-                        FlowAssignment.Income(FlowIncomeCategory.OTHER_INCOME)
-                    },
-                )
+            FinancialTransactionType.INCOME -> income(FlowIncomeCategory.OTHER_INCOME)
+            FinancialTransactionType.EXTERNAL_TRANSFER_IN -> income(FlowIncomeCategory.EXTERNAL_TRANSFER_IN)
+            FinancialTransactionType.CREDIT_CARD_PAYMENT -> expense(FlowExpenseCategory.CREDIT_CARD_PAYMENT)
+            FinancialTransactionType.EXTERNAL_TRANSFER_OUT -> expense(FlowExpenseCategory.EXTERNAL_TRANSFER_OUT)
+            FinancialTransactionType.CASH_WITHDRAWAL -> expense(FlowExpenseCategory.CASH_WITHDRAWAL)
+            FinancialTransactionType.BILL_PAYMENT -> expense(FlowExpenseCategory.BILL_PAYMENT)
+            FinancialTransactionType.LOAN_REPAYMENT -> expense(FlowExpenseCategory.LOAN_REPAYMENT)
+
+            FinancialTransactionType.EXPENSE -> when {
+                scope.isCreditCardSourcedExpenseWithoutOwnedAccount(tx, parsedRecordsById) -> emptyList()
+                scope.isCreditCardPayment(tx, parsedRecordsById) -> expense(FlowExpenseCategory.CREDIT_CARD_PAYMENT)
+                scope.isCashWithdrawal(tx, parsedRecordsById) -> expense(FlowExpenseCategory.CASH_WITHDRAWAL)
+                scope.isBillPayment(tx, parsedRecordsById) -> expense(FlowExpenseCategory.BILL_PAYMENT)
+                else -> expense(FlowExpenseCategory.POS_PURCHASE)
             }
 
-            FinancialTransactionType.EXTERNAL_TRANSFER_IN -> {
-                if (!scope.involvesOwnedDestination(tx, parsedRecordsById)) {
-                    return emptyList()
-                }
-                listOf(
-                    if (SalaryIncomeHeuristics.isSalaryIncome(tx, parsedRecordsById)) {
-                        FlowAssignment.Income(FlowIncomeCategory.SALARY)
-                    } else {
-                        FlowAssignment.Income(FlowIncomeCategory.EXTERNAL_TRANSFER_IN)
-                    },
-                )
-            }
-
-            FinancialTransactionType.CREDIT_CARD_PAYMENT ->
-                if (!scope.involvesOwnedSource(tx, parsedRecordsById)) {
-                    emptyList()
-                } else {
-                    listOf(FlowAssignment.Expense(FlowExpenseCategory.CREDIT_CARD_PAYMENT))
-                }
-
-            FinancialTransactionType.EXTERNAL_TRANSFER_OUT ->
-                if (!scope.involvesOwnedSource(tx, parsedRecordsById)) {
-                    emptyList()
-                } else {
-                    listOf(FlowAssignment.Expense(FlowExpenseCategory.EXTERNAL_TRANSFER_OUT))
-                }
-
-            FinancialTransactionType.CASH_WITHDRAWAL ->
-                if (!scope.involvesOwnedSource(tx, parsedRecordsById)) {
-                    emptyList()
-                } else {
-                    listOf(FlowAssignment.Expense(FlowExpenseCategory.CASH_WITHDRAWAL))
-                }
-
-            FinancialTransactionType.BILL_PAYMENT ->
-                if (!scope.involvesOwnedSource(tx, parsedRecordsById)) {
-                    emptyList()
-                } else {
-                    listOf(FlowAssignment.Expense(FlowExpenseCategory.BILL_PAYMENT))
-                }
-
-            FinancialTransactionType.LOAN_REPAYMENT ->
-                if (!scope.involvesOwnedSource(tx, parsedRecordsById)) {
-                    emptyList()
-                } else {
-                    listOf(FlowAssignment.Expense(FlowExpenseCategory.LOAN_REPAYMENT))
-                }
-
-            FinancialTransactionType.EXPENSE -> {
-                if (scope.isCreditCardSourcedExpenseWithoutOwnedAccount(tx, parsedRecordsById)) {
-                    return emptyList()
-                }
-                if (!scope.involvesOwnedSource(tx, parsedRecordsById)) {
-                    return emptyList()
-                }
-                listOf(
-                    when {
-                        scope.isCreditCardPayment(tx, parsedRecordsById) ->
-                            FlowAssignment.Expense(FlowExpenseCategory.CREDIT_CARD_PAYMENT)
-
-                        scope.isCashWithdrawal(tx, parsedRecordsById) ->
-                            FlowAssignment.Expense(FlowExpenseCategory.CASH_WITHDRAWAL)
-
-                        scope.isBillPayment(tx, parsedRecordsById) ->
-                            FlowAssignment.Expense(FlowExpenseCategory.BILL_PAYMENT)
-
-                        else -> FlowAssignment.Expense(FlowExpenseCategory.POS_PURCHASE)
-                    },
-                )
-            }
-
-            FinancialTransactionType.FEE -> {
-                if (scope.isCreditCardSourcedExpenseWithoutOwnedAccount(tx, parsedRecordsById)) {
-                    return emptyList()
-                }
-                if (!scope.involvesOwnedSource(tx, parsedRecordsById)) {
-                    return emptyList()
-                }
-                listOf(
-                    when {
-                        scope.isFinancingInstallment(tx, parsedRecordsById) ->
-                            FlowAssignment.Expense(FlowExpenseCategory.LOAN_REPAYMENT)
-
-                        scope.isBillPayment(tx, parsedRecordsById) ->
-                            FlowAssignment.Expense(FlowExpenseCategory.BILL_PAYMENT)
-
-                        scope.isCashWithdrawal(tx, parsedRecordsById) ->
-                            FlowAssignment.Expense(FlowExpenseCategory.CASH_WITHDRAWAL)
-
-                        else -> FlowAssignment.Expense(FlowExpenseCategory.FEE)
-                    },
-                )
+            FinancialTransactionType.FEE -> when {
+                scope.isCreditCardSourcedExpenseWithoutOwnedAccount(tx, parsedRecordsById) -> emptyList()
+                scope.isFinancingInstallment(tx, parsedRecordsById) -> expense(FlowExpenseCategory.LOAN_REPAYMENT)
+                scope.isBillPayment(tx, parsedRecordsById) -> expense(FlowExpenseCategory.BILL_PAYMENT)
+                scope.isCashWithdrawal(tx, parsedRecordsById) -> expense(FlowExpenseCategory.CASH_WITHDRAWAL)
+                else -> expense(FlowExpenseCategory.FEE)
             }
 
             FinancialTransactionType.SELF_TRANSFER -> buildList {
@@ -183,7 +148,6 @@ object AccountFlowClassifier {
     /**
      * A refund credited to a verified current account is cash inflow.
      * It is not salary and not ordinary income.
-     * A credit-card refund offsets card liability and does not increase account cash.
      * A refund with no verified account destination stays unattributed.
      */
     private fun classifyRefund(
@@ -191,20 +155,10 @@ object AccountFlowClassifier {
         scope: CurrentAccountTransactionScope,
         context: AccountFlowClassificationContext,
     ): List<FlowAssignment> {
-        if (isCreditCardRefund(tx, context)) return emptyList()
         val accountId = verifiedCurrentAccountCredit(tx, scope, context) ?: return emptyList()
         if (!creditsScopedAccount(scope, accountId)) return emptyList()
         return listOf(FlowAssignment.Income(FlowIncomeCategory.ACCOUNT_REFUND))
     }
-
-    /**
-     * Credit-card and statement refunds offset card liability.
-     * An account destination on the same evidence does not make them cash inflow.
-     */
-    private fun isCreditCardRefund(
-        tx: FinancialTransaction,
-        context: AccountFlowClassificationContext,
-    ): Boolean = linkedRecords(tx, context).any { it.details.isCreditCardSms() }
 
     private fun verifiedCurrentAccountCredit(
         tx: FinancialTransaction,
@@ -227,7 +181,7 @@ object AccountFlowClassifier {
 
     /**
      * A debit-card refund with a registry link credits that current account.
-     * Credit-card channel and an unlinked card destination do not.
+     * An unlinked card destination does not.
      */
     private fun linkedDebitAccount(
         tx: FinancialTransaction,
@@ -235,12 +189,10 @@ object AccountFlowClassifier {
         context: AccountFlowClassificationContext,
     ): String? {
         val cardId = tx.destinationContainerId?.takeIf { isCardContainer(it) } ?: return null
-        val records = linkedRecords(tx, context)
-        if (records.any { it.details.isCreditCardSms() }) return null
-        val debitCard = cardId in scope.ownedDebitCardContainerIds ||
-            records.any { it.details.isDebitCardSms() }
+        val debitCard = cardId in scope.cards.ownedDebitCardContainerIds ||
+            linkedRecords(tx, context).any { it.details.isDebitCardSms() }
         if (!debitCard) return null
-        return scope.debitCardLinkedAccountIds[cardId]
+        return scope.cards.debitCardLinkedAccountIds[cardId]
     }
 
     private fun creditsScopedAccount(

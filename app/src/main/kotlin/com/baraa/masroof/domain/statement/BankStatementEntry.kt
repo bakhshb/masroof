@@ -42,6 +42,10 @@ import java.time.LocalDateTime
  * that one comparable reference. It does not match a same-day amount whose
  * ledger reference is missing or different. See [StatementMatchPolicy].
  *
+ * A row that repeats an earlier one with the same `reference` rejects the file.
+ * Equal rows without a reference are separate movements, for example two equal
+ * parking payments on one day, and the comparison leaves them ambiguous.
+ *
  * `direction` is `DEBIT` or `CREDIT`. `amount` is a non-negative exact decimal
  * with at most two non-zero fractional digits. `currency` is an ISO code the
  * app already models. Spreadsheet formulas are rejected and never evaluated.
@@ -151,7 +155,8 @@ data class ParsedBankStatement(
 sealed interface StatementParseResult {
     data class Accepted(val statement: ParsedBankStatement) : StatementParseResult
 
-    data class Rejected(val reason: StatementRejection) : StatementParseResult
+    /** [line] is the file line of the refused row, given for [StatementRejection.DUPLICATE_ROW]. */
+    data class Rejected(val reason: StatementRejection, val line: Int? = null) : StatementParseResult
 }
 
 /** Reads one canonical CSV. Implementations must not persist the file. */

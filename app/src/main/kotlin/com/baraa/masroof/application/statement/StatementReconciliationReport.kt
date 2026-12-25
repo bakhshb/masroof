@@ -58,6 +58,8 @@ data class StatementLineComparison(
 
 data class LedgerLineComparison(
     val transactionId: String,
+    /** Merchant or counterparty; null when the message named neither. */
+    val name: String?,
     val type: FinancialTransactionType,
     val bank: Bank,
     val accountMasked: String,

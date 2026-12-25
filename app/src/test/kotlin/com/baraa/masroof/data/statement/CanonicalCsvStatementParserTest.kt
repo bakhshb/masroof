@@ -45,8 +45,15 @@ class CanonicalCsvStatementParserTest {
     }
 
     @Test
-    fun duplicateRows_areRejected() {
-        assertEquals(StatementRejection.DUPLICATE_ROW, reject("duplicate_rows.csv"))
+    fun repeatedRow_isRefusedWithItsFileLineOnlyWhenItCarriesAReference() {
+        val header = "\nbankId,accountMasked,bookedAt,direction,amount,currency,description,reference"
+        val row = "BANK_ALJAZIRA,3001,2026-03-01,DEBIT,10.00,SAR,\"PARKING\nANON\","
+        assertEquals(
+            StatementParseResult.Rejected(StatementRejection.DUPLICATE_ROW, line = 9),
+            parser.parse(csv(header, row + "REF-1", "", row + "REF-1"), known),
+        )
+        val accepted = parser.parse(csv(header, row, row), known) as StatementParseResult.Accepted
+        assertEquals(2, accepted.statement.entries.size)
     }
 
     @Test
@@ -188,7 +195,7 @@ class CanonicalCsvStatementParserTest {
         )
     }
 
-    private fun csv(header: String, row: String) = covered(header, row)
+    private fun csv(header: String, vararg rows: String) = covered(header, rows.joinToString("\n"))
 
     private fun covered(
         header: String,

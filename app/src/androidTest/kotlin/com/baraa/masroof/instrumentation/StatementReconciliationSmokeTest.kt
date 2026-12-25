@@ -179,7 +179,7 @@ class StatementReconciliationSmokeTest {
                             occurredAt = at,
                             sourceContainerId = account,
                             destinationContainerId = null,
-                            merchant = "Anon merchant",
+                            merchant = if (row.transactionId == "m19-ledger-only") "LEDGER ONLY ANON" else "Anon merchant",
                             counterparty = null,
                             categoryId = null,
                             linkedParsedEventIds = listOf(row.eventId),
@@ -368,7 +368,7 @@ class StatementReconciliationSmokeTest {
         assertOutcome(StatementComparisonStatus.AMBIGUOUS, 4)
         assertLine(StatementComparisonStatus.MATCHED, "MATCHED ANON")
         assertLine(StatementComparisonStatus.STATEMENT_ONLY, "STATEMENT ONLY ANON")
-        assertLine(StatementComparisonStatus.LEDGER_ONLY, "m19-ledger-only")
+        assertLine(StatementComparisonStatus.LEDGER_ONLY, "LEDGER ONLY ANON")
         assertLine(StatementComparisonStatus.AMBIGUOUS, "AMBIGUOUS ANON A")
         assertLine(StatementComparisonStatus.AMBIGUOUS, "AMBIGUOUS ANON B")
     }

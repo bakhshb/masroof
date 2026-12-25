@@ -99,7 +99,7 @@ fun DashboardRoute(
         onToggleCustomizeSection = viewModel::toggleCustomizeSection,
         onMoveCustomizeSection = viewModel::moveCustomizeSection,
         onToggleCustomizeQuickExpense = viewModel::toggleCustomizeQuickExpense,
-        onToggleCustomizeQuickIncome = viewModel::toggleCustomizeQuickIncome,
+        onToggleCustomizeQuickDailyAverage = viewModel::toggleCustomizeQuickDailyAverage,
     )
 }
 
@@ -131,7 +131,7 @@ internal fun DashboardScreen(
     onToggleCustomizeSection: (DashboardSectionId) -> Unit,
     onMoveCustomizeSection: (DashboardSectionId, Int) -> Unit,
     onToggleCustomizeQuickExpense: () -> Unit,
-    onToggleCustomizeQuickIncome: () -> Unit,
+    onToggleCustomizeQuickDailyAverage: () -> Unit,
     onOpenReview: () -> Unit = {},
 ) {
     var labAnalysisOpen by rememberSaveable { mutableStateOf(false) }
@@ -179,7 +179,7 @@ internal fun DashboardScreen(
             onToggleSection = onToggleCustomizeSection,
             onMoveSection = onMoveCustomizeSection,
             onToggleQuickExpense = onToggleCustomizeQuickExpense,
-            onToggleQuickIncome = onToggleCustomizeQuickIncome,
+            onToggleQuickDailyAverage = onToggleCustomizeQuickDailyAverage,
         )
     }
 
@@ -322,7 +322,7 @@ private fun DashboardCustomizableSections(
                     DashboardQuickSummaryRow(
                         trend = state.spendingTrends?.overall,
                         showExpense = layout.quickExpenseVisible,
-                        showIncome = layout.quickIncomeVisible,
+                        showDailyAverage = layout.quickDailyAverageVisible,
                     )
                     if (state.isCurrentPeriod) {
                         androidx.compose.foundation.layout.Spacer(Modifier.height(MasroofSpacing.sectionGap))

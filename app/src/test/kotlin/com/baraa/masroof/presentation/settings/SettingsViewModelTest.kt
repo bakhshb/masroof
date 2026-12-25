@@ -1,5 +1,8 @@
 package com.baraa.masroof.presentation.settings
 
+import com.baraa.masroof.parsing.fixtures.AlJaziraFixtureParseHarness
+import com.baraa.masroof.testsupport.EmptyParsedEventRepository
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.baraa.masroof.testsupport.FakeAppLocaleRepository
 import com.baraa.masroof.testsupport.FakeDatabaseBackupGateway
 import com.baraa.masroof.testsupport.FakeThemePreferencesRepository
@@ -655,6 +658,24 @@ class SettingsViewModelTest {
 
         val tree = vm.uiState.value.bankTrees.single()
         assertEquals(1, tree.loans.size)
+    }
+
+    @Test
+    fun cardWithNoSavedType_isGroupedAsTheDashboardGroupsIt_fromItsMadaMessages() = runTest {
+        val purchase = AlJaziraFixtureParseHarness.parseRecord("purchase_pos_ar_debit_googlepay_001")
+        val last4 = requireNotNull(purchase.event.cardRef?.last4)
+        val card = CardRegistryEntry.forTest(Bank.BANK_ALJAZIRA, last4, OwnershipStatus.OWNED,
+            firstSeenRawSmsId = "1", lastSeenRawSmsId = "1")
+        val messages = object : EmptyParsedEventRepository() {
+            override suspend fun listAll() = listOf(purchase)
+        }
+        val state = MutableStateFlow(SettingsUiState())
+        applyRegistries(state, SettingsViewModelTestSupport
+            .settingsRegistryWorkflow(cards = FakeCardRegistry(card), parsedEvents = messages).loadSnapshot())
+
+        val tree = state.value.bankTrees.single()
+        assertEquals(listOf(last4), tree.unlinkedDebitCards.map { it.last4 })
+        assertTrue(tree.creditCards.isEmpty())
     }
 
     @Test

@@ -233,6 +233,34 @@ class DashboardServiceTest {
         assertEquals(0, projection.summary.excludedOtherCurrencyCount)
     }
 
+    @Test
+    fun aPhoneInDubai_keepsThePeriodTheDayAndTheCommitmentDateOfRiyadh() = runBlocking {
+        val phoneZone = java.util.TimeZone.getDefault()
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Asia/Dubai"))
+        try {
+            // 23:30 in Riyadh on the last day of the salary period, already the next day in Dubai.
+            val lastDay = FinancialPeriodPolicy.periodContaining(LocalDate.parse("2026-08-11")).displayEndDateInclusive
+            val at = lastDay.atTime(23, 30).atZone(zone).toInstant()
+            val purchase = tx("late", FinancialTransactionType.EXPENSE, "100", source = account, occurredAt = at, merchant = "Shop")
+            val ledger = FakeFinancialTransactionRepository(listOf(purchase))
+            val period = DashboardPeriodWorkflow(clock = { at.plusSeconds(60) }).currentPeriod().toFinancialPeriod()
+            assertEquals(lastDay, period.displayEndDateInclusive)
+
+            val overview = dashboardService(ledger, FakeReviewRepo(), clock = Clock.fixed(at.plusSeconds(60), ZoneId.systemDefault()))
+                .loadOverview(period)
+            assertEquals(setOf("late"), overview.spendingTrends!!.overall.transactionIdsByDate[lastDay])
+
+            val commitments = object : NoOpCommitmentRepository() {
+                val created = mutableListOf<com.baraa.masroof.domain.model.Commitment>()
+                override suspend fun create(commitment: com.baraa.masroof.domain.model.Commitment) { created += commitment }
+            }
+            com.baraa.masroof.application.commitment.CommitmentFromTransactionService(commitments, ledger).createFromTransaction("late")
+            assertEquals(lastDay, commitments.created.single().transactionDate)
+        } finally {
+            java.util.TimeZone.setDefault(phoneZone)
+        }
+    }
+
     /** The total Home prints. */
     private fun DashboardOverview.shownSpending(): String =
         spendingTrends!!.overall.totalSpending.amount.toPlainString()
@@ -270,6 +298,7 @@ class DashboardServiceTest {
         cardRepo: CardRegistryRepository = NoOpCardRegistryRepository(),
         loanRepo: LoanRegistryRepository = com.baraa.masroof.domain.repository.NoOpLoanRegistryRepository,
         commitmentRepo: com.baraa.masroof.domain.repository.CommitmentRepository = NoOpCommitmentRepository(),
+        clock: Clock = this.clock,
     ): DashboardService =
         DashboardService(
             financialTransactionRepository = ftRepo,
@@ -282,7 +311,6 @@ class DashboardServiceTest {
             loanRegistryRepository = loanRepo,
             commitmentRepository = commitmentRepo,
             sarEquivalentResolver = TransactionSarEquivalentResolver(ForeignSarMarketRateProvider { _, _ -> null }),
-            zoneId = zone,
             clock = clock,
         )
 

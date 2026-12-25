@@ -104,7 +104,7 @@ internal object FidelityFixtures {
             summary=MonthlyFinancialSummary(period,17,2),
             flowDetailGrouping=CurrentAccountFlowDetailGrouper.group(transactions,emptyList(),Currency.SAR,emptyMap(),
                 setOf(account("3001"),account("5002"))),
-            currentAccount=current.copy(inflow=current.inflow.copy(selfTransfersIn=saving.inflow.selfTransfersIn)), accountsFleet=AccountsSummary.fromSummaries(listOf(bank to "3001",bank to "5002"),listOf(current,saving)),
+            currentAccount=current.copy(inflow=current.inflow.copy(selfTransfersIn=saving.inflow.selfTransfersIn)), accountsFleet=AccountsSummary(listOf(OwnedAccountPeriodSummary(bank,"3001",current),OwnedAccountPeriodSummary(bank,"5002",saving))),
             ownedAccounts=listOf(OwnedAccountUi(bank,"3001","الجاري •• 3001",current),OwnedAccountUi(bank,"5002","الادخار •• 5002",saving)),
             ownedCards=listOf(OwnedCardUi(bank,"7271","البطاقة الأساسية •• 7271",CardNetwork.VISA,CardRole.PRIMARY),OwnedCardUi(bank,"8842","البطاقة الفرعية •• 8842",CardNetwork.VISA,CardRole.SUPPLEMENTARY,"7271"),OwnedCardUi(bank,"4421","مدى •• 4421",CardNetwork.MADA)),
             creditFacilities=allCards, loansOverview=LoansOverview(listOf(LoanOverview(bank,LoanType.PERSONAL,"القرض الشخصي",money("84200"),Instant.parse("2026-09-27T07:00:00Z"),money("1800"),Instant.parse("2026-09-27T07:00:00Z"),signed("1800"),null)),null,Currency.SAR),

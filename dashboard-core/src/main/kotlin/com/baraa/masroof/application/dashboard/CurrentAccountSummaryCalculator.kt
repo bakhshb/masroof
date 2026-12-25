@@ -13,7 +13,7 @@ object CurrentAccountSummaryCalculator {
         sarEquivalents: Map<String, Money> = emptyMap(),
         ownedAccountContainerIds: Set<String> = emptySet(),
         scopeMode: AccountFlowScopeMode = AccountFlowScopeMode.Fleet,
-        debitCardScope: DebitCardScopeFacts = DebitCardScopeFacts(emptySet(), emptyMap()),
+        debitCardScope: DebitCardScopeFacts = DebitCardScopeFacts(),
     ): CurrentAccountSummary =
         summarize(
             grouping = CurrentAccountFlowDetailGrouper.group(

@@ -43,6 +43,12 @@ import com.baraa.masroof.ui.theme.MasroofBadgeShape
 import com.baraa.masroof.ui.theme.MasroofSpacing
 import com.baraa.masroof.ui.theme.MasroofThemeExtras
 
+/** The wrapping row that holds [MasroofChoice]s, for tabs and selectors alike. */
+@Composable
+fun MasroofChoiceRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
+    androidx.compose.foundation.layout.FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(MasroofReference.shortcutGap),
+        verticalArrangement = Arrangement.spacedBy(MasroofReference.shortcutGap)) { content() }
+
 @Composable
 fun MasroofChoice(label: String, selected: Boolean, onClick: () -> Unit,
     modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true) {
@@ -57,14 +63,6 @@ fun MasroofChoice(label: String, selected: Boolean, onClick: () -> Unit,
             MasroofText(label, style = MaterialTheme.typography.bodyMedium)
         }
     }
-}
-
-/** Choice chips in a row that wraps. */
-@Composable
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-fun MasroofChoiceRow(content: @Composable androidx.compose.foundation.layout.FlowRowScope.() -> Unit) {
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(MasroofReference.shortcutGap),
-        verticalArrangement = Arrangement.spacedBy(MasroofReference.shortcutGap), content = content)
 }
 
 @Composable

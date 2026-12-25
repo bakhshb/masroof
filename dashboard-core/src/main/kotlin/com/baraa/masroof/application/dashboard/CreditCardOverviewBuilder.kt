@@ -6,8 +6,9 @@ import com.baraa.masroof.core.money.Money
 import com.baraa.masroof.domain.ids.FinancialContainerIdFactory
 import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.domain.model.CardReference
+import com.baraa.masroof.domain.model.CardRegistryEntry
 import com.baraa.masroof.domain.model.FinancialTransaction
-import com.baraa.masroof.domain.model.FinancialTransactionType
+import com.baraa.masroof.domain.model.OwnershipStatus
 import com.baraa.masroof.domain.model.RawSms
 import com.baraa.masroof.domain.period.CreditCardStatementPolicy
 import com.baraa.masroof.domain.period.FinancialPeriod
@@ -16,6 +17,7 @@ import com.baraa.masroof.parsing.model.ParsedEventDetails
 import com.baraa.masroof.parsing.model.isCreditCardSms
 import com.baraa.masroof.parsing.model.isStatementSms
 import com.baraa.masroof.parsing.repository.ParsedEventRecord
+import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -45,9 +47,13 @@ object CreditCardOverviewBuilder {
         primaryCurrency: Currency = Currency.SAR,
         sarEquivalents: Map<String, Money> = emptyMap(),
         displayLocale: Locale = Locale.forLanguageTag(AppLocale.TAG_AR),
+        registryCards: List<CardRegistryEntry> = emptyList(),
     ): CreditCardsOverview {
         val dayMonth = dayMonthFormatter(displayLocale)
-        val creditCardMeta = mutableMapOf<String, CardReference>()
+        // A card the user registered as credit spends even when no message names its type.
+        val creditCardMeta = registryCards
+            .filter { it.ownership == OwnershipStatus.OWNED && CardRegistryDebitClassifier.isCreditRegistryEntry(it, parsedRecords) }
+            .associateTo(mutableMapOf()) { FinancialContainerIdFactory.cardId(it.bank, it.last4) to CardReference(it.bank, it.last4) }
         val snapshotCandidates = mutableListOf<SnapshotCandidate>()
 
         for (record in parsedRecords) {
@@ -98,32 +104,29 @@ object CreditCardOverviewBuilder {
             .groupBy { it.cardId }
             .mapValues { (_, candidates) -> candidates.maxBy { it.updatedAt } }
 
+        val involvement = CardTransactionInvolvementResolver.buildIndex(cardTransactions, parsedRecords)
+        val parsedById = parsedRecords.associateBy { it.event.id }
         val rows = creditCardMeta.map { (cardId, ref) ->
+            val cardKey = CardTransactionInvolvementResolver.cardKey(ref.bank.id, ref.last4.orEmpty())
+            // The card chart's own rule: every charge or refund that involves the card, however the row is stored.
+            fun netSpending(startInclusive: Instant) = SignedMoneyAmount(
+                cardTransactions.filter {
+                    cardKey in involvement.getValue(it.id) &&
+                        !it.occurredAt.isBefore(startInclusive) && it.occurredAt.isBefore(periodEndExclusive)
+                }.mapNotNull {
+                    DailySpendingTrendBuilder.signedSpendingAmount(it, primaryCurrency, sarEquivalents, parsedById,
+                        includeFinancialOutflows = false)
+                }.fold(BigDecimal.ZERO.setScale(Money.SCALE), BigDecimal::add),
+                primaryCurrency,
+            )
             val cardStatementStart = windows.start(ref.bank, latestStatementByCard[cardId]?.updatedAt)
             val statementLabel = dayMonth.format(cardStatementStart.atZone(zoneId).toLocalDate())
-
-            val statementNet = netSpending(
-                transactions = cardTransactions,
-                cardId = cardId,
-                startInclusive = cardStatementStart,
-                endExclusive = periodEndExclusive,
-                primaryCurrency = primaryCurrency,
-                sarEquivalents = sarEquivalents,
-            )
-            val salaryNet = netSpending(
-                transactions = cardTransactions,
-                cardId = cardId,
-                startInclusive = salaryPeriodStart,
-                endExclusive = periodEndExclusive,
-                primaryCurrency = primaryCurrency,
-                sarEquivalents = sarEquivalents,
-            )
 
             CreditCardDashboardRow(
                 bank = ref.bank,
                 last4 = ref.last4.orEmpty(),
-                statementSpendingNet = statementNet,
-                salaryPeriodSpendingNet = salaryNet,
+                statementSpendingNet = netSpending(cardStatementStart),
+                salaryPeriodSpendingNet = netSpending(salaryPeriodStart),
                 statementPeriodLabel = statementLabel,
                 snapshot = buildCardSnapshot(
                     latestAvailable = latestAvailableByCard[cardId],
@@ -182,42 +185,6 @@ object CreditCardOverviewBuilder {
         return StatementWindows(cycle.atStartOfDay(zoneId).toInstant(), floor,
             statements.groupBy({ it.first.bank }, { it.second }).mapValues { it.value.max() },
             statements.filter { it.first.cardRef != null }.groupBy({ it.first.cardRef }, { it.second }).values.map { it.max() })
-    }
-
-    private fun netSpending(
-        transactions: List<FinancialTransaction>,
-        cardId: String,
-        startInclusive: Instant,
-        endExclusive: Instant,
-        primaryCurrency: Currency,
-        sarEquivalents: Map<String, Money>,
-    ): SignedMoneyAmount {
-        var gross = Money.zero(primaryCurrency)
-        var refund = Money.zero(primaryCurrency)
-        for (tx in transactions) {
-            if (tx.occurredAt.isBefore(startInclusive)) continue
-            if (!tx.occurredAt.isBefore(endExclusive)) continue
-            val amount = when {
-                tx.amount.currency == primaryCurrency -> tx.amount
-                else -> sarEquivalents[tx.id] ?: continue
-            }
-            when (tx.type) {
-                FinancialTransactionType.EXPENSE,
-                FinancialTransactionType.FEE,
-                -> {
-                    if (tx.sourceContainerId != cardId) continue
-                    gross += amount
-                }
-
-                FinancialTransactionType.REFUND -> {
-                    if (tx.destinationContainerId != cardId) continue
-                    refund += amount
-                }
-
-                else -> Unit
-            }
-        }
-        return SignedMoneyAmount.difference(gross, refund)
     }
 
     private fun buildCardSnapshot(

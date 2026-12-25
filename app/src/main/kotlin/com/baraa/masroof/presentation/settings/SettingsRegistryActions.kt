@@ -164,7 +164,7 @@ internal class SettingsRegistryActions(
             val preview = settingsRegistryWorkflow.deletionPreview(target.registryDeleteTarget())
             settingsState.update { it.copy(deleteRequest = RegistryDeleteUi(target,
                 preview.linked.map { tx -> LinkedTransactionUi(tx.id, tx.merchant ?: tx.counterparty, tx.type, tx.amount,
-                    TransactionLocalDate.of(tx, java.time.ZoneId.systemDefault())) },
+                    TransactionLocalDate.of(tx.occurredAt)) },
                 preview.linkedCount, preview.blocker)) }
         }
     }
@@ -202,8 +202,7 @@ internal class SettingsRegistryActions(
             settingsState.update { it.copy(updating = true, error = null) }
             try {
                 action()
-                val snapshot = settingsRegistryWorkflow.loadSnapshot()
-                applyRegistries(settingsState, snapshot.cards, snapshot.accounts, snapshot.loans)
+                applyRegistries(settingsState, settingsRegistryWorkflow.loadSnapshot())
                 settingsState.update { it.copy(updating = false) }
                 onUpdated()
             } catch (ce: CancellationException) {
@@ -211,8 +210,7 @@ internal class SettingsRegistryActions(
             } catch (caught: Exception) { appLogService.failure(com.baraa.masroof.application.logging.AppLogCategories.SETTINGS, "Settings updateRegistry", caught);
                 // A manual decision may already be durable even when its reconciliation needs a retry.
                 try {
-                    val snapshot = settingsRegistryWorkflow.loadSnapshot()
-                    applyRegistries(settingsState, snapshot.cards, snapshot.accounts, snapshot.loans)
+                    applyRegistries(settingsState, settingsRegistryWorkflow.loadSnapshot())
                 } catch (error: CancellationException) { throw error }
                 catch (caught: Exception) { appLogService.failure(com.baraa.masroof.application.logging.AppLogCategories.SETTINGS, "Settings updateRegistry", caught); /* Keep the prior snapshot and the visible error. */ }
                 settingsState.update { it.copy(updating = false, error = SettingsError.UPDATE_FAILED) }

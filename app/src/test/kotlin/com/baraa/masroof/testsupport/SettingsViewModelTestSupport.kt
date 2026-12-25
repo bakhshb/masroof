@@ -22,6 +22,7 @@ internal object SettingsViewModelTestSupport {
         accounts: AccountRegistryRepository = emptyAccountRegistry(),
         loans: com.baraa.masroof.domain.repository.LoanRegistryRepository = NoOpLoanRegistryRepository,
         transactions: FinancialTransactionRepository = EmptyFinancialTransactionRepository(),
+        parsedEvents: ParsedEventRepository = EmptyParsedEventRepository(),
     ): SettingsRegistryWorkflow =
         SettingsRegistryWorkflow(
             cardRegistryRepository = cards,
@@ -34,7 +35,7 @@ internal object SettingsViewModelTestSupport {
             ),
             transactions = transactions,
             ioDispatcher = kotlinx.coroutines.Dispatchers.Unconfined,
-            parsedEvents = EmptyParsedEventRepository(),
+            parsedEvents = parsedEvents,
         )
 
     fun restoreService(

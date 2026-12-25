@@ -1,5 +1,6 @@
 package com.baraa.masroof.presentation.onboarding
 
+import com.baraa.masroof.application.dashboard.TransactionLocalDate
 import com.baraa.masroof.presentation.common.launchLogged
 import com.baraa.masroof.application.logging.AppLogCategories
 import com.baraa.masroof.application.onboarding.ImportDatePolicy
@@ -30,8 +31,8 @@ class OnboardingViewModel(
     private val reconcileOwnershipChange: suspend (ReviewWorkflowService.OwnershipChange) -> Unit = {},
     private val databaseBackupService: DatabaseBackupGateway,
     private val permissionStateProvider: () -> Boolean,
-    private val zoneId: ZoneId = ZoneId.systemDefault(),
-    private val clock: Clock = Clock.systemDefaultZone(),
+    private val zoneId: ZoneId = TransactionLocalDate.zone,
+    private val clock: Clock = Clock.system(zoneId),
     val messagePatternsWorkflow: com.baraa.masroof.application.patterns.MessagePatternsWorkflow? = null,
     private val loadBankCatalog: suspend () -> com.baraa.masroof.application.patterns.PatternCatalog = {
         messagePatternsWorkflow?.catalog() ?: com.baraa.masroof.application.patterns.PatternCatalog(0, emptyList())

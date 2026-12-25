@@ -11,11 +11,13 @@ import org.junit.jupiter.api.Test
 
 class SalaryIncomeHeuristicsTest {
     @Test
-    fun incomeType_isAlwaysSalary() {
-        val tx = tx(type = FinancialTransactionType.INCOME, amount = "100.00", dest = "account:bank_aljazira:3001")
-        assertTrue(
-            SalaryIncomeHeuristics.isSalaryIncome(tx, emptyMap()),
-        )
+    fun incomeTheUserChose_isSalaryOnlyWhenItsMessageSaysSo() {
+        val tx = tx(type = FinancialTransactionType.INCOME, amount = "100.00", dest = "account:bank_aljazira:3001", linked = listOf("evt-1"))
+        fun isSalary(wording: Boolean?) =
+            SalaryIncomeHeuristics.isSalaryIncome(tx, mapOf("evt-1" to parsedRecord("evt-1", MessageFamily.TRANSFER_IN, salaryIncomeWording = wording)))
+        assertTrue(isSalary(true))
+        assertFalse(isSalary(false))
+        assertFalse(isSalary(null))
     }
 
     @Test

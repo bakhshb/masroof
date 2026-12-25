@@ -506,15 +506,17 @@ ledger or the deduplicated overall Home expense scope.
 - Home has one chart with two scopes. Daily purchases (default): attributed credit/Mada
   purchases, cash withdrawals and external outgoing transfers, less card-attributed refunds.
   Bills, repayments and standalone fees appear only in All daily expenses.
-- Credit charts: purchases, bills and ordinary fees less refunds. Mada charts: only confirmed
+- Credit charts and the card's spending numbers share one rule: purchases, bills and ordinary fees
+  less refunds that involve the card by its message or its stored container; settling the card is not
+  spending, and more refunds than spending give a negative net in both. Mada charts: only confirmed
   card purchases, cash withdrawals and refunds; an account link alone never assigns an
   unidentified withdrawal to a card.
 - Account charts (`AccountDailySpendingTrendsBuilder`) use confirmed single-account source
   attribution for purchases, bills, loan installments, card settlements, external outgoing
   transfers, withdrawals and fees, less verified account refunds, through the same
   registry-linked debit scope as account summaries (including Google Pay purchases without an
-  account SMS field). Credit charges/refunds are excluded even when their evidence mentions an
-  account. The aggregate excludes self-transfers; per-account charts include only the outgoing
+  account SMS field). Credit charges/refunds are excluded from the account's chart and totals
+  (`AccountFlowClassifier`) even when their evidence mentions an account. The aggregate excludes self-transfers; per-account charts include only the outgoing
   self-transfer leg. Inflows never raise the expense line. Links stay qualified by bank and
   account identity.
 - FX needs a resolved local equivalent; unresolved foreign amounts and unknown sources stay out.

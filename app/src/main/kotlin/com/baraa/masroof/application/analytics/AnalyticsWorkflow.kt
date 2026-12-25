@@ -37,7 +37,7 @@ import java.time.*
 
 /** Read-only financial adapter; advisory writes target only AnalyticsDatabase. */
 class AnalyticsWorkflow(private val container: AppContainer, private val context: Context,
-    private val clock: Clock = Clock.systemDefaultZone()) : AutoCloseable {
+    private val clock: Clock = Clock.system(com.baraa.masroof.domain.assembly.BankTransactionTimePolicy.RIYADH)) : AutoCloseable {
     private val scopeJob = SupervisorJob()
     private val scope = CoroutineScope(scopeJob + Dispatchers.Default)
     private var refreshJob: Job? = null

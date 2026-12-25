@@ -1,8 +1,11 @@
 package com.baraa.masroof.application.statement
 
+import com.baraa.masroof.application.dashboard.accountBehindMovement
+import com.baraa.masroof.application.dashboard.partyName
 import com.baraa.masroof.core.money.Currency
 import com.baraa.masroof.core.money.Money
 import com.baraa.masroof.domain.assembly.BankTransactionTimePolicy
+import com.baraa.masroof.domain.ids.FinancialContainerIdParser
 import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.domain.model.FinancialTransaction
 import com.baraa.masroof.domain.model.FinancialTransactionType
@@ -13,6 +16,7 @@ import com.baraa.masroof.domain.statement.ParsedBankStatement
 import com.baraa.masroof.domain.statement.StatementComparisonStatus
 import com.baraa.masroof.domain.statement.StatementDirection
 import com.baraa.masroof.domain.statement.StatementMatchPolicy
+import com.baraa.masroof.parsing.model.isDebitCardSms
 import com.baraa.masroof.parsing.repository.ParsedEventRepository
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -27,7 +31,7 @@ import java.time.ZoneOffset
  */
 class StatementReconciliationService(
     private val financialTransactionRepository: FinancialTransactionRepository,
-    private val referencesFor: suspend (List<FinancialTransaction>) -> Map<String, Set<String>> = { emptyMap() },
+    private val evidenceFor: suspend (List<FinancialTransaction>) -> Map<String, LedgerEvidence> = { emptyMap() },
 ) {
     suspend fun compare(statement: ParsedBankStatement): StatementReconciliationReport {
         val coverage = statement.coverage
@@ -44,8 +48,8 @@ class StatementReconciliationService(
             .atStartOfDay(ZoneOffset.UTC)
             .toInstant()
         val posted = financialTransactionRepository.listOccurredBetween(start, end)
-        val referencesByTransaction = referencesFor(posted)
-        val ledgerSides = projectLedger(posted, accountKeys, period, referencesByTransaction)
+        val evidenceByTransaction = evidenceFor(posted)
+        val ledgerSides = projectLedger(posted, accountKeys, period, evidenceByTransaction)
         val paired = pair(statement.entries, ledgerSides)
         return buildReport(statement, paired, period)
     }
@@ -63,18 +67,18 @@ class StatementReconciliationService(
         posted: List<FinancialTransaction>,
         accountKeys: Set<String>,
         period: Pair<LocalDate, LocalDate>,
-        referencesByTransaction: Map<String, Set<String>>,
+        evidenceByTransaction: Map<String, LedgerEvidence>,
     ): List<LedgerSide> {
         val sides = mutableListOf<LedgerSide>()
         posted.forEach { transaction ->
-            val references = referencesByTransaction[transaction.id].orEmpty()
+            val evidence = evidenceByTransaction[transaction.id] ?: LedgerEvidence()
             sides += side(
                 transaction = transaction,
                 containerId = transaction.sourceContainerId,
                 endpoint = StatementMatchPolicy.AccountEndpoint.SOURCE,
                 accountKeys = accountKeys,
                 period = period,
-                references = references,
+                evidence = evidence,
             )
             sides += side(
                 transaction = transaction,
@@ -82,7 +86,7 @@ class StatementReconciliationService(
                 endpoint = StatementMatchPolicy.AccountEndpoint.DESTINATION,
                 accountKeys = accountKeys,
                 period = period,
-                references = references,
+                evidence = evidence,
             )
         }
         return sides
@@ -94,9 +98,11 @@ class StatementReconciliationService(
         endpoint: StatementMatchPolicy.AccountEndpoint,
         accountKeys: Set<String>,
         period: Pair<LocalDate, LocalDate>,
-        references: Set<String>,
+        evidence: LedgerEvidence,
     ): List<LedgerSide> {
-        val account = StatementMatchPolicy.qualifiedAccount(containerId) ?: return emptyList()
+        val account = StatementMatchPolicy.qualifiedAccount(
+            if (FinancialContainerIdParser.isCardContainer(containerId)) evidence.madaAccountId else containerId,
+        ) ?: return emptyList()
         if (accountKey(account.bank, account.accountMasked) !in accountKeys) return emptyList()
         val direction = StatementMatchPolicy.cashDirection(transaction.type, endpoint)
         val localDateTime = transaction.occurredAt.atZone(BankTransactionTimePolicy.RIYADH).toLocalDateTime()
@@ -110,7 +116,7 @@ class StatementReconciliationService(
                 direction = direction ?: StatementDirection.DEBIT,
                 civilDate = civilDate,
                 localDateTime = localDateTime,
-                references = references,
+                references = evidence.references,
                 comparable = direction != null,
             ),
         )
@@ -196,6 +202,7 @@ class StatementReconciliationService(
             }
             LedgerLineComparison(
                 transactionId = side.transaction.id,
+                name = side.transaction.partyName(),
                 type = side.transaction.type,
                 bank = side.bank,
                 accountMasked = side.accountMasked,
@@ -344,27 +351,31 @@ class StatementReconciliationService(
 }
 
 /**
- * References carried by the parsed events already linked to each posted row.
- * A transaction with no linked reference is an empty set, which cannot support
- * a statement line that supplies one.
+ * What the messages linked to one posted row say about it. No [references]
+ * cannot support a statement line that supplies one. [madaAccountId] is the
+ * account behind a mada card, so a row stored on the card is compared on its
+ * account. A credit card's message never gives one.
  */
-suspend fun statementLedgerReferences(
+data class LedgerEvidence(
+    val references: Set<String> = emptySet(),
+    val madaAccountId: String? = null,
+)
+
+suspend fun statementLedgerEvidence(
     parsedEventRepository: ParsedEventRepository,
     transactions: List<FinancialTransaction>,
-): Map<String, Set<String>> {
+): Map<String, LedgerEvidence> {
     val ids = transactions.flatMap { it.linkedParsedEventIds }.distinct()
-    val byEvent = if (ids.isEmpty()) {
-        emptyMap()
-    } else {
-        parsedEventRepository.listByIds(ids).associate { record ->
-            record.event.id to StatementMatchPolicy.normalizeReference(record.details.transactionReference)
-        }
-    }
+    val byEvent = if (ids.isEmpty()) emptyMap() else parsedEventRepository.listByIds(ids).associateBy { it.event.id }
     return transactions.associate { transaction ->
-        val references = transaction.linkedParsedEventIds
-            .map { byEvent[it].orEmpty() }
-            .filter { it.isNotEmpty() }
-            .toSet()
-        transaction.id to references
+        val records = transaction.linkedParsedEventIds.mapNotNull(byEvent::get)
+        transaction.id to LedgerEvidence(
+            references = records
+                .map { StatementMatchPolicy.normalizeReference(it.details.transactionReference) }
+                .filter { it.isNotEmpty() }
+                .toSet(),
+            madaAccountId = records.filter { it.details.isDebitCardSms() }
+                .firstNotNullOfOrNull { it.accountBehindMovement() },
+        )
     }
 }

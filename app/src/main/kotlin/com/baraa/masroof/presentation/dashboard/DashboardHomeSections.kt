@@ -32,14 +32,14 @@ fun DashboardHeroCard(
 @Composable
 fun DashboardQuickSummaryRow(
     trend: com.baraa.masroof.application.dashboard.DailySpendingTrend?,
-    showExpense: Boolean = true, showIncome: Boolean = true,
+    showExpense: Boolean = true, showDailyAverage: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     if (trend == null) return
     com.baraa.masroof.presentation.common.MasroofMetricRow(modifier, MasroofSpacing.cardInnerGap) { tile ->
         if (showExpense) MasroofMetric(stringResource(R.string.total_expenses), formatLocalizedMoney(trend.totalSpending),
             resolveMetricToneColor(spendingMetricTone(trend.totalSpending)), modifier = tile)
-        if (showIncome) MasroofMetric(stringResource(R.string.home_avg_daily_all_expenses), formatLocalizedMoney(trend.averageDailySpending),
+        if (showDailyAverage) MasroofMetric(stringResource(R.string.home_avg_daily_all_expenses), formatLocalizedMoney(trend.averageDailySpending),
             MaterialTheme.colorScheme.primary, modifier = tile,
             guidance = stringResource(R.string.average_basis, trend.points.size))
     }

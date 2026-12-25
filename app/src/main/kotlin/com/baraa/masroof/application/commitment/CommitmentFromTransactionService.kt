@@ -1,6 +1,8 @@
 package com.baraa.masroof.application.commitment
 
 import com.baraa.masroof.application.dashboard.CommitmentPaymentIdentity
+import com.baraa.masroof.application.dashboard.TransactionLocalDate
+import com.baraa.masroof.application.dashboard.partyName
 import com.baraa.masroof.domain.ids.RegistryEntityIdFactory
 import com.baraa.masroof.domain.model.Commitment
 import com.baraa.masroof.domain.model.CommitmentRecurrence
@@ -10,7 +12,6 @@ import com.baraa.masroof.domain.repository.CommitmentRepository
 import com.baraa.masroof.domain.repository.CommitmentRepository.CommitmentDraft
 import com.baraa.masroof.domain.repository.FinancialTransactionRepository
 import java.time.Clock
-import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 
 sealed interface CommitmentCreationResult {
@@ -26,8 +27,7 @@ sealed interface CommitmentCreationResult {
 class CommitmentFromTransactionService(
     private val commitmentRepository: CommitmentRepository,
     private val financialTransactionRepository: FinancialTransactionRepository,
-    private val zoneId: ZoneId = ZoneId.systemDefault(),
-    private val clock: Clock = Clock.systemDefaultZone(),
+    private val clock: Clock = Clock.systemUTC(),
 ) {
     /** [fallbackName] names a payment that carries neither merchant nor counterparty (a bill known by its biller). */
     suspend fun createFromTransaction(transactionId: String, fallbackName: String? = null): CommitmentCreationResult {
@@ -74,12 +74,11 @@ class CommitmentFromTransactionService(
         if (!canMarkAsCommitment(transaction.type)) {
             return null
         }
-        val name = transaction.merchant?.trim()?.takeIf { it.isNotEmpty() }
-            ?: transaction.counterparty?.trim()?.takeIf { it.isNotEmpty() }
+        val name = transaction.partyName()
             ?: fallbackName?.trim()?.takeIf { it.isNotEmpty() }
             ?: return null
         if (transaction.amount.amount.signum() <= 0) return null
-        val transactionDate = transaction.occurredAt.atZone(zoneId).toLocalDate()
+        val transactionDate = TransactionLocalDate.of(transaction.occurredAt)
         return CommitmentDraft(
             name = name,
             amount = transaction.amount,

@@ -4,7 +4,7 @@ import com.baraa.masroof.application.dashboard.AccountsSummary
 import com.baraa.masroof.application.dashboard.CurrentAccountSummary
 import com.baraa.masroof.application.dashboard.LoanOverview
 import com.baraa.masroof.application.dashboard.LoansOverview
-import com.baraa.masroof.application.dashboard.OwnedAccount
+import com.baraa.masroof.application.dashboard.OwnedAccountPeriodSummary
 import com.baraa.masroof.application.dashboard.SignedMoneyAmount
 import com.baraa.masroof.core.money.Currency
 import com.baraa.masroof.core.money.Money
@@ -80,7 +80,7 @@ class DashboardSummaryHeroSpecsTest {
     private fun ownedAccount(
         salary: String,
         externalOut: String,
-    ): OwnedAccount {
+    ): OwnedAccountPeriodSummary {
         val summary = CurrentAccountSummary.of(
             currency = Currency.SAR,
             salary = Money.of(salary, Currency.SAR),
@@ -96,6 +96,6 @@ class DashboardSummaryHeroSpecsTest {
             fees = Money.zero(Currency.SAR),
             loanRepayments = Money.zero(Currency.SAR),
         )
-        return OwnedAccount(bank = Bank.BANK_ALJAZIRA, maskedNumber = "3001", summary = summary)
+        return OwnedAccountPeriodSummary(bank = Bank.BANK_ALJAZIRA, maskedNumber = "3001", summary = summary)
     }
 }

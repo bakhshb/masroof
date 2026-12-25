@@ -46,7 +46,7 @@ object CurrentAccountFlowDetailGrouper {
         sarEquivalents: Map<String, Money> = emptyMap(),
         ownedAccountContainerIds: Set<String> = emptySet(),
         scopeMode: AccountFlowScopeMode = AccountFlowScopeMode.Fleet,
-        debitCardScope: DebitCardScopeFacts = DebitCardScopeFacts(emptySet(), emptyMap()),
+        debitCardScope: DebitCardScopeFacts = DebitCardScopeFacts(),
     ): CurrentAccountFlowDetailGrouping {
         val context = AccountFlowClassifier.buildContext(
             parsedRecords = parsedRecords,
@@ -56,8 +56,7 @@ object CurrentAccountFlowDetailGrouper {
         val scope = CurrentAccountTransactionScope(
             ownedContainerIds = ownedAccountContainerIds,
             mode = scopeMode,
-            ownedDebitCardContainerIds = debitCardScope.ownedDebitCardContainerIds,
-            debitCardLinkedAccountIds = debitCardScope.debitCardLinkedAccountIds,
+            cards = debitCardScope,
         )
         val expense = FlowExpenseCategory.entries.associateWith { mutableListOf<FinancialTransaction>() }
         val income = FlowIncomeCategory.entries.associateWith { mutableListOf<FinancialTransaction>() }

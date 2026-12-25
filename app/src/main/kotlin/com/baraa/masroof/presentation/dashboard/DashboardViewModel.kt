@@ -16,11 +16,9 @@ import com.baraa.masroof.application.dashboard.salaryPeriod
 import com.baraa.masroof.application.dashboard.DashboardLayoutPreferencesRepository
 import com.baraa.masroof.application.dashboard.DashboardOverviewLoader
 import com.baraa.masroof.application.dashboard.DashboardSectionId
-import com.baraa.masroof.application.dashboard.DashboardTransactionFacts
 import com.baraa.masroof.application.dashboard.TransactionSmsEvidenceLoader
 import com.baraa.masroof.application.transaction.TransactionIgnoreService
 import com.baraa.masroof.application.transaction.TransactionReclassificationService
-import com.baraa.masroof.domain.model.FinancialTransaction
 import com.baraa.masroof.domain.model.FinancialTransactionType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -33,7 +31,6 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.baraa.masroof.presentation.locale.AppLocaleContext
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 class DashboardViewModel(
@@ -49,7 +46,6 @@ class DashboardViewModel(
     private val appContext: Context,
     private val appLocaleRepository: AppLocaleRepository,
     private val appLogService: AppLogService? = null,
-    private val zoneId: ZoneId = ZoneId.systemDefault(),
     maintenanceCompletions: Flow<Unit> = emptyFlow(),
     val chartDataWorkflow: com.baraa.masroof.application.dashboard.ChartDataWorkflow =
         com.baraa.masroof.application.dashboard.ChartDataWorkflow(com.baraa.masroof.application.dashboard.InMemoryChartDataPreferencesRepository()),
@@ -95,7 +91,7 @@ class DashboardViewModel(
         smsEvidenceLoader = smsEvidenceLoader,
         analytics = analytics,
         appLogService = appLogService,
-        toPreview = { tx, facts -> transactionPreview(tx, facts, zoneId, languageTag, dateFormatter) },
+        toPreview = { tx, facts -> transactionPreview(tx, facts, languageTag, dateFormatter) },
         refresh = ::refresh,
     )
 
@@ -125,7 +121,7 @@ class DashboardViewModel(
 
     fun toggleCustomizeQuickExpense() = customize.toggleCustomizeQuickExpense()
 
-    fun toggleCustomizeQuickIncome() = customize.toggleCustomizeQuickIncome()
+    fun toggleCustomizeQuickDailyAverage() = customize.toggleCustomizeQuickDailyAverage()
 
     fun refresh() {
         syncSmsPermissionState()
@@ -221,7 +217,7 @@ class DashboardViewModel(
                 val tag = languageTag
                 val formatter = dateFormatter
                 val previews = overview.transactions.map { tx ->
-                    transactionPreview(tx, overview.transactionFacts[tx.id], zoneId, tag, formatter)
+                    transactionPreview(tx, overview.transactionFacts[tx.id], tag, formatter)
                 }
                 val (loadedLabel, loadedHint) = periodPresentation(overview.salaryPeriod)
                 _uiState.update {

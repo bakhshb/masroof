@@ -7,8 +7,8 @@ import com.baraa.masroof.parsing.repository.ParsedEventRecord
 /**
  * Detects salary-like inflows from transaction type and persisted parse facts.
  *
- * Salary is not a separate [FinancialTransactionType]; it may appear as [INCOME]
- * or as an inbound transfer whose SMS mentions salary at parse time.
+ * Salary is not a separate [FinancialTransactionType]: it is an inbound transfer, or income the user
+ * chose, whose SMS mentions salary at parse time. Chosen income without that wording is other income.
  * Counterparty and merchant names are never read for salary wording.
  */
 object SalaryIncomeHeuristics {
@@ -16,8 +16,7 @@ object SalaryIncomeHeuristics {
         transaction: FinancialTransaction,
         parsedRecordsById: Map<String, ParsedEventRecord>,
     ): Boolean {
-        if (transaction.type == FinancialTransactionType.INCOME) return true
-        if (transaction.type != FinancialTransactionType.EXTERNAL_TRANSFER_IN) return false
+        if (transaction.type != FinancialTransactionType.INCOME && transaction.type != FinancialTransactionType.EXTERNAL_TRANSFER_IN) return false
 
         val records = transaction.linkedParsedEventIds.mapNotNull { parsedRecordsById[it] }
         val facts = records.mapNotNull { it.details.salaryIncomeWording }

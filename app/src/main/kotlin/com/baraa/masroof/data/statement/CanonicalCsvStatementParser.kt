@@ -42,7 +42,7 @@ class CanonicalCsvStatementParser : StatementParser {
         return try {
             StatementParseResult.Accepted(parseText(text.removePrefix("\uFEFF"), knownBankIds))
         } catch (failure: ParseFailure) {
-            StatementParseResult.Rejected(failure.reason)
+            StatementParseResult.Rejected(failure.reason, failure.line)
         }
     }
 
@@ -113,7 +113,7 @@ class CanonicalCsvStatementParser : StatementParser {
         val headerIndex = headers.withIndex().associate { it.value to it.index }
         cursor += 1
 
-        val seen = HashSet<MovementKey>()
+        val seen = HashSet<BankStatementEntry>()
         val entries = mutableListOf<BankStatementEntry>()
         val balances = linkedMapOf<String, BalanceBuilder>()
         var lineNumber = 0
@@ -218,10 +218,10 @@ class CanonicalCsvStatementParser : StatementParser {
     }
 
     private fun parseRow(
-        record: List<String>,
+        record: CsvRecord,
         headerIndex: Map<String, Int>,
         knownBankIds: Set<String>,
-        seen: MutableSet<MovementKey>,
+        seen: MutableSet<BankStatementEntry>,
         balances: MutableMap<String, BalanceBuilder>,
         coverage: StatementCoverage,
         declaredAccounts: Set<StatementMatchPolicy.QualifiedAccount>,
@@ -271,21 +271,7 @@ class CanonicalCsvStatementParser : StatementParser {
             amountColumn = "closingBalance",
             currencyColumn = "closingBalanceCurrency",
         )
-        val key = MovementKey(
-            bankId = bankId,
-            accountMasked = accountMasked,
-            bookedAtRaw = bookedRaw,
-            direction = direction.name,
-            amount = amount.amount.toPlainString(),
-            currency = currency.name,
-            description = description,
-            reference = reference.orEmpty(),
-        )
-        if (!seen.add(key)) fail(StatementRejection.DUPLICATE_ROW)
-        val balanceKey = bankId + "\u001f" + accountMasked
-        val builder = balances.getOrPut(balanceKey) { BalanceBuilder(bank, accountMasked) }
-        builder.merge(opening, closing)
-        return BankStatementEntry(
+        val entry = BankStatementEntry(
             bank = bank,
             accountMasked = accountMasked,
             bookedDate = booked.date,
@@ -295,6 +281,11 @@ class CanonicalCsvStatementParser : StatementParser {
             description = description,
             reference = reference,
         )
+        if (reference != null && !seen.add(entry)) fail(StatementRejection.DUPLICATE_ROW, record.line)
+        val balanceKey = bankId + "\u001f" + accountMasked
+        val builder = balances.getOrPut(balanceKey) { BalanceBuilder(bank, accountMasked) }
+        builder.merge(opening, closing)
+        return entry
     }
 
     private fun parseBookedAt(raw: String): BookedAt {
@@ -358,11 +349,13 @@ class CanonicalCsvStatementParser : StatementParser {
         return value.ifEmpty { null }
     }
 
-    private fun csvRecords(text: String): List<List<String>> {
-        val records = mutableListOf<List<String>>()
+    private fun csvRecords(text: String): List<CsvRecord> {
+        val records = mutableListOf<CsvRecord>()
         var record = mutableListOf<String>()
         val field = StringBuilder()
         var inQuotes = false
+        var line = 1
+        var recordLine = 1
         var index = 0
         while (index < text.length) {
             val character = text[index]
@@ -377,6 +370,7 @@ class CanonicalCsvStatementParser : StatementParser {
                     index += 1
                     continue
                 }
+                if (character == '\n') line += 1
                 field.append(character)
                 index += 1
                 continue
@@ -396,8 +390,10 @@ class CanonicalCsvStatementParser : StatementParser {
                 '\n', '\r' -> {
                     record.add(field.toString())
                     field.clear()
-                    records.add(record)
+                    records.add(CsvRecord(recordLine, record))
                     record = mutableListOf()
+                    line += 1
+                    recordLine = line
                     index += if (character == '\r' && index + 1 < text.length && text[index + 1] == '\n') 2 else 1
                 }
                 else -> {
@@ -409,7 +405,7 @@ class CanonicalCsvStatementParser : StatementParser {
         if (inQuotes) fail(StatementRejection.TRUNCATED)
         if (field.isNotEmpty() || record.isNotEmpty()) {
             record.add(field.toString())
-            records.add(record)
+            records.add(CsvRecord(recordLine, record))
         }
         return records
     }
@@ -447,18 +443,10 @@ class CanonicalCsvStatementParser : StatementParser {
         val time: LocalDateTime?,
     )
 
-    private data class MovementKey(
-        val bankId: String,
-        val accountMasked: String,
-        val bookedAtRaw: String,
-        val direction: String,
-        val amount: String,
-        val currency: String,
-        val description: String,
-        val reference: String,
-    )
+    /** One record and the 1-based file line it starts on, counting blank and directive lines. */
+    private class CsvRecord(val line: Int, cells: List<String>) : List<String> by cells
 
-    private class ParseFailure(val reason: StatementRejection) : RuntimeException(reason.name)
+    private class ParseFailure(val reason: StatementRejection, val line: Int?) : RuntimeException(reason.name)
 
     private class ByteLimitExceeded : RuntimeException()
 
@@ -497,6 +485,7 @@ class CanonicalCsvStatementParser : StatementParser {
         val DATE_TIME: Regex = Regex("""\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?""")
         val AMOUNT: Regex = Regex("""\d+(\.\d+)?""")
 
-        private fun fail(reason: StatementRejection): Nothing = throw ParseFailure(reason)
+        private fun fail(reason: StatementRejection, line: Int? = null): Nothing =
+            throw ParseFailure(reason, line)
     }
 }
