@@ -115,6 +115,7 @@ internal class ReviewPresentationMapper(
             dateLabel = dateLabel,
             messageFamily = family,
             amountLabel = detail.amount?.let { MoneyUiFormatter.format(it, languageTag) },
+            amount = detail.amount,
             merchant = detail.merchant,
             counterparty = detail.counterparty,
             reasonLabels = review.reasons + listOfNotNull(ReviewReasonLabels.USER_SELECTED_BANK.takeIf { detail.bankSelectedByUser }),
@@ -128,6 +129,8 @@ internal class ReviewPresentationMapper(
                 !dismissNonFinancial &&
                 family !in TRANSFER_MESSAGE_FAMILIES &&
                 ownershipCard == null,
+            // Without a read event a correction has nothing to change, and an informational message never posts.
+            showCorrectionAction = review.status == ReviewStatus.REQUIRED && family != null && !dismissNonFinancial,
             showDismissNonFinancialAction = !ignored && review.kind == ReviewKind.NEEDS_REVIEW,
             ownershipCard = ownershipCard,
             showOwnershipActions = !ignored && ownershipCard != null,

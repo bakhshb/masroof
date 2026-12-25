@@ -131,6 +131,14 @@ Returning reloads review facts without reconciliation. Type correction remains a
 type-only draft applied on Save; recorded transactions retain their existing
 reclassification path and preselected current type.
 
+A waiting message whose values were misread is corrected from its review detail
+(`ReviewCorrectionSheet`): the amount in the message's own currency (riyals when none was
+read) and the merchant, which a transfer does not have. The sheet is a draft; Save sends only
+the changed values through `ReviewWorkflowService.applyCorrection`. An amount lifts the posting
+gate, a merchant alone does not, and the notice says whether the message posted or still waits.
+The sheet is not offered for ignored, informational or never parsed messages, nor for posted
+transactions.
+
 A match is never posting authority. The mapper/finalizer validates facts;
 application guards check the current fingerprint, revision, ownership and human
 decisions inside the financial transaction before existing financial policies run.
@@ -370,7 +378,7 @@ Unused columns are null. Indices: `(rawSmsId, sequence)` for "latest decision fo
 | `EXTERNAL_TRANSFER` | `ReviewWorkflowService.resolveTransferAsExternal` → `RoomManualReviewResolutionRepository.persistSingleResolution` | posted row + review `USER_EXTERNAL_TRANSFER` |
 | `SELF_TRANSFER_PAIR` | `ReviewWorkflowService.resolveSelfTransferPair` → `RoomManualReviewResolutionRepository.persistPairResolution` | posted row + both reviews `USER_SELF_TRANSFER_PAIR` |
 | `NON_FINANCIAL` | `ReviewWorkflowService.resolveAsNonFinancial` | review `USER_NON_FINANCIAL` |
-| `CORRECTION` | `ReviewWorkflowService.applyCorrection` | none: the decision row is the correction (the later `USER_CORRECTION` review closure is its consequence, not a second decision) |
+| `CORRECTION` | `ReviewWorkflowService.applyCorrection`, from the review detail's correction sheet; it checks inside the transaction that the review still waits | none: the decision row is the correction (the later `USER_CORRECTION` review closure is its consequence, not a second decision) |
 | `RECLASSIFY` | `TransactionReclassificationService.reclassify` → `RoomTransactionReclassificationRepository.updateWithDecision` | row type/endpoints + review `USER_FINANCIAL_TYPE` |
 | `IGNORE` | `TransactionIgnoreService` → `RoomTransactionIgnoreRepository.ignoreSingle` | row deleted + review `USER_NON_FINANCIAL` |
 | `RESTORE` | `TransactionRestoreService.restore`, with a `HISTORICAL_BATCH` retry row cleared when its pass ends, so recovery finishes a cut one | review back to `REQUIRED` with its resolution cleared; the same restore closes it as `USER_FINANCIAL_TYPE` when its pass posts the message, a later pass that posts it closes it as `AUTO_NO_LONGER_REQUIRED` (a chosen type adds its own `RECLASSIFY` row, or `FINANCIAL_TYPE` when it is chosen on the reopened review) |

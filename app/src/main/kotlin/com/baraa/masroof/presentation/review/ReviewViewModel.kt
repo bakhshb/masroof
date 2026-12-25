@@ -161,6 +161,8 @@ class ReviewViewModel(
 
     fun resolveAsFinancialType(type: FinancialTransactionType) = actions.resolveAsFinancialType(type)
 
+    fun correct(draft: ReviewCorrectionDraft) = actions.correct(draft)
+
     fun resolveAsExternalTransfer(reviewId: String, direction: ExternalTransferDirection) =
         actions.resolveAsExternalTransfer(reviewId, direction)
 

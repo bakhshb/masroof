@@ -3,8 +3,10 @@ package com.baraa.masroof.instrumentation
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
@@ -12,10 +14,13 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.baraa.masroof.MainActivity
 import com.baraa.masroof.MasroofApplication
 import com.baraa.masroof.R
+import com.baraa.masroof.core.money.Currency
+import com.baraa.masroof.core.money.Money
 import com.baraa.masroof.domain.model.FinancialTransactionType
 import com.baraa.masroof.domain.model.ReviewResolutionKind
 import com.baraa.masroof.domain.model.ReviewStatus
@@ -94,6 +99,31 @@ class HardeningJourneySmokeTest {
             merchant = JourneyFixtures.CORRECTION_MERCHANT,
             resolutionKind = ReviewResolutionKind.USER_FINANCIAL_TYPE,
             expectLinkedReview = true,
+        )
+    }
+
+    @Test
+    fun reviewCorrection_ofTheAmountSurvivesARotationAndPosts() {
+        openReviewQueue()
+        clickText(text(R.string.reference_review_evidence), scroll = true)
+        clickTag("review-correct-values")
+        composeRule.onNodeWithTag("sheet-apply").assertIsNotEnabled()
+        composeRule.onNode(hasSetTextAction() and hasText("18.00")).performTextReplacement("0")
+        awaitText(text(R.string.review_correct_amount_invalid), scroll = false)
+        composeRule.onNodeWithTag("sheet-apply").assertIsNotEnabled()
+        composeRule.onNode(hasSetTextAction() and hasText("0")).performTextReplacement("12.50")
+
+        composeRule.activityRule.scenario.recreate()
+        waitUntil("the typed amount after the rotation") { composeRule.nodeExists(hasSetTextAction() and hasText("12.50")) }
+        composeRule.onNodeWithTag("sheet-apply").performClick()
+        awaitText(text(R.string.review_corrected), scroll = false)
+
+        assertStoredExpense(
+            rawSmsId = JourneyFixtures.CORRECTION_SMS,
+            merchant = JourneyFixtures.CORRECTION_MERCHANT,
+            resolutionKind = ReviewResolutionKind.USER_CORRECTION,
+            expectLinkedReview = true,
+            amount = "12.50",
         )
     }
 
@@ -220,6 +250,7 @@ class HardeningJourneySmokeTest {
         merchant: String,
         resolutionKind: ReviewResolutionKind?,
         expectLinkedReview: Boolean,
+        amount: String? = null,
     ) {
         val app = composeRule.activity.application as MasroofApplication
         runBlocking(Dispatchers.IO) {
@@ -227,6 +258,7 @@ class HardeningJourneySmokeTest {
             assertNotNull(transaction)
             assertEquals(merchant, transaction!!.merchant)
             assertEquals(FinancialTransactionType.EXPENSE, transaction.type)
+            amount?.let { assertEquals(Money.of(it, Currency.SAR), transaction.amount) }
             if (resolutionKind == null) return@runBlocking
             val review = app.container.storage.reviewRepository.findByRawSmsId(rawSmsId)
             assertNotNull(review)

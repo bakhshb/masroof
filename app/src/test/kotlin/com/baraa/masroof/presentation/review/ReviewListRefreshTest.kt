@@ -19,6 +19,7 @@ import com.baraa.masroof.data.room.MasroofDatabase
 import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.domain.model.CardReference
 import com.baraa.masroof.domain.model.Confidence
+import com.baraa.masroof.domain.model.FinancialTransaction
 import com.baraa.masroof.domain.model.MessageFamily
 import com.baraa.masroof.domain.model.MoneyDirection
 import com.baraa.masroof.domain.model.ParseStatus
@@ -26,6 +27,8 @@ import com.baraa.masroof.domain.model.ParsedEvent
 import com.baraa.masroof.domain.model.RawSms
 import com.baraa.masroof.domain.model.ReviewKind
 import com.baraa.masroof.domain.model.ReviewResolutionKind
+import com.baraa.masroof.domain.repository.FinancialTransactionRepository
+import com.baraa.masroof.domain.repository.FinancialTransactionSaveResult
 import com.baraa.masroof.parsing.repository.ParsedEventRecord
 import com.baraa.masroof.parsing.repository.ParsedEventRepository
 import com.baraa.masroof.sms.hash.SmsBodyHasher
@@ -313,6 +316,118 @@ class ReviewListRefreshTest {
     }
 
     @Test
+    fun aCorrectedAmount_postsAndTheNoticeSaysSo() = runTest {
+        World().use { world ->
+            val id = world.openWaitingPurchase("wrong-amount")
+            val read = world.parsed.findByRawSmsId("wrong-amount")
+            val message = world.rawRepo.getById("wrong-amount")
+
+            world.viewModel.correct(ReviewCorrectionDraft(amountText = "٥١٫٩٩"))
+            advanceUntilIdle()
+
+            assertEquals(Money.of("51.99", Currency.SAR), world.transactions.findByRawSmsId("wrong-amount")?.amount)
+            assertEquals(ReviewMessage.CORRECTED, world.viewModel.uiState.value.message)
+            assertNull(world.viewModel.uiState.value.selectedDetail)
+            assertEquals(ReviewResolutionKind.USER_CORRECTION, world.reviewRepo.getById(id)!!.resolutionKind)
+            assertNull("only the changed value is sent", world.decisions.effectiveFor("wrong-amount").corrections.single().merchant)
+            assertEquals(read, world.parsed.findByRawSmsId("wrong-amount"))
+            assertEquals(message, world.rawRepo.getById("wrong-amount"))
+        }
+    }
+
+    @Test
+    fun aCorrectedMerchantAlone_staysInReviewWithItsNewName_andALaterAmountPostsBoth() = runTest {
+        World().use { world ->
+            val id = world.openWaitingPurchase("wrong-merchant")
+
+            world.viewModel.correct(ReviewCorrectionDraft(merchantText = "Bakery"))
+            advanceUntilIdle()
+
+            assertEquals(ReviewMessage.CORRECTION_PENDING, world.viewModel.uiState.value.message)
+            assertEquals(id, world.viewModel.uiState.value.selectedDetail?.id)
+            assertEquals("Bakery", world.viewModel.uiState.value.selectedDetail?.merchant)
+            assertNull(world.transactions.findByRawSmsId("wrong-merchant"))
+
+            world.viewModel.correct(ReviewCorrectionDraft(amountText = "30"))
+            advanceUntilIdle()
+
+            val posted = world.transactions.findByRawSmsId("wrong-merchant")
+            assertEquals(Money.of("30", Currency.SAR) to "Bakery", posted?.amount to posted?.merchant)
+        }
+    }
+
+    @Test
+    fun aMessageSettledMeanwhile_refusesTheCorrectionAndKeepsTheDetail() = runTest {
+        World().use { world ->
+            val id = world.openWaitingPurchase("settled")
+            world.reviewRepo.markResolved(id, ReviewResolutionKind.AUTO_NO_LONGER_REQUIRED, clock.now(), null)
+
+            world.viewModel.correct(ReviewCorrectionDraft(amountText = "30"))
+            advanceUntilIdle()
+
+            val state = world.viewModel.uiState.value
+            assertEquals("review_not_required", state.actionErrorDetail)
+            assertEquals(ReviewError.ACTION_FAILED, state.error)
+            assertEquals(id to false, state.selectedDetail?.id to state.resolving)
+            assertTrue(world.decisions.effectiveFor("settled").corrections.isEmpty())
+        }
+    }
+
+    @Test
+    fun aSavedCorrectionWhosePostingFailed_isShownAsSavedAndNotAsRefused() = runTest {
+        World().use { world ->
+            world.openWaitingPurchase("conflict")
+            world.failSaves = true
+
+            world.viewModel.correct(ReviewCorrectionDraft(amountText = "30"))
+            advanceUntilIdle()
+
+            val state = world.viewModel.uiState.value
+            assertEquals(ReviewMessage.CORRECTION_INCOMPLETE, state.message)
+            assertNull(state.error)
+            assertEquals(Money.of("30", Currency.SAR), state.selectedDetail?.amount)
+        }
+    }
+
+    @Test
+    fun correctionIsOfferedOnlyForAWaitingMessageThatWasRead() = runTest {
+        World().use { world ->
+            suspend fun offered(id: String): Boolean? {
+                world.viewModel.openDetail(id)
+                advanceUntilIdle()
+                return world.viewModel.uiState.value.selectedDetail?.showCorrectionAction
+            }
+            val waiting = world.openWaitingPurchase("waiting")
+            assertEquals(true, offered(waiting))
+            assertEquals(false, offered(world.requireReview("never-read", "processing_error")))
+            world.reviewRepo.markResolved(waiting, ReviewResolutionKind.USER_NON_FINANCIAL, clock.now(), null)
+            assertEquals(false, offered(waiting))
+        }
+    }
+
+    @Test
+    fun choosingABank_keepsAMessageThatStillWaitsOpen_andClosesOneItSettled() = runTest {
+        World().use { world ->
+            val id = world.requireReview("which-bank", "ambiguous_bank_route")
+            world.viewModel.openDetail(id)
+            advanceUntilIdle()
+            world.viewModel.selectBank("D360")
+            advanceUntilIdle()
+            world.viewModel.uiState.value.let {
+                assertEquals(Triple(id, ReviewMessage.STILL_NEEDS_REVIEW, false), Triple(it.selectedDetail?.id, it.message, it.resolving))
+            }
+
+            world.reparse = { world.reviewRepo.markResolved(id, ReviewResolutionKind.AUTO_NO_LONGER_REQUIRED, clock.now(), null) }
+            world.viewModel.selectBank("D360")
+            advanceUntilIdle()
+            world.viewModel.uiState.value.let {
+                assertEquals(Triple(null, ReviewMessage.RESOLVED, false), Triple(it.selectedDetail, it.message, it.resolving))
+                assertTrue(it.items.isEmpty())
+            }
+        }
+    }
+
+    @Test
     fun anExternalActionUsesTheDisplayedDirectionAndReloadsChangedEvidenceWithoutPosting() = runTest {
         World().use { world ->
             world.persistPurchase("changed", "changed-event", "20.00", null, family=MessageFamily.TRANSFER_IN)
@@ -380,7 +495,7 @@ class ReviewListRefreshTest {
         }
     }
 
-    private class World : AutoCloseable {
+    private inner class World : AutoCloseable {
         private val clock = InstantClock { Instant.parse("2026-08-11T12:00:00Z") }
         private val db: MasroofDatabase = Room.inMemoryDatabaseBuilder(
             ApplicationProvider.getApplicationContext<Context>(),
@@ -392,7 +507,12 @@ class ReviewListRefreshTest {
             .build()
         val rawRepo = RoomRawSmsRepository(db.rawSmsDao())
         val parsed = CountingParsedEvents(RoomParsedEventRepository(db.parsedEventDao()))
-        private val financial = RoomFinancialTransactionRepository(db.financialTransactionDao(), db.parsedEventDao())
+        var failSaves = false
+        private val room = RoomFinancialTransactionRepository(db.financialTransactionDao(), db.parsedEventDao())
+        private val financial = object : FinancialTransactionRepository by room {
+            override suspend fun save(transaction: FinancialTransaction, rawSmsIds: Collection<String>) =
+                if (failSaves) FinancialTransactionSaveResult.Conflict(rawSmsIds.first(), "existing") else room.save(transaction, rawSmsIds)
+        }
         val transactions = financial
         val reviewRepo = RoomReviewRepository(db.reviewItemDao())
         private val wiring = com.baraa.masroof.testsupport.RoomReviewWiring(
@@ -412,6 +532,7 @@ class ReviewListRefreshTest {
         private val reconciliation = wiring.reconciliation
         private val updater = wiring.updater
         val workflow = wiring.workflow
+        val decisions = wiring.decisions
         val loader = ReviewDetailLoader(workflow, rawRepo, effective, wiring.decisions, provenance = { null })
         var reparse: suspend (String) -> Unit = {}
         val viewModel = ReviewViewModel(
@@ -438,11 +559,19 @@ class ReviewListRefreshTest {
                 chooseReviewType = workflow::resolveAsFinancialType,
             ),
             reparseStoredSms = { reparse(it) },
+            selectBankAndReparse = { rawSmsId, _ -> reparse(rawSmsId) },
             appLocaleRepository = com.baraa.masroof.testsupport.FakeAppLocaleRepository("en"),
         )
 
         suspend fun confirmCardOwned(last4: String) {
             confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, last4))
+        }
+
+        /** A purchase whose reading was not trusted, open on its detail. */
+        suspend fun openWaitingPurchase(smsId: String): String {
+            confirmCardOwned("7271")
+            persistPurchase(smsId, "pe-$smsId", amount = "8340.50", last4 = "7271", status = ParseStatus.REVIEW_REQUIRED)
+            return requireReview(smsId, "parse_review_required").also(viewModel::openDetail).also { dispatcher.scheduler.advanceUntilIdle() }
         }
 
         suspend fun requireReview(rawSmsId: String, reason: String): String {
@@ -473,6 +602,7 @@ class ReviewListRefreshTest {
             amount: String?,
             last4: String?,
             family: MessageFamily = MessageFamily.PURCHASE,
+            status: ParseStatus = ParseStatus.SUCCESS,
         ) {
             val body = "body-$smsId"
             rawRepo.insertIfAbsent(
@@ -502,7 +632,7 @@ class ReviewListRefreshTest {
                     occurredAt = null,
                     bankNetworkType = null,
                     confidence = Confidence(1.0),
-                    parseStatus = ParseStatus.SUCCESS,
+                    parseStatus = status,
                 ),
             )
         }

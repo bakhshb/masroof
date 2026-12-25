@@ -492,6 +492,15 @@
 <string name="review_reason_user_ignored_transaction">Ignored from transaction details</string>
     <string name="review_load_error">Could not load review queue</string>
     <string name="review_resolved">Resolved successfully</string>
+    <string name="review_correct_action">Correct amount or merchant</string>
+    <string name="review_correct_amount_action">Correct amount</string>
+    <string name="review_correct_title">Correct message</string>
+    <string name="review_correct_amount">Amount (%1$s)</string>
+    <string name="review_correct_merchant">Merchant</string>
+    <string name="review_correct_amount_invalid">Enter an amount above zero</string>
+    <string name="review_corrected">Correction saved and transaction recorded</string>
+    <string name="review_correction_pending">Correction saved. The transaction still needs review</string>
+    <string name="review_correction_incomplete">Correction saved, but recording did not finish. Masroof will try again automatically</string>
     <string name="review_restored">Message restored successfully</string>
     <string name="review_restored_pending">Restored. The message is now in the review list</string>
     <string name="review_restored_type_kept">Restored with its current type; change the type from the transaction</string>
