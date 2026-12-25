@@ -25,12 +25,7 @@ import com.baraa.masroof.testsupport.EmptyFinancialTransactionRepository
 class RoomCardRegistryRepositoryTest {
     @Test fun configuringSupplementaryUsesParentFacilityWithoutChangingParentOrSiblings() = runBlocking {
         val bank = Bank.BANK_ALJAZIRA
-        seedCard("1111", CardRole.PRIMARY)
-        seedCard("2222", CardRole.STANDALONE)
-        repository.configure(CardReference(bank, "2222"), com.baraa.masroof.domain.model.CardConfiguration(null, CardType.CREDIT, CardRole.SUPPLEMENTARY, "1111"))
-        seedCard("3333", CardRole.STANDALONE)
-        markLegacyDebit("3333")
-        database.cardRegistryDao().updateLinkedAccount(bank.id, "3333", bank.id, "3001")
+        seedLegacyDebitBesideCreditFacility(bank)
         val others = repository.listAll().filter { it.last4 != "3333" }
         repository.configure(CardReference(bank, "3333"), com.baraa.masroof.domain.model.CardConfiguration(
             com.baraa.masroof.domain.model.CardNetwork.VISA, CardType.CREDIT, CardRole.SUPPLEMENTARY, "1111"))
@@ -106,12 +101,7 @@ class RoomCardRegistryRepositoryTest {
 
     @Test fun correctingLegacyDebitToVisaCreditPreservesOtherCardsAndTransactions() = runBlocking {
         val bank = Bank.BANK_ALJAZIRA
-        seedCard("1111", CardRole.PRIMARY)
-        seedCard("2222", CardRole.STANDALONE)
-        repository.configure(CardReference(bank, "2222"), com.baraa.masroof.domain.model.CardConfiguration(null, CardType.CREDIT, CardRole.SUPPLEMENTARY, "1111"))
-        seedCard("3333", CardRole.STANDALONE)
-        markLegacyDebit("3333")
-        database.cardRegistryDao().updateLinkedAccount(bank.id, "3333", bank.id, "3001")
+        seedLegacyDebitBesideCreditFacility(bank)
         val others = repository.listAll().filter { it.last4 != "3333" }
         val tx = com.baraa.masroof.data.room.entity.FinancialTransactionEntity("preserved-tx", "EXPENSE", "42.00", "SAR", 1000,
             "original-container", null, "TEST", null, null)
@@ -212,6 +202,16 @@ class RoomCardRegistryRepositoryTest {
     }
 
     /** A debit row written before card setup validated network and account together. */
+    /** Primary 1111 with supplementary 2222, and 3333 stored as an old debit card linked to account 3001. */
+    private suspend fun seedLegacyDebitBesideCreditFacility(bank: Bank) {
+        seedCard("1111", CardRole.PRIMARY)
+        seedCard("2222", CardRole.STANDALONE)
+        repository.configure(CardReference(bank, "2222"), com.baraa.masroof.domain.model.CardConfiguration(null, CardType.CREDIT, CardRole.SUPPLEMENTARY, "1111"))
+        seedCard("3333", CardRole.STANDALONE)
+        markLegacyDebit("3333")
+        database.cardRegistryDao().updateLinkedAccount(bank.id, "3333", bank.id, "3001")
+    }
+
     private suspend fun markLegacyDebit(last4: String) {
         database.cardRegistryDao().updateCardType(Bank.BANK_ALJAZIRA.id, last4, CardType.DEBIT.name)
         database.cardRegistryDao().updateCardNetwork(Bank.BANK_ALJAZIRA.id, last4, "MADA")

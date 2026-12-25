@@ -27,6 +27,16 @@ fun interface PendingExchangeRateEnricher {
  */
 fun interface ExchangeRateEnrichmentScheduler {
     fun schedule()
+
+    /** For message processing: the financial outcome is already saved, and the next run picks up what this one missed. */
+    fun scheduleBestEffort() {
+        try {
+            schedule()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
+    }
 }
 
 /**

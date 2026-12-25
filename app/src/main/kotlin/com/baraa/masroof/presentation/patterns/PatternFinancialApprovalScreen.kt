@@ -64,10 +64,7 @@ internal fun PatternFinancialApprovalScreen(workflow: MessagePatternsWorkflow, g
         if (busy) return
         busy = true; failed = false
         scope.launch {
-            try { action() }
-            catch (e: CancellationException) { throw e }
-            catch (caught: Exception) { workflow.reportFailure("PatternFinancialApprovalScreen", caught); failed = true }
-            finally { busy = false }
+            try { workflow.attempt("PatternFinancialApprovalScreen", { failed = true }, action) } finally { busy = false }
         }
     }
     suspend fun loadOptions() {
@@ -84,10 +81,7 @@ internal fun PatternFinancialApprovalScreen(workflow: MessagePatternsWorkflow, g
         prefilled = true
     }
     LaunchedEffect(workflow, pattern.bankId) {
-        try { loadOptions() }
-        catch (e: CancellationException) { throw e }
-        catch (caught: Exception) { workflow.reportFailure("PatternFinancialApprovalScreen", caught); failed = true }
-        finally { loading = false }
+        try { workflow.attempt("PatternFinancialApprovalScreen", { failed = true }) { loadOptions() } } finally { loading = false }
     }
     // Validation is read-only. Every edit invalidates the preview before Save can be used.
     LaunchedEffect(inputs) {

@@ -596,15 +596,7 @@ class DatabaseRestoreRecoveryTest {
 
         DatabaseRestoreRecovery.recover(context)
 
-        assertEquals("wal-bytes", File(live.path + "-wal").readText())
-        assertEquals("shm-bytes", File(live.path + "-shm").readText())
-        File(live.path + "-wal").delete()
-        File(live.path + "-shm").delete()
-        assertEquals("original", readMarker(live))
-        assertFalse(onboarding().getBoolean("onboarding_completed", true))
-        assertEquals(6, maintenance().getInt(MaintenancePreferences.KEY_LAST_REPARSED_SCHEMA_VERSION, -1))
-        assertFalse(journal().exists())
-        assertFalse(rollback.exists())
+        assertOriginalRestored(rollback)
     }
 
     @Test
@@ -972,6 +964,12 @@ class DatabaseRestoreRecoveryTest {
             DatabaseRestoreRecovery.recover(context)
         }
 
+        assertOriginalRestored(rollback)
+        assertFalse(File(live.path + ".prefs-original").exists())
+        assertFalse(File(live.path + ".prefs-incoming").exists())
+    }
+
+    private fun assertOriginalRestored(rollback: File) {
         assertEquals("wal-bytes", File(live.path + "-wal").readText())
         assertEquals("shm-bytes", File(live.path + "-shm").readText())
         File(live.path + "-wal").delete()
@@ -981,8 +979,6 @@ class DatabaseRestoreRecoveryTest {
         assertEquals(6, maintenance().getInt(MaintenancePreferences.KEY_LAST_REPARSED_SCHEMA_VERSION, -1))
         assertFalse(journal().exists())
         assertFalse(rollback.exists())
-        assertFalse(File(live.path + ".prefs-original").exists())
-        assertFalse(File(live.path + ".prefs-incoming").exists())
     }
 
     private fun resumeOriginalRollback(stopAfter: DatabaseRestoreRecovery.OriginalRestoreStep) {
@@ -1016,15 +1012,7 @@ class DatabaseRestoreRecoveryTest {
 
         DatabaseRestoreRecovery.recover(context)
 
-        assertEquals("wal-bytes", File(live.path + "-wal").readText())
-        assertEquals("shm-bytes", File(live.path + "-shm").readText())
-        File(live.path + "-wal").delete()
-        File(live.path + "-shm").delete()
-        assertEquals("original", readMarker(live))
-        assertFalse(onboarding().getBoolean("onboarding_completed", true))
-        assertEquals(6, maintenance().getInt(MaintenancePreferences.KEY_LAST_REPARSED_SCHEMA_VERSION, -1))
-        assertFalse(journal().exists())
-        assertFalse(rollback.exists())
+        assertOriginalRestored(rollback)
         assertFalse(File(rollback.path + "-wal").exists())
         assertFalse(File(rollback.path + "-shm").exists())
     }

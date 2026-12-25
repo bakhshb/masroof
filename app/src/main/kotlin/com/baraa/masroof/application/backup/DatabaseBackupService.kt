@@ -482,40 +482,30 @@ class DatabaseBackupService(
         }
     }
 
-    private fun beginExclusiveTransaction(raw: SQLiteDatabase): Boolean {
-        return try {
-            raw.beginTransaction()
-            true
-        } catch (error: android.database.sqlite.SQLiteException) {
-            val message = error.message.orEmpty()
-            if (!message.contains("locked", ignoreCase = true) &&
-                !message.contains("busy", ignoreCase = true)
-            ) {
-                throw error
-            }
-            false
+    private fun beginExclusiveTransaction(raw: SQLiteDatabase): Boolean = falseWhenBusy {
+        raw.beginTransaction()
+        true
+    }
+
+    private fun checkpointFully(raw: SQLiteDatabase): Boolean = falseWhenBusy {
+        raw.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { cursor ->
+            if (!cursor.moveToFirst()) return false
+            val busy = cursor.getInt(0)
+            val log = cursor.getInt(1)
+            val checkpointed = cursor.getInt(2)
+            busy == 0 && log == checkpointed
         }
     }
 
-    private fun checkpointFully(raw: SQLiteDatabase): Boolean {
-        return try {
-            raw.rawQuery("PRAGMA wal_checkpoint(TRUNCATE)", null).use { cursor ->
-                if (!cursor.moveToFirst()) return false
-                val busy = cursor.getInt(0)
-                val log = cursor.getInt(1)
-                val checkpointed = cursor.getInt(2)
-                busy == 0 && log == checkpointed
-            }
+    /** Another connection holding the database is a reason to try again; any other SQLite error is thrown. */
+    private inline fun falseWhenBusy(attempt: () -> Boolean): Boolean =
+        try {
+            attempt()
         } catch (error: android.database.sqlite.SQLiteException) {
             val message = error.message.orEmpty()
-            if (!message.contains("locked", ignoreCase = true) &&
-                !message.contains("busy", ignoreCase = true)
-            ) {
-                throw error
-            }
+            if (!message.contains("locked", ignoreCase = true) && !message.contains("busy", ignoreCase = true)) throw error
             false
         }
-    }
 
     private fun makeSnapshotSidecarFree(destination: File) {
         val raw = openSnapshotConnection(destination.path)
