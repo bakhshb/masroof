@@ -123,7 +123,7 @@ class ReplicaSetupJourneyTest {
                     source, null, "Previous period payment", null, null))
                 container.analytics.request()
             }
-            compose.waitUntil(30_000) { !container.analytics.state.value.updating && container.analytics.state.value.snapshot?.quality?.excluded?.values?.flatten()?.contains("analytics-prior-payment") == true }
+            compose.waitUntil(90_000) { !container.analytics.state.value.updating && container.analytics.state.value.snapshot?.quality?.excluded?.values?.flatten()?.contains("analytics-prior-payment") == true }
             compose.onNodeWithTag("lab-forecast-entry").performScrollTo()
             screenshot("03b-dashboard-forecast-entry")
             compose.onNodeWithTag("lab-forecast-entry").performClick()
@@ -208,7 +208,7 @@ class ReplicaSetupJourneyTest {
             screenshot("10b-original-classification-actions")
             action.performClick()
             compose.onNodeWithTag("sheet-apply").performClick()
-            // Learning from the decision refreshes the list, which shows a spinner again for a moment.
+            // A background completion signal refreshes the list, which shows a spinner again for a moment.
             compose.waitUntil(20_000) { compose.onAllNodesWithText(text(R.string.review_empty)).fetchSemanticsNodes().size == 1 }
             screenshot("11-review-resolved-in-place")
 

@@ -662,7 +662,7 @@ class AnalyticsJourneyTest {
                 compose.waitUntil(10_000) { compose.onAllNodesWithText(text(R.string.lab_analysis_updating, "en")).fetchSemanticsNodes().isNotEmpty() }
                 compose.onNodeWithTag("spending-observations").assertExists()
                 assertEquals(scrolled, position(), 0f)
-                compose.onNodeWithTag("spending-observation-chart-observed-0").performClick()
+                compose.onNodeWithTag("spending-observation-chart-observed-0").performScrollTo().performClick()
                 compose.onNodeWithText(text(R.string.lab_analysis_transaction_missing, "en")).assertDoesNotExist()
                 compose.onNodeWithTag("analysis-transactions").assertExists()
                 compose.onNodeWithContentDescription(text(R.string.lab_analysis_back, "en")).performClick()
