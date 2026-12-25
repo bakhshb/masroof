@@ -75,7 +75,7 @@ internal fun PatternFinancialApprovalScreen(workflow: MessagePatternsWorkflow, g
         // A built-in link is always the user's explicit choice: only a previously approved one is shown again.
         accountId = accountId ?: accounts.singleOrNull { it.last4 == pattern.approval?.accountLast4 }?.id
             ?: accounts.singleOrNull()?.takeIf { !builtIn && "card" !in pattern.fields }?.id
-        cardId = cards.singleOrNull { it.last4 == pattern.approval?.cardLast4 }?.id
+        cardId = cardId ?: cards.singleOrNull { it.last4 == pattern.approval?.cardLast4 }?.id
             ?: cards.singleOrNull()?.takeIf { !builtIn && "card" in pattern.fields }?.id
         if (typedBody.isBlank()) exampleId = examples.firstOrNull()?.reviewId
         prefilled = true
