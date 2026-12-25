@@ -67,7 +67,6 @@
     <string name="settings_account_type_current">Current account</string>
     <string name="settings_account_type_savings">Savings account</string>
     <string name="settings_account_type_wallet">Wallet</string>
-    <string name="settings_action_cancel">Cancel</string>
     <string name="settings_card_network_title">Card network</string>
     <string name="settings_card_role_title">Card role</string>
     <string name="settings_card_role_primary">Primary</string>
@@ -309,7 +308,6 @@
     <string name="dashboard_account_item">Account ···%1$s</string>
     <string name="dashboard_expense_details_title">Outflow details</string>
     <string name="dashboard_income_details_title">Inflow details</string>
-    <string name="dashboard_flow_detail_back">Back</string>
 <string name="dashboard_flow_detail_breakdown_title">Breakdown</string>
     <string name="dashboard_flow_detail_expense_total_hint">Excludes transfers between your accounts below</string>
     <string name="dashboard_flow_detail_income_total_hint">Excludes transfers between your accounts below</string>
@@ -371,7 +369,6 @@
     <string name="settings_commitment_due_date_none">No due date</string>
     <string name="settings_commitment_due_date_clear">Clear due date</string>
     <string name="settings_commitment_enable">Enable</string>
-    <string name="settings_commitment_delete">Delete</string>
     <string name="settings_commitment_delete_confirm_title">Delete commitment?</string>
     <string name="settings_commitment_delete_confirm_body">This permanently removes the commitment. The original transaction is not affected.</string>
     <string name="settings_commitment_save">Save changes</string>
@@ -438,7 +435,6 @@
     <string name="transaction_share_count">Count</string>
     <string name="transaction_share_total">Total</string>
     <string name="transaction_reclassify_sheet_title">Choose new category</string>
-    <string name="transaction_reclassify_sheet_save">Save</string>
     <string name="transaction_reclassify_current_badge">Current</string>
     <string name="transaction_reclassify_preview">From %1$s to %2$s</string>
     <string name="transaction_reclassify_confirm_title">Confirm category change</string>
@@ -484,7 +480,6 @@
     <string name="txn_type_unknown">Unknown</string>
     <string name="review_title">Review</string>
     <string name="review_detail_title">Review details</string>
-    <string name="review_back">Back</string>
     <string name="review_count">%1$d transaction(s) need review</string>
     <string name="review_empty">You’re all caught up</string>
     <string name="review_ignored_empty">No ignored or non-financial messages.</string>

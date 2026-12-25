@@ -19,7 +19,6 @@
     <string name="pattern_other_message">رسالة أخرى للتجربة</string>
     <string name="pattern_test">تجربة النمط</string>
     <string name="pattern_no_match">الرسالة لا تطابق النمط. لم تتغير البيانات.</string>
-    <string name="pattern_save">حفظ</string>
     <string-array name="pattern_operations"><item>شراء</item><item>حوالة واردة</item><item>حوالة صادرة</item><item>سداد فاتورة</item><item>سداد بطاقة</item><item>استرداد</item><item>سحب نقدي</item><item>رسوم</item><item>قسط تمويل</item></string-array>
     <string-array name="pattern_field_keys"><item>amount</item><item>merchant</item><item>card</item><item>occurred_at</item><item>available_balance</item><item>counterparty</item><item>source_account</item><item>destination_account</item><item>counterparty_bank</item><item>reference</item><item>biller</item><item>account_reference</item><item>funding_reference</item><item>biller_code</item><item>outstanding_balance</item><item>international_fee</item><item>foreign_amount</item></string-array>
     <string-array name="pattern_field_names"><item>مبلغ العملية</item><item>التاجر</item><item>البطاقة</item><item>تاريخ ووقت العملية</item><item>الرصيد المتاح</item><item>الطرف الآخر</item><item>حساب المصدر</item><item>حساب الوجهة</item><item>بنك الطرف الآخر</item><item>المرجع</item><item>المفوتر</item><item>مرجع الحساب</item><item>مرجع وسيلة الشحن</item><item>رقم المفوتر</item><item>المبلغ المستحق</item><item>رسوم العمليات الدولية</item><item>المبلغ بالعملة الأجنبية</item></string-array>

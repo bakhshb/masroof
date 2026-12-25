@@ -189,7 +189,7 @@ private fun statusRes(state: AnalysisUiState): Pair<Int, Int?> {
         val leave = { if (settingsEntry) onBack() else settings = false }
         // The form copies the stored values once, so it waits for them: after process death it can open first.
         if (state.preferencesLoaded) Preferences(workflow, state, leave)
-        else MasroofSecondaryScaffold(stringResource(R.string.lab_analysis_settings), leave, stringResource(R.string.lab_analysis_back)) { modifier ->
+        else MasroofSecondaryScaffold(stringResource(R.string.lab_analysis_settings), leave, stringResource(R.string.settings_back)) { modifier ->
             Box(modifier, contentAlignment = androidx.compose.ui.Alignment.Center) { CircularProgressIndicator() }
         }
         return
@@ -205,7 +205,7 @@ private fun statusRes(state: AnalysisUiState): Pair<Int, Int?> {
             "merchants" -> R.string.analysis_merchants
             else -> R.string.analysis_performance_open
         }
-        MasroofSecondaryScaffold(stringResource(title), { detail = null }, stringResource(R.string.lab_analysis_back)) { modifier ->
+        MasroofSecondaryScaffold(stringResource(title), { detail = null }, stringResource(R.string.settings_back)) { modifier ->
             Column(modifier.verticalScroll(detailScroll), verticalArrangement = Arrangement.spacedBy(MasroofSpacing.sectionGap)) {
                 when (detail) {
                     "quality" -> state.snapshot?.let { AnalysisDataQuality(it, workflow, onOpenTransaction, onOpenReview, onRequestSmsPermission, onRescan) }
@@ -217,7 +217,7 @@ private fun statusRes(state: AnalysisUiState): Pair<Int, Int?> {
         return
     }
     MasroofSecondaryScaffold(stringResource(R.string.lab_analysis_title), onBack,
-        stringResource(R.string.lab_analysis_back), actions = {
+        stringResource(R.string.settings_back), actions = {
             IconButton(onClick = { settingsEntry = false; settings = true }, modifier = Modifier.testTag("lab-analysis-settings")) {
                 Icon(MasroofIcons.settings, stringResource(R.string.lab_analysis_settings), Modifier.size(com.baraa.masroof.ui.theme.MasroofIconSizes.appBarAction))
             }
@@ -348,7 +348,7 @@ private fun statusRes(state: AnalysisUiState): Pair<Int, Int?> {
     var saving by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> draft = draft.copy(phone = granted); denied = !granted }
     BackHandler(enabled = saving) { }
-    MasroofSecondaryScaffold(stringResource(R.string.lab_analysis_settings), { if (!saving) onBack() }, stringResource(R.string.lab_analysis_back)) { modifier ->
+    MasroofSecondaryScaffold(stringResource(R.string.lab_analysis_settings), { if (!saving) onBack() }, stringResource(R.string.settings_back)) { modifier ->
         Column(modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(MasroofSpacing.sectionGap)) {
             MasroofCard {
                 MasroofGuidanceLabel(stringResource(R.string.lab_analysis_budget_section), stringResource(R.string.lab_analysis_budget_hint), style = MaterialTheme.typography.titleSmall)
@@ -393,8 +393,8 @@ private fun statusRes(state: AnalysisUiState): Pair<Int, Int?> {
                         catch (_: Exception) { failed = true } finally { saving = false }
                     }
                 }
-            }, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.lab_analysis_save)) }
-            MasroofOutlinedButton(onClick = onBack, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.lab_analysis_cancel)) }
+            }, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.settings_save)) }
+            MasroofOutlinedButton(onClick = onBack, enabled = !saving, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.settings_cancel)) }
         }
     }
 }

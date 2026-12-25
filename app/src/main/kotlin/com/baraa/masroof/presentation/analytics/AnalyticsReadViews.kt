@@ -199,7 +199,7 @@ import java.time.ZoneId
 @Composable fun AnalysisEvidenceDetailFallback(loading: Boolean, onBack: () -> Unit) {
     MasroofScreenBackground {
         MasroofSecondaryScaffold(stringResource(R.string.transaction_detail_title), onBack,
-            stringResource(R.string.lab_analysis_back)) { modifier ->
+            stringResource(R.string.settings_back)) { modifier ->
             Column(modifier) {
                 if (loading) CircularProgressIndicator() else Text(stringResource(R.string.lab_analysis_transaction_missing))
             }

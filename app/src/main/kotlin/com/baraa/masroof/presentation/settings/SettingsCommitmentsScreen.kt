@@ -32,7 +32,7 @@ fun SettingsCommitmentsScreen(
         androidx.compose.material3.AlertDialog(onDismissRequest = { deleteTargetId = null },
             title = { Text(stringResource(R.string.settings_commitment_delete_confirm_title)) },
             text = { Text(stringResource(R.string.settings_commitment_delete_confirm_body)) },
-            confirmButton = { com.baraa.masroof.presentation.common.MasroofTextButton({ deleteTargetId = null; onDelete(target) }) { Text(stringResource(R.string.reference_delete)) } },
+            confirmButton = { com.baraa.masroof.presentation.common.MasroofTextButton({ deleteTargetId = null; onDelete(target) }) { Text(stringResource(R.string.registry_delete)) } },
             dismissButton = { com.baraa.masroof.presentation.common.MasroofTextButton({ deleteTargetId = null }) { Text(stringResource(R.string.settings_cancel)) } })
     }
     SettingsScrollScreen(stringResource(R.string.reference_manage_commitments), onBack) {
@@ -76,7 +76,7 @@ fun SettingsCommitmentsScreen(
                         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(MasroofSpacing.smallGap), verticalArrangement = Arrangement.spacedBy(MasroofSpacing.smallGap)) {
                             com.baraa.masroof.presentation.common.MasroofManagementAction(stringResource(R.string.reference_edit), { onOpenCommitment(commitment) })
                             com.baraa.masroof.presentation.common.MasroofManagementAction(stringResource(if (commitment.active) R.string.reference_pause else R.string.settings_commitment_enable), { onToggle(commitment) }, enabled = !state.savingCommitment)
-                            com.baraa.masroof.presentation.common.MasroofManagementAction(stringResource(R.string.reference_delete), { deleteTargetId = commitment.id }, enabled = !state.savingCommitment, danger = true)
+                            com.baraa.masroof.presentation.common.MasroofManagementAction(stringResource(R.string.registry_delete), { deleteTargetId = commitment.id }, enabled = !state.savingCommitment, danger = true)
                         }
                     }
 

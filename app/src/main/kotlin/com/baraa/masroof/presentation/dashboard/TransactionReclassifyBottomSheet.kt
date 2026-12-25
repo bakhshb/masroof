@@ -41,7 +41,7 @@ fun TransactionReclassifyBottomSheet(
     val canSave = selectedType != null && selectedType != currentType && !saving
     com.baraa.masroof.presentation.common.MasroofBottomSheet(
         title = stringResource(R.string.transaction_reclassify_sheet_title), onDismiss = onDismiss,
-        onApply = onSave, applyLabel = stringResource(R.string.transaction_reclassify_sheet_save),
+        onApply = onSave, applyLabel = stringResource(R.string.settings_save),
         canApply = canSave, busy = saving) {
             selectedType?.takeIf { it != currentType }?.let { pending ->
                 Text(

@@ -65,8 +65,8 @@ class PatternCurrentMessageJourneyTest {
             compose.onNodeWithTag(candidateTag(body, "2026-10-15 12:30")).performScrollTo().performClick()
             compose.onNodeWithTag("pattern-bind").performClick()
             compose.clickAr(R.string.pattern_preview)
-            compose.waitUntil(10_000) { compose.onAllNodesWithText(compose.ar(R.string.pattern_save)).fetchSemanticsNodes().isNotEmpty() }
-            compose.clickAr(R.string.pattern_save)
+            compose.waitUntil(10_000) { compose.onAllNodesWithText(compose.ar(R.string.settings_save)).fetchSemanticsNodes().isNotEmpty() }
+            compose.clickAr(R.string.settings_save)
             // From Review, saving opens the financial approval directly.
             compose.waitUntil(10_000) { compose.onAllNodesWithTag("pattern-financial-save").fetchSemanticsNodes().isNotEmpty() }
             assertTrue(c.storage.financialTransactionRepository.listAll().isEmpty())

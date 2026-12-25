@@ -250,7 +250,7 @@ fun TransactionDetailScreen(
     MasroofSecondaryScaffold(
         title = stringResource(R.string.transaction_detail_title),
         onBack = onBack,
-        backContentDescription = stringResource(R.string.review_back),
+        backContentDescription = stringResource(R.string.settings_back),
         actions = {
             ShareActionIcon(
                 enabled = true,

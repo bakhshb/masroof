@@ -7,7 +7,6 @@
     <string name="pattern_approval_account_question">Which account does this movement use?</string>
     <string name="pattern_approval_confirmed_account">Your confirmed account</string>
     <string name="pattern_approval_add_account">Add account</string>
-    <string name="pattern_approval_cancel_account">Cancel</string>
     <string name="pattern_approval_reference_question">Does any number in the message identify your account?</string>
     <string name="pattern_approval_other_reference">No, the numbers identify the counterparty or funding reference</string>
     <string name="pattern_approval_other_reference_help">Use my selected account for this pattern. The other numbers do not identify my account.</string>

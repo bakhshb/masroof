@@ -147,7 +147,7 @@ internal fun ReviewListScreen(
     MasroofSecondaryScaffold(
         title = stringResource(R.string.review_title),
         onBack = onBack,
-        backContentDescription = onBack?.let { stringResource(R.string.review_back) },
+        backContentDescription = onBack?.let { stringResource(R.string.settings_back) },
     ) { contentModifier ->
         Column(modifier = contentModifier.fillMaxSize()) {
             androidx.compose.foundation.layout.FlowRow(
@@ -369,7 +369,7 @@ internal fun ReviewDetailScreen(
     MasroofSecondaryScaffold(
         title = stringResource(R.string.review_detail_title),
         onBack = onBack,
-        backContentDescription = stringResource(R.string.review_back),
+        backContentDescription = stringResource(R.string.settings_back),
     ) { contentModifier ->
         Column(
             modifier = contentModifier

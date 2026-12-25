@@ -27,7 +27,7 @@ import com.baraa.masroof.ui.theme.MasroofSpacing
     val change = comparison?.changes?.firstOrNull { "change:${it.group.key}" == selection }
     val group = change?.group ?: (insights?.components.orEmpty() + insights?.merchants.orEmpty()).firstOrNull { it.key == selection }
     val title = observation?.merchant ?: group?.let { spendingGroupName(it) } ?: stringResource(R.string.transaction_detail_title)
-    MasroofSecondaryScaffold(title, onBack, stringResource(R.string.lab_analysis_back)) { modifier ->
+    MasroofSecondaryScaffold(title, onBack, stringResource(R.string.settings_back)) { modifier ->
         Column(modifier.testTag("analysis-transactions").verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(MasroofSpacing.sectionGap)) {
             if (snapshot != null && observation != null && !state.unavailable) {

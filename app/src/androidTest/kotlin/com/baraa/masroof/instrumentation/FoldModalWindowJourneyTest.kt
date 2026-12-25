@@ -180,7 +180,7 @@ class FoldModalWindowJourneyTest {
             compose.onNodeWithTag("sheet-actions").assertIsDisplayed()
             compose.onNodeWithTag("sheet-close").assertIsDisplayed()
             compose.onNodeWithTag("sheet-apply").assertIsDisplayed()
-            compose.onNodeWithText(text(R.string.sheet_cancel)).assertIsDisplayed()
+            compose.onNodeWithText(text(R.string.settings_cancel)).assertIsDisplayed()
         }
         capture("$kind-$language-$appearance-$profile")
     }

@@ -125,7 +125,7 @@ internal fun PatternTeachingScreen(
         else -> stringResource(R.string.teaching_sample_title)
     }
     MasroofSecondaryScaffold(stringResource(if (existingPattern == null) R.string.teaching_title else R.string.pattern_edit_title), ::back,
-        stringResource(R.string.review_back), actions = {
+        stringResource(R.string.settings_back), actions = {
             if (step == 1) MasroofTextButton(::buildPreview,
                 enabled = !busy && bindings.any { it.field == "amount" && !it.ignored }) {
                 Text(stringResource(R.string.pattern_preview))
@@ -207,7 +207,7 @@ internal fun PatternTeachingScreen(
                                     modifier = Modifier.weight(1f).testTag("pattern-bind")) { Text(stringResource(R.string.teaching_confirm_field)) }
                             }
                         }
-                        2 -> PatternTeachingAction(R.string.pattern_save, {
+                        2 -> PatternTeachingAction(R.string.settings_save, {
                             preview?.let { reviewed -> work { workflow.saveTeaching(reviewed); onSaved(reviewed, body.text) } }
                         }, !busy && preview != null)
                         3 -> PatternTeachingAction(R.string.pattern_test, {

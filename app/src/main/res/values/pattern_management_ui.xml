@@ -1,6 +1,5 @@
 <resources>
     <string name="pattern_edit_title">تعديل النمط</string>
-    <string name="pattern_delete">حذف</string>
     <string name="pattern_delete_title">حذف النمط؟</string>
     <string name="pattern_delete_help">سيحذف بكل إصداراته. العمليات المسجلة ستبقى.</string>
     <string name="pattern_delete_copy">نسخ اسم النمط</string>

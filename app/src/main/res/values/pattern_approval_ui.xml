@@ -7,7 +7,6 @@
     <string name="pattern_approval_account_question">إلى أي حساب تسجل الحركة؟</string>
     <string name="pattern_approval_confirmed_account">حسابك المؤكد</string>
     <string name="pattern_approval_add_account">إضافة حساب</string>
-    <string name="pattern_approval_cancel_account">إلغاء</string>
     <string name="pattern_approval_reference_question">هل يوجد رقم يحدد حسابك في الرسالة؟</string>
     <string name="pattern_approval_other_reference">لا، الأرقام تخص الطرف الآخر أو مرجع التمويل</string>
     <string name="pattern_approval_other_reference_help">استخدم حسابي المختار لهذا النمط. الأرقام الأخرى لا تحدد حسابي.</string>

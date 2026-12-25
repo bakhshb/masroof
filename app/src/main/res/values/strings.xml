@@ -72,7 +72,6 @@
     <string name="settings_account_type_current">حساب جاري</string>
     <string name="settings_account_type_savings">حساب توفير</string>
     <string name="settings_account_type_wallet">محفظة</string>
-    <string name="settings_action_cancel">إلغاء</string>
     <string name="settings_card_network_title">شبكة البطاقة</string>
     <string name="settings_card_role_title">دور البطاقة</string>
     <string name="settings_card_role_primary">أساسية</string>
@@ -315,7 +314,6 @@
     <string name="dashboard_account_item">حساب ···%1$s</string>
     <string name="dashboard_expense_details_title">تفاصيل الصادر</string>
     <string name="dashboard_income_details_title">تفاصيل الوارد</string>
-    <string name="dashboard_flow_detail_back">رجوع</string>
 <string name="dashboard_flow_detail_breakdown_title">تفصيل البنود</string>
     <string name="dashboard_flow_detail_expense_total_hint">لا يشمل التحويل بين حساباتك أدناه</string>
     <string name="dashboard_flow_detail_income_total_hint">لا يشمل التحويل بين حساباتك أدناه</string>
@@ -377,7 +375,6 @@
     <string name="settings_commitment_due_date_none">بدون تاريخ استحقاق</string>
     <string name="settings_commitment_due_date_clear">مسح تاريخ الاستحقاق</string>
     <string name="settings_commitment_enable">تفعيل</string>
-    <string name="settings_commitment_delete">حذف</string>
     <string name="settings_commitment_delete_confirm_title">حذف الالتزام؟</string>
     <string name="settings_commitment_delete_confirm_body">سيتم حذف الالتزام نهائيا. لن تتأثر الحركة الأصلية.</string>
     <string name="settings_commitment_save">حفظ التعديل</string>
@@ -446,7 +443,6 @@
     <string name="transaction_share_count">العدد</string>
     <string name="transaction_share_total">المجموع</string>
     <string name="transaction_reclassify_sheet_title">اختر التصنيف الجديد</string>
-    <string name="transaction_reclassify_sheet_save">حفظ</string>
     <string name="transaction_reclassify_current_badge">الحالي</string>
     <string name="transaction_reclassify_preview">من %1$s إلى %2$s</string>
     <string name="transaction_reclassify_confirm_title">تأكيد تغيير التصنيف</string>
@@ -492,7 +488,6 @@
 
     <string name="review_title">المراجعة</string>
     <string name="review_detail_title">تفاصيل المراجعة</string>
-    <string name="review_back">رجوع</string>
     <string name="review_count">%1$d حركة تحتاج مراجعة</string>
     <string name="review_empty">كل شيء تمت مراجعته</string>
     <string name="review_ignored_empty">لا توجد حركات متجاهلة أو غير مالية.</string>

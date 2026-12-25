@@ -13,7 +13,7 @@ internal fun ReviewTypeSheet(busy: Boolean, onDismiss: () -> Unit, onSave: (Fina
     var selected by remember { mutableStateOf<FinancialTransactionType?>(null) }
     MasroofBottomSheet(
         title = stringResource(R.string.teaching_correct_type), onDismiss = onDismiss,
-        onApply = { selected?.let(onSave) }, applyLabel = stringResource(R.string.transaction_reclassify_sheet_save),
+        onApply = { selected?.let(onSave) }, applyLabel = stringResource(R.string.settings_save),
         canApply = selected != null, busy = busy,
     ) {
         error?.let { MasroofText(it, color = MaterialTheme.colorScheme.error) }
