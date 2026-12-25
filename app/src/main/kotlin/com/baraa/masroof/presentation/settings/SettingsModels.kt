@@ -130,6 +130,9 @@ data class LinkedTransactionUi(
     val occurredOn: LocalDate,
 )
 
+/** Also written in `settings_export_passphrase_short`. */
+private const val ADVISED_PASSPHRASE_LENGTH = 12
+
 data class SettingsUiState(
     val loading: Boolean = true,
     val followedCards: List<ManagedCardUi> = emptyList(),
@@ -189,6 +192,8 @@ data class SettingsUiState(
     val stopConfirmAccountTarget: ManagedAccountUi? get() = (stopTrackingTarget as? StopTrackingTarget.Account)?.account
     val stopConfirmLoanTarget: ManagedLoanUi? get() = (stopTrackingTarget as? StopTrackingTarget.Loan)?.loan
 
+    /** Only warns: a leaked backup file can be guessed at offline, but the choice stays the user's. */
+    val exportPassphraseIsShort: Boolean get() = exportPassphrase.length in 1 until ADVISED_PASSPHRASE_LENGTH
 }
 
 enum class LogMessage {

@@ -103,6 +103,22 @@ class DatabaseBackupEncryptionTest {
         }
     }
 
+    /** A new file is written with the production count; an older one opens with the count written in it. */
+    @Test
+    fun export_uses600000Rounds_andAFileWith210000StillOpens() = runBlocking {
+        val live = openDatabase()
+        try {
+            insertProbe(live)
+            val app = service(live, kdfIterations = BackupEnvelope.DEFAULT_ITERATIONS)
+            for ((exporter, rounds) in listOf(app to 600_000, service(live, kdfIterations = 210_000) to 210_000)) {
+                val file = File(context.cacheDir, "rounds-$rounds.masroof")
+                assertTrue(exporter.exportTo(Uri.fromFile(file), passphrase.copyOf()).isSuccess)
+                assertEquals(rounds, readIterations(file.readBytes()))
+                assertEquals(BackupVerificationOutcome.VERIFIED, app.verify(Uri.fromFile(file), passphrase.copyOf()))
+            }
+        } finally { live.close() }
+    }
+
     @Test
     fun export_overALargerOldFile_canBeOpened() = runBlocking {
         val live = openDatabase()
@@ -586,6 +602,7 @@ class DatabaseBackupEncryptionTest {
         logs: AppLog = NoOpAppLog,
         closeDatabase: () -> Unit = { error("live database must stay open") },
         archiveLimits: BackupArchiveLimits = BackupArchiveLimits.PRODUCTION,
+        kdfIterations: Int = TEST_KDF_ITERATIONS,
     ) = DatabaseBackupService(
         appContext = context,
         database = database,
@@ -594,7 +611,7 @@ class DatabaseBackupEncryptionTest {
         appLogService = logs,
         clockEpochMillis = { 1_700_000_000_000L },
         restartProcess = { error("unexpected restart") },
-        kdfIterations = TEST_KDF_ITERATIONS,
+        kdfIterations = kdfIterations,
         archiveLimits = archiveLimits,
     )
 

@@ -34,7 +34,7 @@ import javax.crypto.spec.SecretKeySpec
  * This type does not log them.
  */
 object BackupEnvelope {
-    const val DEFAULT_ITERATIONS: Int = 210_000
+    const val DEFAULT_ITERATIONS: Int = 600_000
     const val MAX_ITERATIONS: Int = 1_000_000
     const val HEADER_SIZE: Int = 42
     const val PEEK_MARK: Int = HEADER_SIZE + 16

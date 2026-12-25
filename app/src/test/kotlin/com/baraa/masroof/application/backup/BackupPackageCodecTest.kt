@@ -118,7 +118,6 @@ class BackupPackageCodecTest {
         assertTrue(accepted(BackupPackageFormat.FORMAT_VERSION, MasroofDatabase.VERSION))
         assertFalse(accepted(BackupPackageFormat.FORMAT_VERSION + 1, MasroofDatabase.VERSION))
         assertFalse(accepted(0, MasroofDatabase.VERSION))
-        assertTrue(BackupEnvelope.DEFAULT_ITERATIONS >= 100_000)
     }
 
     @Test
