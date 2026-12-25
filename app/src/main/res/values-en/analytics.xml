@@ -115,7 +115,7 @@
     <string name="lab_analysis_quality_open_review">Open review queue</string>
     <string name="lab_analysis_quality_permission">SMS permission is unavailable; new transactions may be missing.</string>
     <string name="lab_analysis_quality_permission_action">Allow SMS access</string>
-    <string name="lab_analysis_quality_retry">Some messages have incomplete financial processing. Analysis alerts are paused until processing completes.</string>
+    <string name="lab_analysis_quality_retry">Some messages have incomplete financial processing. Budget alerts are paused until processing completes.</string>
     <string name="lab_analysis_quality_retry_action">Rescan and update</string>
     <string name="lab_analysis_quality_import">History import is incomplete; only available transactions are shown.</string>
     <string name="lab_analysis_quality_gaps">There are known coverage gaps. An uncovered day is not treated as zero spending.</string>
