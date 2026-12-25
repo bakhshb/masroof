@@ -18,10 +18,10 @@ Design serves the feature. A design rule never blocks a correctness fix, delays 
 How code is written, tested, reviewed and delivered is in the code skill (`.claude/skills/code/SKILL.md` at the workspace root): read it first. Here is only what is particular to Masroof:
 - Ask the owner before implementing any change to numbers or behavior he sees, and any schema or backup-format change.
 - Describe a new screen's layout in the plan using existing components; make a design mock-up only when the owner asks for one.
-- The quick tests: `./gradlew testDebugUnitTest :bank-engine:test :finance-core:test :ml-assist:test :ledger:test :dashboard-core:test detekt`.
+- The quick tests: `./gradlew testDebugUnitTest :bank-engine:test :finance-core:test :ml-assist:test :ledger:test :dashboard-core:test lintDebug detekt :app:assembleRelease`, and the script tests the `android-version` job of `.github/workflows/ci.yml` runs.
 - The long test: the device tests, `python3 scripts/local_device_tests.py run` on the final commit before the pull request is opened, then `report` after the push (`docs/CI.md`). Put small changes together in one pull request, so the run happens once.
 - The pull request is ready for the owner when CI and the `device-tests` status are green. No rebases.
-- A change also deletes the fixtures and string resources it makes obsolete, and updates `docs/` when a rule or module changes. Every removed test has a named replacement, or the behavior it covered was removed.
+- Obsolete fixtures and string resources go too. Every removed test has a named replacement, or the behavior it covered was removed.
 - The review also checks money correctness, data loss, privacy and logging, layer boundaries, and schema and identity rules, against this file. A concurrency change is reviewed at `high`, like money and schema.
 
 Patterns ship in the app (`app/src/main/assets/bank-patterns/`); ask the owner before adding a remote pattern download. Wiring stays manual; no DI library unless the owner asks.
