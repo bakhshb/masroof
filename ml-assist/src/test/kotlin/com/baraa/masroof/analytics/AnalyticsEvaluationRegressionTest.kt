@@ -18,7 +18,6 @@ class AnalyticsEvaluationRegressionTest {
         assertTrue(result.baseline.errors.getValue(1).size > result.baseline.errors.getValue(7).size)
         assertEquals(listOf(1, 7, 14, 28), result.evaluations.map { it.horizon })
         assertTrue(result.evaluations.all { it.mae == 0L && it.bias == 0L && it.count >= 8 })
-        assertNull(result.lower); assertNull(result.upper)
         assertEquals(50000L, result.wholeDaysLower); assertEquals(50000L, result.wholeDaysUpper)
         val largerToday = forecast(data(120, { if (it == 120) 100000 else 10000 }), 120)
         assertEquals(result.wholeDaysLower, largerToday.wholeDaysLower)

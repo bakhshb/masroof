@@ -159,7 +159,7 @@ class AnalyticsPersistenceTest {
         assertFalse(AnalysisAlertPolicy.eligibleForPhone(row, s, prefs, s.issuedAt + 7 * HOUR))
     }
     @Test fun refundsMayMakeNetActualsAndForecastsNegativeWithoutCreatingNegativeDomainMoney() {
-        val s = snapshot().copy(actual = -5000, remaining = 100, total = -4900, lower = -5000, upper = -4800)
+        val s = snapshot().copy(actual = -5000, remaining = 100, total = -4900, lower = -5000, upper = -4800, budgetLower = null)
         val row = AnalysisSnapshotRow("refund", s.sourceHash, s.issuedAt, AnalyticsJson.format.encodeToString(s))
         AnalyticsBackup.validate(AnalyticsJson.format.encodeToString(AnalyticsArchive(snapshots = listOf(row))))
         assertEquals("-50.00", analysisAmount(s.actual).amount.toPlainString())
@@ -255,6 +255,6 @@ class AnalyticsPersistenceTest {
     companion object {
         private const val HOUR = 3600_000L
         fun snapshot(at: Long = 1) = AnalysisSnapshot(0, 30, at, "a".repeat(64), "READY", "WEEKDAY_MEDIAN", 100,
-            20000, 20100, 18000, 22000, emptyList(), AnalysisQuality(20, emptyMap(), emptyList(), 90, true, 0, false), emptyList(), emptyList(), 3)
+            20000, 20100, null, null, emptyList(), AnalysisQuality(20, emptyMap(), emptyList(), 90, true, 0, false), emptyList(), emptyList(), 3, budgetLower = 18000)
     }
 }

@@ -85,4 +85,14 @@ class AnalysisLifecyclePolicyTest {
         assertEquals(0,ForecastPerformancePolicy.evaluate(listOf(comparison(0).copy(originDay=null))).periods)
     }
 
+
+    @Test fun theForecastTabSaysWhenThePurchaseLimitIsPassedOrExpectedToBe() {
+        fun line(actual: Long, budgetLower: Long?) = com.baraa.masroof.presentation.analytics.budgetLineRes(AnalysisAlertPolicy.budgetStatus(
+            AnalysisSnapshot(0, 30, 0, "", "READY", "WEEKDAY_MEDIAN", actual, 0, actual, null, null, emptyList(),
+                AnalysisQuality(1, emptyMap(), emptyList(), 60, true, 0, false), emptyList(), emptyList(), 3, budgetLower = budgetLower), 1_000))
+        assertEquals(com.baraa.masroof.R.string.lab_analysis_actual_alert, line(1_001, null))
+        assertEquals(com.baraa.masroof.R.string.lab_analysis_budget_alert, line(500, 1_001))
+        assertEquals(com.baraa.masroof.R.string.lab_analysis_near, line(900, null))
+        assertNull(line(100, 200))
+    }
 }

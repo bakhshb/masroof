@@ -82,7 +82,7 @@ import java.time.LocalDate
                 s.remaining?.let { remaining -> Column(Modifier.weight(1f)) { Amount(stringResource(R.string.lab_analysis_remaining), remaining) } }
             }
             state.preferences.budget?.let { Amount(stringResource(R.string.lab_analysis_budget), it) }
-            if (workflow.budgetStatus() == "NEAR") Text(stringResource(R.string.lab_analysis_near), style = MaterialTheme.typography.bodySmall)
+            budgetLineRes(workflow.budgetStatus())?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
         }
     }
     val points = remember(s) { AnalysisPresentationBuilder.dailyBars(s) }
@@ -146,6 +146,14 @@ import java.time.LocalDate
     ForecastPerformanceDetails(state)
     state.snapshot?.let { ForecastEvaluationSummary(it) }
     PublishedForecastHistory(state)
+}
+
+/** The line under the purchase limit on the forecast tab, by [AnalyticsWorkflow.budgetStatus]; past it in the alerts' words. */
+internal fun budgetLineRes(status: String): Int? = when (status) {
+    "ACTUAL" -> R.string.lab_analysis_actual_alert
+    "EXPECTED" -> R.string.lab_analysis_budget_alert
+    "NEAR" -> R.string.lab_analysis_near
+    else -> null
 }
 
 private fun forecastMethodResource(method: ForecastMethod): Int = when (method) {

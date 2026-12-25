@@ -331,7 +331,7 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
         val futureDays = result.points.map { point -> AnalysisDay(point.day, null, Math.addExact(input.plannedTransfers[point.day] ?: 0,
             if (point.day == input.today) Math.addExact(todayFacts.net, (point.gross - todayFacts.gross).coerceAtLeast(0)) else point.gross)) }
         val snapshot = AnalysisSnapshot(input.start, input.end, at, input.fingerprint, result.status, result.method,
-            result.actual, remaining, total, result.lower, result.upper,
+            result.actual, remaining, total, lower = null, upper = null,
             input.clean.days.filter { it.day >= input.start }.map { AnalysisDay(it.day, it.net, null) } + futureDays,
             quality, suggested, (input.dues + estimates).nearestFirst(), input.completed,
             trainingFrom = if (result.method == AnalyticsVersion.MODEL) result.model?.trainedFrom else result.baseline?.from,
@@ -522,16 +522,7 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
     fun commitmentsView(snapshot: AnalysisSnapshot) = AnalysisPresentationBuilder.commitments(snapshot, LocalDate.now(clock).toEpochDay())
 
     fun money(cents: Long): Money = Money(BigDecimal.valueOf(cents, 2), Currency.SAR)
-    fun budgetStatus(): String {
-        val s = state.value.snapshot ?: return "NONE"
-        val budget = state.value.preferences.budget ?: return "NONE"
-        return when {
-            s.actual > budget -> "ACTUAL"
-            s.lower != null && s.lower > budget -> "EXPECTED"
-            s.actual.toDouble() >= budget * .8 || (s.total ?: 0) >= budget -> "NEAR"
-            else -> "WITHIN"
-        }
-    }
+    fun budgetStatus(): String = state.value.snapshot?.let { AnalysisAlertPolicy.budgetStatus(it, state.value.preferences.budget) } ?: "NONE"
     fun editorDraft(candidate: AnalysisCandidate) = SettingsCommitmentsWorkflow.CommitmentEditorDraft(
         candidate.name, money(candidate.amount), LocalDate.ofEpochDay(candidate.latestDay),
         com.baraa.masroof.domain.model.CommitmentRecurrence.valueOf(candidate.cadence), LocalDate.ofEpochDay(candidate.nextDay))
