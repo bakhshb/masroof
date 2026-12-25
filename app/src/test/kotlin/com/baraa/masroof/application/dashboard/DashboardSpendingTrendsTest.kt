@@ -3,6 +3,7 @@ package com.baraa.masroof.application.dashboard
 import com.baraa.masroof.core.money.Currency
 import com.baraa.masroof.core.money.Money
 import com.baraa.masroof.domain.ids.FinancialContainerIdFactory
+import com.baraa.masroof.domain.model.AccountReference
 import com.baraa.masroof.domain.model.AccountRegistryEntry
 import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.domain.model.FinancialTransaction
@@ -248,17 +249,32 @@ class DashboardSpendingTrendsTest {
     }
 
     @Test
-    fun creditAttributionWinsOverAccountLink_whileItsSettlementStillCounts() {
+    fun accountChartAndTotalReadTheCardTypeTheSameWay() {
         val a = FinancialContainerIdFactory.accountId(bank, "1111")
-        val credit = transaction("credit", "100", a)
-        val refund = transaction("credit-refund", "20", null).copy(type = FinancialTransactionType.REFUND, destinationContainerId = a)
-        val settlement = transaction("settlement", "80", a).copy(type = FinancialTransactionType.CREDIT_CARD_PAYMENT)
-        val input = context(listOf(AccountRegistryEntry.forTest(bank, "1111")), listOf(credit, refund, settlement))
+        fun row(id: String, amount: String, source: String?) = transaction(id, amount, source).copy(linkedParsedEventIds = listOf("evt-$id"))
+        // No message names this card's type; the user registered it as credit.
+        val credit = row("credit", "100", a)
+        val refund = row("credit-refund", "20", null).copy(type = FinancialTransactionType.REFUND, destinationContainerId = a)
+        val settlement = row("settlement", "80", a).copy(type = FinancialTransactionType.CREDIT_CARD_PAYMENT)
+        // Typed by hand, so stored on a Mada card that is not confirmed in the registry.
+        val mada = row("mada", "35", FinancialContainerIdFactory.cardId(bank, "2210"))
+        val rows = listOf(credit, refund, settlement, mada)
+        val records = rows.map { tx ->
+            val record = debitRecord("evt-${tx.id}", MessageFamily.PURCHASE)
+            val event = record.event.copy(sourceAccountRef = AccountReference(bank, "1111"))
+            if (tx.id == "mada") record.copy(event = event)
+            else ParsedEventRecord(event.copy(cardRef = CardReference(bank, "3333")), ParsedEventDetails())
+        }
+        val input = context(listOf(AccountRegistryEntry.forTest(bank, "1111")), rows).copy(evidence = DashboardEvidence(records, emptyMap()),
+            debitCardScope = DebitCardScopeFactory.fromRegistry(listOf(CardRegistryEntry.forTest(bank, "3333", cardType = CardType.CREDIT)), records))
         val cards = CardsDashboardSection(CreditFacilitiesOverview(listOf(facility(row(bank, "3333"))), emptyList(), Currency.SAR),
-            listOf(credit, refund, settlement).associate { it.id to setOf("${bank.id}:3333") }, emptyMap())
-        val result = DashboardSpendingTrendsBuilder.build(input, AccountsDashboardProjection.build(input), cards)
-        assertEquals("80.00", result.accounts.totalSpending.amount.toPlainString())
-        assertEquals(setOf(settlement.id), result.accounts.transactionIdsByDate[date])
+            CardTransactionInvolvementResolver.buildIndex(rows, records), emptyMap())
+        val accounts = AccountsDashboardProjection.build(input)
+        val result = DashboardSpendingTrendsBuilder.build(input, accounts, cards)
+        assertEquals("115.00", result.accounts.totalSpending.amount.toPlainString())
+        assertEquals(Money.of("115", Currency.SAR), accounts.fleet.outflow.coreTotal)
+        assertEquals(Money.zero(Currency.SAR), accounts.fleet.inflow.accountRefunds)
+        assertEquals(setOf(settlement.id, mada.id), result.accounts.transactionIdsByDate[date])
         assertEquals("80.00", result.creditCards.totalSpending.amount.toPlainString())
         assertPartitions(result)
     }

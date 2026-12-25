@@ -188,8 +188,7 @@ class AccountFlowClassifierTest {
             sarEquivalents = emptyMap(),
         )
         val debitScope = scope.copy(
-            ownedDebitCardContainerIds = setOf(debitCardId),
-            debitCardLinkedAccountIds = mapOf(debitCardId to accountId),
+            cards = DebitCardScopeFacts(setOf(debitCardId), mapOf(debitCardId to accountId)),
         )
 
         assertEquals(
@@ -215,7 +214,7 @@ class AccountFlowClassifierTest {
             primaryCurrency = Currency.SAR,
             sarEquivalents = emptyMap(),
         )
-        val linkedOnly = scope.copy(debitCardLinkedAccountIds = mapOf(debitCardId to accountId))
+        val linkedOnly = scope.copy(cards = DebitCardScopeFacts(debitCardLinkedAccountIds = mapOf(debitCardId to accountId)))
 
         assertEquals(
             listOf(FlowAssignment.Income(FlowIncomeCategory.ACCOUNT_REFUND)),
@@ -296,8 +295,7 @@ class AccountFlowClassifierTest {
         val debitCard = "card:OTHER_BANK:2210"
         val refund = tx("foreign-card", FinancialTransactionType.REFUND, "20", dest = debitCard, linked = listOf("evt-foreign-card"))
         val linkedScope = scope.copy(
-            ownedDebitCardContainerIds = setOf(debitCard),
-            debitCardLinkedAccountIds = mapOf(debitCard to "account:OTHER_BANK:3001"),
+            cards = DebitCardScopeFacts(setOf(debitCard), mapOf(debitCard to "account:OTHER_BANK:3001")),
         )
         assertTrue(AccountFlowClassifier.classify(refund, linkedScope, emptyContext()).isEmpty())
     }

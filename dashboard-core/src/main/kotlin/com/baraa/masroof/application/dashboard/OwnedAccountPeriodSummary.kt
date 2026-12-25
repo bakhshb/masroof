@@ -20,7 +20,7 @@ object OwnedAccountPeriodSummaryCalculator {
         parsedRecords: List<ParsedEventRecord>,
         primaryCurrency: Currency,
         sarEquivalents: Map<String, Money>,
-        debitCardScope: DebitCardScopeFacts = DebitCardScopeFacts(emptySet(), emptyMap()),
+        debitCardScope: DebitCardScopeFacts = DebitCardScopeFacts(),
     ): List<OwnedAccountPeriodSummary> =
         ownedAccounts.map { account ->
             val containerId = FinancialContainerIdFactory.accountId(account.bank, account.maskedNumber)

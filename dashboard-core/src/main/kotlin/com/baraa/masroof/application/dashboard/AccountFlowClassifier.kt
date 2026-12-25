@@ -54,7 +54,7 @@ object AccountFlowClassifier {
         context: AccountFlowClassificationContext,
     ): List<FlowAssignment> {
         val assignments = assignmentsByType(tx, scope, context)
-        return if (isCreditCardCharge(tx, context) && assignments.none { it in SETTLEMENTS }) emptyList() else assignments
+        return if (isCreditCardCharge(tx, scope, context) && assignments.none { it in SETTLEMENTS }) emptyList() else assignments
     }
 
     private val SETTLEMENTS = setOf(
@@ -72,10 +72,22 @@ object AccountFlowClassifier {
 
     /**
      * A credit-card charge or refund changes the card's debt, not the account's cash, also when its
-     * message names an account: the account pays once, at the settlement.
+     * message names an account: the account pays once, at the settlement. The message says which kind of
+     * card it is; the registry answers only when no message does.
      */
-    private fun isCreditCardCharge(tx: FinancialTransaction, context: AccountFlowClassificationContext): Boolean =
-        tx.type in CARD_CHARGE_TYPES && linkedRecords(tx, context).any { it.details.isCreditCardSms() }
+    private fun isCreditCardCharge(
+        tx: FinancialTransaction,
+        scope: CurrentAccountTransactionScope,
+        context: AccountFlowClassificationContext,
+    ): Boolean {
+        if (tx.type !in CARD_CHARGE_TYPES) return false
+        val records = linkedRecords(tx, context)
+        if (records.any { it.details.isCreditCardSms() }) return true
+        if (records.any { it.details.isDebitCardSms() }) return false
+        val cards = records.map { record -> record.event.cardRef?.let(FinancialContainerIdFactory::cardId) } +
+            tx.sourceContainerId + tx.destinationContainerId
+        return cards.any { it in scope.cards.ownedCreditCardContainerIds }
+    }
 
     private fun assignmentsByType(
         tx: FinancialTransaction,
@@ -253,10 +265,10 @@ object AccountFlowClassifier {
         context: AccountFlowClassificationContext,
     ): String? {
         val cardId = tx.destinationContainerId?.takeIf { isCardContainer(it) } ?: return null
-        val debitCard = cardId in scope.ownedDebitCardContainerIds ||
+        val debitCard = cardId in scope.cards.ownedDebitCardContainerIds ||
             linkedRecords(tx, context).any { it.details.isDebitCardSms() }
         if (!debitCard) return null
-        return scope.debitCardLinkedAccountIds[cardId]
+        return scope.cards.debitCardLinkedAccountIds[cardId]
     }
 
     private fun creditsScopedAccount(

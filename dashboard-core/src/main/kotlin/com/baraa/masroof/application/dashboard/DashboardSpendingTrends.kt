@@ -63,8 +63,7 @@ object DashboardSpendingTrendsBuilder {
         val purchaseRows = transactions.filter {
             DailyPurchasesScope.includes(it, it.id in cardTransactionIds, parsedById)
         }
-        val accountTrends = AccountDailySpendingTrendsBuilder.build(context, accounts.transactionAccountInvolvement, creditKeys,
-            cards.transactionCardInvolvement)
+        val accountTrends = AccountDailySpendingTrendsBuilder.build(context, accounts.transactionAccountInvolvement)
         DashboardSpendingTrends(
             overall = configurable(transactions, ChartCategoryTrendsBuilder.overall, outflows = true),
             accounts = accountTrends.aggregate,
