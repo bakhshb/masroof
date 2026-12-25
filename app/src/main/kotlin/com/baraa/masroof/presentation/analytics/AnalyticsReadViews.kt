@@ -81,13 +81,17 @@ import java.time.ZoneId
     var expanded by rememberSaveable(reason) { mutableStateOf(!collapsible) }
     var visible by rememberSaveable(reason) { mutableIntStateOf(20) }
     var retry by remember { mutableIntStateOf(0) }
-    var rows by remember(ids, source) { mutableStateOf<List<AnalysisEvidence>?>(null) }
+    // Reopening, or coming back from a transaction drawn over this screen, reads again; the old rows stay until it has.
+    val covered by AnalyticsNavigation.covered.collectAsState()
+    val opening = remember(ids, source, expanded, covered) { Any() }
+    var page by remember(ids, source) { mutableStateOf<EvidencePage?>(null) }
+    val rows = page?.rows
     var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(expanded, ids, source, visible, retry) {
-        if (!expanded) return@LaunchedEffect
+    LaunchedEffect(opening, visible, retry) {
+        if (!expanded || covered) return@LaunchedEffect
         failed = false
         try {
-            rows = evidencePage(rows.orEmpty(), workflow.sortEvidenceIds(ids), visible, workflow::evidence)
+            page = evidencePage(page, opening, ids, visible, workflow::sortEvidenceIds, workflow::evidence)
         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
         catch (_: Exception) { failed = true }
     }

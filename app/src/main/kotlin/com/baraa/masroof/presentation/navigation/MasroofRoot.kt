@@ -272,6 +272,7 @@ private fun MasroofContent(
 
         val labAnalysisVisible by AnalyticsNavigation.analysisVisible.collectAsState()
         val labOverlayDetail = top.destination == HomeDestination.Dashboard && labAnalysisVisible && detailOnTop
+        LaunchedEffect(labOverlayDetail) { AnalyticsNavigation.setCovered(labOverlayDetail) }
         if (detailOnTop && top.destination != HomeDestination.AllTransactions && !labOverlayDetail) {
             if (showTransactionDetail(
                     dashboardState = dashboardState,

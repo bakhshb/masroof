@@ -93,11 +93,19 @@ internal fun purchasePeriodHistory(data: CleanData, currentStart: Long): List<An
     }.reversed()
 }
 
-/** The first [visible] of [sorted] evidence; what is already [loaded] is not read again unless the list changed. */
-internal suspend fun evidencePage(loaded: List<AnalysisEvidence>, sorted: List<String>, visible: Int,
-    load: suspend (List<String>) -> List<AnalysisEvidence>): List<AnalysisEvidence> {
-    val kept = loaded.takeIf { it.map(AnalysisEvidence::id) == sorted.take(it.size) }.orEmpty()
-    return kept + sorted.take(visible).drop(kept.size).chunked(20).flatMap { load(it) }
+/** What one opening of an evidence group has read. */
+internal data class EvidencePage(val key: Any, val sorted: List<String>, val rows: List<AnalysisEvidence>)
+
+/**
+ * The first [visible] evidence of [ids]. Under the same [key] the order and the rows of [last] are kept and only the rest
+ * is read; another key orders and reads again, since a row can be corrected without changing its id or place.
+ */
+internal suspend fun evidencePage(last: EvidencePage?, key: Any, ids: List<String>, visible: Int,
+    sort: suspend (List<String>) -> List<String>, load: suspend (List<String>) -> List<AnalysisEvidence>): EvidencePage {
+    val open = last?.takeIf { it.key == key }
+    val sorted = open?.sorted ?: sort(ids)
+    val kept = open?.rows.orEmpty()
+    return EvidencePage(key, sorted, kept + sorted.take(visible).drop(kept.size).chunked(20).flatMap { load(it) })
 }
 
 fun visibleAnalysisAlerts(state: AnalysisUiState, now: Long): List<com.baraa.masroof.data.analytics.AnalysisAlertRow> =

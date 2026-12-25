@@ -96,16 +96,21 @@ class AnalysisLifecyclePolicyTest {
         assertNull(line(100, 200))
     }
 
-    @Test fun showMoreLoadsOnlyTheNewEvidence() = kotlinx.coroutines.runBlocking {
-        val sorted = (1..45).map { "t$it" }
+    @Test fun anOpenGroupSortsOnceAndAReopenedOneReadsAgain() = kotlinx.coroutines.runBlocking {
+        val ids = (1..45).map { "t$it" }
         val asked = mutableListOf<List<String>>()
-        val load: suspend (List<String>) -> List<AnalysisEvidence> = { ids -> asked += ids; ids.map { AnalysisEvidence(it, null, null) } }
-        val first = evidencePage(emptyList(), sorted, 20, load)
+        var sorts = 0
+        val sort: suspend (List<String>) -> List<String> = { sorts++; it }
+        val load: suspend (List<String>) -> List<AnalysisEvidence> = { chunk -> asked += chunk; chunk.map { AnalysisEvidence(it, null, null) } }
+        val first = evidencePage(null, "open", ids, 20, sort, load)
         asked.clear()
-        assertEquals(sorted.take(40), evidencePage(first, sorted, 40, load).map { it.id })
-        assertEquals(listOf(sorted.subList(20, 40)), asked)
-        // A changed list is not a longer version of the loaded one: it is read again.
-        val changed = listOf("new") + sorted
-        assertEquals(changed.take(20), evidencePage(first, changed, 20, load).map { it.id })
+        assertEquals(ids.take(40), evidencePage(first, "open", ids, 40, sort, load).rows.map { it.id })
+        assertEquals(listOf(ids.subList(20, 40)), asked)
+        assertEquals(1, sorts)
+        // Same ids in the same order are no proof the rows are current: a new opening reads them again.
+        asked.clear()
+        evidencePage(first, "reopened", ids, 20, sort, load)
+        assertEquals(listOf(ids.take(20)), asked)
+        assertEquals(2, sorts)
     }
 }
