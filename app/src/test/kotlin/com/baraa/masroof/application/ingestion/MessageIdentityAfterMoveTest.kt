@@ -165,6 +165,23 @@ class MessageIdentityAfterMoveTest {
         assertEquals(1, app.scan().duplicates)
     }
 
+    @Test
+    fun twoEqualMessages_whoseIdsBothNameOneStoredRow_areTwo_whicheverIsReadFirst() {
+        for (first in listOf("1", "2")) onPhone { app, phone ->
+            phone.rows = listOf(sms("1", amount = 10, minute = 0))
+            app.scan()
+            // The second phone holds the message under 2; back on the first phone, 2 is another equal message.
+            phone.rows = listOf(sms("2", amount = 10, minute = 0))
+            assertEquals(1, app.scan().duplicates)
+
+            phone.rows = listOf(sms("1", amount = 10, minute = 0), sms("2", amount = 10, minute = 0)).sortedBy { it.providerMessageId != first }
+            assertEquals(1, app.scan().inserted)
+            assertEquals(listOf("android-sms:1", "android-sms:2#2"), app.storedIds())
+            assertEquals(2, app.scan().duplicates)
+            assertEquals(2, app.movements())
+        }
+    }
+
     private fun onPhone(restoring: File? = null, block: suspend (AppContainer, Phone) -> Unit) = runBlocking {
         val context = uniqueStorageContext("message-identity")
         if (restoring != null) {

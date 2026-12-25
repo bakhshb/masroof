@@ -143,7 +143,7 @@ class HistoricalSmsScanner(
                             continue
                         }
 
-                        when (val outcome = batch.ingest(rawSms, InboxView(row.record.arrivedAt, dataSource::find))) {
+                        when (val outcome = batch.ingest(rawSms, InboxView(row.record, dataSource::find))) {
                             is SmsIngestionResult.Duplicate -> duplicates++
                             is SmsIngestionResult.NotRelevant -> notRelevant++
                             is SmsIngestionResult.Parsed -> {

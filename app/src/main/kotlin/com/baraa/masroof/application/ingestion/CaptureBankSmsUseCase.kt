@@ -93,7 +93,7 @@ class CaptureBankSmsUseCase(
      * Stores [rawSms] unless it is already stored, directly or as a cross-source twin; the stored row, or null.
      *
      * An inbox id names a message only in this phone's inbox, and a restored row can carry another phone's id. So the
-     * rows an id names count only when they are the same message, and an equal row this inbox does not hold under its
+     * row an id names counts only when it is the same message and no other id holds it here, and an equal row this inbox does not hold under its
      * own ids is what this copy is (a live SMS, or a message from another phone): the first copy claims it, its id is
      * stored as an alias and the RawSms row is not rewritten. A claimed row is held here, so the next equal copy is
      * stored as its own RawSms.
@@ -102,9 +102,10 @@ class CaptureBankSmsUseCase(
         val providerId = rawSms.deviceMessageId?.takeIf { it.isNotBlank() }
             ?: return rawSms.takeIf { !hasInboxTwin(rawSms) && insert(rawSms) }
         val named = rawSmsRepository.findByProviderMessageId(providerId)
-        if (named.any { it.isSameMessage(rawSms.sender, rawSms.body, rawSms.receivedAt, inbox?.arrivedAt) }) return null
+        if (named.any { it.isSameMessage(rawSms.sender, rawSms.body, rawSms.receivedAt, inbox?.row?.arrivedAt) &&
+                holder(it, providerId, inbox) == providerId }) return null
         val known = nearestNotHeld(rawSms, rawSms.receivedAt, inbox)
-            ?: inbox?.let { nearestNotHeld(rawSms, it.arrivedAt, it) }
+            ?: inbox?.let { nearestNotHeld(rawSms, it.row.arrivedAt, it) }
             ?: crossSourceTwins(rawSms, CROSS_SOURCE_UNIQUE_SKEW_TOLERANCE, lookingForLiveRow = true).singleOrNull()
         if (known != null) {
             rawSmsRepository.rememberProviderAlias(providerId, known.id)
@@ -136,12 +137,19 @@ class CaptureBankSmsUseCase(
             fromInclusive = at.minus(CROSS_SOURCE_RECEIVED_AT_TOLERANCE),
             toInclusive = at.plus(CROSS_SOURCE_RECEIVED_AT_TOLERANCE),
         ).sortedWith(compareBy({ Duration.between(it.receivedAt, at).abs() }, { it.id }))
-            .firstOrNull { !isHeld(it, inbox) }
+            .firstOrNull { holder(it, rawSms.deviceMessageId, inbox) == null }
 
-    private suspend fun isHeld(stored: RawSms, inbox: InboxView?): Boolean =
-        rawSmsRepository.providerMessageIds(stored).any { id ->
-            inbox == null || inbox.find(id)?.let { stored.isSameMessage(it.sender, it.body, it.receivedAt, it.arrivedAt) } == true
+    /**
+     * The id under which this phone's inbox holds [stored] now, or null: the row's own id, then its aliases in order.
+     * Only one id holds a row, so another equal message whose id also names it is stored as its own.
+     */
+    private suspend fun holder(stored: RawSms, providerId: String?, inbox: InboxView?): String? {
+        val ids = rawSmsRepository.providerMessageIds(stored)
+        if (inbox == null) return ids.firstOrNull { it == providerId } ?: ids.firstOrNull()
+        return ids.firstOrNull { id ->
+            inbox.find(id)?.let { stored.isSameMessage(it.sender, it.body, it.receivedAt, it.arrivedAt) } == true
         }
+    }
 
     /**
      * The stored time is one of the inbox row's two times: the network's, or the arrival that older imports stored.
@@ -190,8 +198,11 @@ class CaptureBankSmsUseCase(
     }
 }
 
-/** What this phone's inbox adds to one of its rows: the arrival time, and the message it holds under any id now. */
-class InboxView(val arrivedAt: Instant, val find: suspend (providerMessageId: String) -> ProviderSmsRecord?)
+/** This phone's inbox while one of its rows is captured: [row] itself, and the message it holds now under any other id. */
+class InboxView(val row: ProviderSmsRecord, private val ask: suspend (providerMessageId: String) -> ProviderSmsRecord?) {
+    suspend fun find(providerMessageId: String): ProviderSmsRecord? =
+        if (providerMessageId == row.providerMessageId) row else ask(providerMessageId)
+}
 
 /** Outcome of [CaptureBankSmsUseCase.capture]. Expected cases are values, not exceptions. */
 sealed interface BankSmsCaptureResult {
