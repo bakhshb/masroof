@@ -64,5 +64,4 @@ object BankRuleProfileCodec {
         item.jsonPrimitive.also { require(it.isString) }.content
     }
     private fun readMap(value: JsonElement) = value.jsonObject.mapValues { readTerms(it.value) }
-    private fun JsonObject.only(vararg names: String) { require(keys == names.toSet()) { "Unsupported rule profile fields" } }
 }
