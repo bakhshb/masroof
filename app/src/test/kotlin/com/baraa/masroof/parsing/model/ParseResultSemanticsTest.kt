@@ -37,19 +37,7 @@ class ParseResultSemanticsTest {
     }
 
     @Test
-    fun partial_rejectsNonPartialEventStatus() {
-        assertThrows(IllegalArgumentException::class.java) {
-            ParseResult.Partial(
-                draft = ParsedEventDraft(rawSmsId = "sms-x"),
-                event = event(ParseStatus.SUCCESS),
-                findings = emptyList(),
-            )
-        }
-    }
-
-    @Test
     fun reviewRequired_rejectsNonReviewEventStatus() {
-        assertNull(ParseResult.ReviewRequired(draft = null, event = null, findings = emptyList(), reasons = listOf("x")).event)
         assertThrows(IllegalArgumentException::class.java) {
             ParseResult.ReviewRequired(
                 draft = null,
@@ -76,7 +64,13 @@ class ParseResultSemanticsTest {
     @Test
     fun draft_carriesOccurredAtOnlyWhenGivenExplicitly() {
         val at = Instant.parse("2026-08-01T00:00:00Z")
-        assertNull(ParsedEventDraft(rawSmsId = "sms-2").occurredAt)
-        assertEquals(at, ParsedEventDraft(rawSmsId = "sms-2", occurredAt = at).occurredAt)
+        val draft = ParsedEventDraft(
+            rawSmsId = "sms-2",
+            bank = Bank.BANK_ALJAZIRA,
+            messageFamily = MessageFamily.PURCHASE,
+            confidence = Confidence(0.5),
+        )
+        assertNull(draft.occurredAt)
+        assertEquals(at, draft.copy(occurredAt = at).occurredAt)
     }
 }

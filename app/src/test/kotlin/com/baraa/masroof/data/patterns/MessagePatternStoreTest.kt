@@ -1,5 +1,8 @@
 package com.baraa.masroof.data.patterns
 
+import com.baraa.masroof.testsupport.patternDocument
+import com.baraa.masroof.testsupport.clearPatterns
+import com.baraa.masroof.testsupport.putPatterns
 import com.baraa.masroof.engine.bank.patterns.*
 import com.baraa.masroof.testsupport.bundledPatterns
 import com.baraa.masroof.testsupport.withPatternDatabase
@@ -26,12 +29,12 @@ class MessagePatternStoreTest {
         assertEquals(1L, store.load().generation)
         store.saveBank(1, bank(first.copy(revision = 2, enabled = false)))
         store.saveBank(2, bank(other))
-        val before = store.captureRaw()
+        val before = db.patternDocument()
         assertThrows(IllegalStateException::class.java) { store.deletePattern(2, "STC", first.id) }
         assertThrows(IOException::class.java) {
             MessagePatternStore(db, beforeCommit = { throw IOException("injected") }).deletePattern(3, "STC", first.id)
         }
-        assertEquals(before, store.captureRaw())
+        assertEquals(before, db.patternDocument())
         val deleted = store.deletePattern(3, "STC", first.id)
         assertEquals(4L, deleted.generation)
         assertEquals(deleted, MessagePatternStore(db).load())
@@ -56,12 +59,12 @@ class MessagePatternStoreTest {
         assertNotSame(first, afterSave)
         assertEquals(2L, afterSave.generation)
 
-        MessagePatternStore(db).restoreRaw(MessagePatternConfigurationCodec.encode(first))
+        db.putPatterns(MessagePatternConfigurationCodec.encode(first))
         assertEquals(first, store.load())
         assertNotSame(afterSave, store.load())
         // Another database with the same generation but other text is never served from the cache.
         withPatternDatabase { other ->
-            MessagePatternStore(other).restoreRaw(MessagePatternConfigurationCodec.encode(afterSave.copy(generation = 1)))
+            other.putPatterns(MessagePatternConfigurationCodec.encode(afterSave.copy(generation = 1)))
             assertEquals(afterSave.banks, MessagePatternStore(other).load().banks)
         }
         assertEquals(first, store.load())
@@ -84,11 +87,11 @@ class MessagePatternStoreTest {
         val store = MessagePatternStore(db)
         store.saveBank(0, bank(first))
         assertEquals(first, MessagePatternStore(db).load().banks.single().patterns.single())
-        val raw = requireNotNull(store.captureRaw())
+        val raw = requireNotNull(db.patternDocument())
         assertThrows(IllegalArgumentException::class.java) {
             store.saveBank(1, bank(first.copy(factContract = contract.copy(currency = com.baraa.masroof.finance.value.Currency.USD))))
         }
-        assertEquals(raw, store.captureRaw())
+        assertEquals(raw, db.patternDocument())
         assertThrows(IllegalArgumentException::class.java) {
             MessagePatternConfigurationCodec.decode(raw.replace("\"version\":1", "\"version\":99"))
         }
@@ -125,21 +128,21 @@ class MessagePatternStoreTest {
         val first = pattern("STC", "STC Bank")
         val store = MessagePatternStore(db)
         store.saveBank(0, bank(first))
-        val prior = store.captureRaw()
+        val prior = db.patternDocument()
         assertThrows(IllegalStateException::class.java) { MessagePatternStore(db).saveBank(0, bank(first)) }
         assertThrows(IllegalArgumentException::class.java) { store.saveBank(1, bank(first.copy(label = "OTHER"))) }
         assertThrows(IOException::class.java) {
             MessagePatternStore(db, beforeCommit = { throw IOException("injected") })
                 .saveBank(1, bank(first.copy(revision = 2)))
         }
-        assertEquals(prior, store.captureRaw())
+        assertEquals(prior, db.patternDocument())
         assertEquals(1L, store.load().generation)
     }
 
     @Test fun corruptAndUnsupportedDocumentsStayVisibleAndCannotBeOverwrittenByAnEdit() = withPatternDatabase { db ->
         val store = MessagePatternStore(db)
         store.saveBank(0, bank(pattern("STC", "STC Bank")))
-        val valid = requireNotNull(store.captureRaw())
+        val valid = requireNotNull(db.patternDocument())
         val root = Json.parseToJsonElement(valid).jsonObject
         val invalids = listOf("{broken", JsonObject(root + ("schema" to JsonPrimitive(99))).toString(),
             JsonObject(root + ("regex" to JsonPrimitive("execute"))).toString(), " ".repeat(1_048_577))
@@ -147,17 +150,16 @@ class MessagePatternStoreTest {
             db.writePatternRow(raw, generation = 1)
             assertThrows(Exception::class.java) { store.load() }
             assertThrows(Exception::class.java) { store.saveBank(1, bank(pattern("STC", "STC Bank"))) }
-            assertThrows(Exception::class.java) { store.restoreRaw(raw) }
-            assertEquals(raw, store.captureRaw())
+            assertEquals(raw, db.patternDocument())
         }
         // A row whose generation column disagrees with its document is not trusted either.
         db.writePatternRow(valid, generation = 7)
         assertThrows(IllegalStateException::class.java) { store.load() }
-        store.restoreRaw(valid)
+        db.putPatterns(valid)
         assertEquals(1, store.load().banks.size)
-        store.restoreRaw(null)
+        db.clearPatterns()
         assertEquals(MessagePatternConfiguration(), store.load())
-        assertNull(store.captureRaw())
+        assertNull(db.patternDocument())
     }
 
     @Test fun codecRejectsDuplicateAndCrossBankDefinitionsAndExecutableParts() {

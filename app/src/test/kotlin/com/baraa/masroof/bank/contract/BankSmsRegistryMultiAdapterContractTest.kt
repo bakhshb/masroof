@@ -99,7 +99,7 @@ class BankSmsRegistryMultiAdapterContractTest {
 
         override fun parse(input: SmsParseInput): ParseResult {
             parseCalls++
-            return ParseResult.Unsupported("lookalike")
+            error("lookalike")
         }
     }
 

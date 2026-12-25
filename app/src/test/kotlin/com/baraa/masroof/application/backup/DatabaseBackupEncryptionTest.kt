@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.baraa.masroof.testsupport.putPatterns
 import com.baraa.masroof.application.locale.AppLocale
 import com.baraa.masroof.application.logging.AppLog
 import com.baraa.masroof.application.logging.AppLogService
@@ -11,7 +12,6 @@ import com.baraa.masroof.application.theme.ThemeMode
 import com.baraa.masroof.data.preferences.SharedPrefsOnboardingPreferencesRepository
 import com.baraa.masroof.data.repository.RoomCardRegistryRepository
 import com.baraa.masroof.data.room.MasroofDatabase
-import com.baraa.masroof.data.patterns.MessagePatternStore
 import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.domain.model.CardReference
 import com.baraa.masroof.domain.model.OwnershipStatus
@@ -135,12 +135,11 @@ class DatabaseBackupEncryptionTest {
             val restartRequested = AtomicBoolean(false)
             try {
                 insertProbe(live)
-                val patternStore = MessagePatternStore(live)
-                patternStore.restoreRaw(patternArchive("STC"))
+                live.putPatterns(patternArchive("STC"))
                 RoomCardRegistryRepository.from(live).setOwnership(card, OwnershipStatus.OWNED)
                 val exported = service(live).exportTo(Uri.fromFile(destination), passphrase.copyOf())
                 assertTrue(exported.exceptionOrNull()?.toString(), exported.isSuccess)
-                patternStore.restoreRaw(patternArchive("OTHER"))
+                live.putPatterns(patternArchive("OTHER"))
                 live.openHelper.writableDatabase.execSQL("DELETE FROM sms_probe")
                 RoomCardRegistryRepository.from(live).setOwnership(card, OwnershipStatus.EXTERNAL)
                 val outcome = DatabaseBackupService(

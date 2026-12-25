@@ -52,7 +52,12 @@ class StubBankSmsAdapter : BankSmsAdapter {
                 event = event(input, MessageFamily.OTP, ParseStatus.NON_FINANCIAL),
             )
         }
-        return ParseResult.Unsupported(reason = "stub_bank_format_not_supported")
+        return ParseResult.ReviewRequired(
+            draft = null,
+            event = event(input, MessageFamily.UNKNOWN, ParseStatus.REVIEW_REQUIRED),
+            findings = emptyList(),
+            reasons = listOf("stub_bank_format_not_supported"),
+        )
     }
 
     private fun event(input: SmsParseInput, family: MessageFamily, status: ParseStatus) = ParsedEvent(

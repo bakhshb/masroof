@@ -27,7 +27,6 @@ data class SmsScanResult(
     val parsed: Int = 0,
     val reviewRequired: Int = 0,
     val nonFinancial: Int = 0,
-    val unsupported: Int = 0,
     val notRelevant: Int = 0,
     val skippedMalformed: Int = 0,
     val failed: Int = 0,
@@ -85,7 +84,6 @@ class HistoricalSmsScanner(
         var parsed = 0
         var reviewRequired = 0
         var nonFinancial = 0
-        var unsupported = 0
         var notRelevant = 0
         var skippedMalformed = 0
         var failed = 0
@@ -98,7 +96,6 @@ class HistoricalSmsScanner(
             parsed = parsed,
             reviewRequired = reviewRequired,
             nonFinancial = nonFinancial,
-            unsupported = unsupported,
             notRelevant = notRelevant,
             skippedMalformed = skippedMalformed,
             failed = failed,
@@ -153,14 +150,6 @@ class HistoricalSmsScanner(
                             is SmsIngestionResult.NonFinancial -> {
                                 inserted++
                                 nonFinancial++
-                            }
-                            is SmsIngestionResult.Unsupported -> {
-                                inserted++
-                                unsupported++
-                            }
-                            is SmsIngestionResult.Invalid -> {
-                                inserted++
-                                failed++
                             }
                             // rawSmsId != null → RawSms already stored; later step failed
                             is SmsIngestionResult.Failed if outcome.rawSmsId != null -> {

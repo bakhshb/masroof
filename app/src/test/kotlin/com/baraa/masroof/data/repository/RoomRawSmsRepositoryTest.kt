@@ -1,5 +1,6 @@
 package com.baraa.masroof.data.repository
 
+import com.baraa.masroof.domain.assembly.TransactionAssembler
 import com.baraa.masroof.testsupport.TestSmsBodies.PURCHASE_BODY
 import android.content.Context
 import androidx.room.Room
@@ -71,7 +72,7 @@ class RoomRawSmsRepositoryTest {
         ) as ParseResult.Success
         RoomParsedEventRepository(db.parsedEventDao()).save(success.event, success.details)
         IngestionReviewService(RoomReviewRepository(db.reviewItemDao()), InstantClock.System)
-            .requireReview(reviewed.id, IngestionReviewService.REASON_UNSUPPORTED_FORMAT)
+            .requireReview(reviewed.id, TransactionAssembler.REASON_UNSUPPORTED_FORMAT)
 
         assertEquals(listOf("sms-pending-a", "sms-pending-b"), repo.listIdsAwaitingProcessing())
     }

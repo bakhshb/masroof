@@ -3,8 +3,8 @@ package com.baraa.masroof.bank.aljazira
 import com.baraa.masroof.core.money.Currency
 import com.baraa.masroof.domain.model.LoanType
 import com.baraa.masroof.parsing.model.CardSmsChannel
-import com.baraa.masroof.parsing.model.ParseResult
 import com.baraa.masroof.parsing.model.SmsParseInput
+import com.baraa.masroof.testsupport.parsedDetails
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -151,22 +151,14 @@ class ParsedEventDetailsFactsCharacterizationTest {
     }
 
     private fun parseAny(body: String) =
-        when (
-            val result = parser.parse(
-                SmsParseInput(
-                    rawSmsId = "sms-1",
-                    sender = "AlJazira",
-                    body = body,
-                    receivedAt = Instant.parse("2026-08-03T10:24:00Z"),
-                ),
-            )
-        ) {
-            is ParseResult.Success -> result.details
-            is ParseResult.Partial -> result.details
-            is ParseResult.ReviewRequired -> result.details
-            is ParseResult.NonFinancial -> result.details
-            else -> error("Unexpected parse result: $result")
-        }
+        parser.parse(
+            SmsParseInput(
+                rawSmsId = "sms-1",
+                sender = "AlJazira",
+                body = body,
+                receivedAt = Instant.parse("2026-08-03T10:24:00Z"),
+            ),
+        ).parsedDetails()
 
     private fun parseDetails(body: String) =
         parseAny(body).also { details ->

@@ -24,7 +24,7 @@ class IndependentRuleInterpreterTest {
         assertNull(result.facts.sourceAccount)
         assertNull(result.facts.occurredAt)
         assertEquals("Synthetic Shop", result.facts.merchant)
-        assertEquals("EXECUTED", result.facts.executionState)
+        assertEquals(emptySet<Blocker>(), result.blockers)
         assertTrue(result.evidence.all { it.end <= purchase.plus("\nAvailable balance: USD 120.50").length })
         assertTrue(result.evidence.any { it.field == "AMOUNT" && it.slice(input(purchase)) == "Amount: SAR 42.35" })
         assertEquals(RuleInterpreter.VERSION, result.version.engine)
@@ -90,7 +90,7 @@ class IndependentRuleInterpreterTest {
         listOf("declined", "rejected", "pending", "request", "cancelled", "not completed", "not executed", "not yet debited", "never executed", "لم تتم", "مرفوضة", "قيد التنفيذ", "غير منفذة", "لم يخصم").forEach { term ->
             val r = parse("$term\n$purchase")
             assertEquals(ParseStatus.REVIEW_REQUIRED, r.status, term)
-            assertNull(r.facts.executionState)
+            assertTrue(r.blockers.isNotEmpty(), term)
         }
         listOf("offer", "advertisement", "statement", "payment due date").forEach { term ->
             assertEquals(ParseStatus.REVIEW_REQUIRED, parse("$term\n$purchase").status, term)
@@ -112,7 +112,7 @@ class IndependentRuleInterpreterTest {
         cases.forEach { body ->
             val r = parse(body)
             assertEquals(ParseStatus.REVIEW_REQUIRED, r.status, body)
-            assertTrue(r.blockers.isNotEmpty()); assertNull(r.facts.executionState)
+            assertTrue(r.blockers.isNotEmpty())
         }
         assertEquals(MessageFamily.UNKNOWN, parse("repurchase amount SAR 42.35").facts.family)
     }

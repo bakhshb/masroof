@@ -644,8 +644,6 @@ class HistoricalSmsScannerTest {
             is SmsIngestionResult.Parsed -> copy(inserted = inserted + 1, parsed = parsed + 1)
             is SmsIngestionResult.ReviewRequired -> copy(inserted = inserted + 1, reviewRequired = reviewRequired + 1)
             is SmsIngestionResult.NonFinancial -> copy(inserted = inserted + 1, nonFinancial = nonFinancial + 1)
-            is SmsIngestionResult.Unsupported -> copy(inserted = inserted + 1, unsupported = unsupported + 1)
-            is SmsIngestionResult.Invalid -> copy(inserted = inserted + 1, failed = failed + 1)
             is SmsIngestionResult.Failed ->
                 copy(inserted = inserted + if (outcome.rawSmsId != null) 1 else 0, failed = failed + 1)
             is SmsIngestionResult.DerivedIncomplete ->

@@ -82,15 +82,6 @@ class MessagePatternStore(
         return MessagePatternConfigurationCodec.decode(raw)
     }
 
-    /** The stored document exactly as written, or null when there is none. */
-    fun captureRaw(): String? = readRow()?.second
-
-    /** Replaces the whole document with [raw] (validated first), or removes it when null. */
-    fun restoreRaw(raw: String?): Unit = transaction {
-        if (raw == null) database().execSQL("DELETE FROM pattern_configuration")
-        else put(MessagePatternConfigurationCodec.decode(raw).generation, raw)
-    }
-
     private fun readRow(): Pair<Long, String>? = accessGate.withBlockingAccess {
         database().query("SELECT generation, document FROM pattern_configuration WHERE id = ${PatternConfigurationEntity.ROW_ID}")
             .use { if (it.moveToFirst()) it.getLong(0) to it.getString(1) else null }

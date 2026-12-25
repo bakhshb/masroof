@@ -237,8 +237,7 @@ class HistoricalSmsBatchProcessor(
             is SmsIngestionResult.DerivedIncomplete -> StoredEvent(event, details.loanType, receivedAt)
             is SmsIngestionResult.ReviewRequired ->
                 event?.let { StoredEvent(it, details.loanType, receivedAt) }
-            is SmsIngestionResult.NonFinancial ->
-                event?.let { StoredEvent(it, details.loanType, receivedAt) }
+            is SmsIngestionResult.NonFinancial -> StoredEvent(event, details.loanType, receivedAt)
             else -> null
         }
 }

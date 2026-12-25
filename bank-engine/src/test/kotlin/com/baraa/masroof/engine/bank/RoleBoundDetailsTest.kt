@@ -109,7 +109,7 @@ class RoleBoundDetailsTest {
             "Due amount", "International fee=NaN").forEach { detail ->
             val r = parse("$purchase\n$detail")
             assertEquals(ParseStatus.REVIEW_REQUIRED, r.status, detail)
-            assertNull(r.facts.executionState)
+            assertTrue(r.blockers.isNotEmpty(), detail)
         }
     }
 

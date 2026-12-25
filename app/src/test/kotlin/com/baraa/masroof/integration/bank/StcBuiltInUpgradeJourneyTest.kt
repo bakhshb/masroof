@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
+import com.baraa.masroof.testsupport.putPatterns
 import com.baraa.masroof.application.AppContainer
 import com.baraa.masroof.application.maintenance.StartupMaintenanceOutcome
 import com.baraa.masroof.application.patterns.PatternOperation
@@ -53,7 +54,7 @@ class StcBuiltInUpgradeJourneyTest {
                 // The stored configuration as an older version left it: the later layouts were never installed.
                 val store = c.storage.messagePatternStore
                 val stored = store.load()
-                store.restoreRaw(MessagePatternConfigurationCodec.encode(stored.copy(banks = stored.banks.map { bank ->
+                c.storage.database.putPatterns(MessagePatternConfigurationCodec.encode(stored.copy(banks = stored.banks.map { bank ->
                     if (bank.bankId != "BANK_STC") bank else bank.copy(patterns = bank.patterns.filterNot { it.id in addedLater })
                 })))
             }
