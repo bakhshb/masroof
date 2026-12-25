@@ -270,7 +270,7 @@ class AnalyticsJourneyTest {
         var dark by mutableStateOf(false)
         var openedTransaction: String? = null
         try {
-            runBlocking { c.maintenance.awaitStartupMaintenance(); c.maintenance.awaitPostStartupBackgroundWorkForTesting(); seed(c); c.analytics.refresh() }
+            runBlocking { c.maintenance.awaitStartupMaintenance(); c.maintenance.awaitPostStartupBackgroundWorkForTesting(); seed(c) }
             val workflow = c.analytics
             awaitAnalysis(workflow) { it.snapshot != null }
             compose.setContent { if (showing) {
@@ -433,7 +433,7 @@ class AnalyticsJourneyTest {
         var opened: String? = null
         var review = false; var permission = false; var rescan = false
         try {
-            runBlocking { c.maintenance.awaitStartupMaintenance(); c.maintenance.awaitPostStartupBackgroundWorkForTesting(); seed(c); c.analytics.refresh() }
+            runBlocking { c.maintenance.awaitStartupMaintenance(); c.maintenance.awaitPostStartupBackgroundWorkForTesting(); seed(c) }
             val workflow = c.analytics
             awaitAnalysis(workflow) { it.snapshot != null }
             val original = runBlocking { c.storage.financialTransactionRepository.listAll() }
@@ -482,7 +482,7 @@ class AnalyticsJourneyTest {
         var mode by mutableIntStateOf(0)
         var showing by mutableStateOf(true)
         try {
-            runBlocking { c.maintenance.awaitStartupMaintenance(); c.maintenance.awaitPostStartupBackgroundWorkForTesting(); seed(c); c.analytics.refresh() }
+            runBlocking { c.maintenance.awaitStartupMaintenance(); c.maintenance.awaitPostStartupBackgroundWorkForTesting(); seed(c) }
             awaitAnalysis(c.analytics) { true }
             val before = runBlocking { c.storage.financialTransactionRepository.listAll() }
             val config = Configuration(host.resources.configuration).apply { setLocale(Locale.forLanguageTag("en")); fontScale = 1.3f }
@@ -577,7 +577,7 @@ class AnalyticsJourneyTest {
                     "observed-$index", "EXPENSE", if (index == 0) "90.00" else "40.00", "SAR",
                     today.minusDays(index * 7L).atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
                     "card:BANK_ALJAZIRA:1234", null, "Observation merchant", null, null))
-                c.analytics.request(); c.analytics.refresh()
+                c.analytics.request()
             }
             val workflow = c.analytics
             awaitAnalysis(workflow) { it.observations.any { row -> row.id == "observed-0" } }
@@ -606,7 +606,7 @@ class AnalyticsJourneyTest {
                 compose.onNodeWithTag("spending-observation-chart-observed-0").performScrollTo().assertIsDisplayed().assertHasClickAction()
                 compose.onNodeWithTag("spending-observation-current-observed-0", useUnmergedTree = true).assert(hasAnyDescendant(hasText(
                     com.baraa.masroof.application.locale.AppDigits.display(text(R.string.personal_spending_payment, locale)))))
-                compose.onNodeWithTag("spending-observation-reference-observed-0", useUnmergedTree = true).performScrollTo().assertIsDisplayed()
+                compose.onNodeWithTag("spending-observation-reference-observed-0", useUnmergedTree = true).assertIsDisplayed()
                 compose.onNodeWithText(text(R.string.personal_spending_evidence, locale)).assertDoesNotExist()
                 compose.onNodeWithTag("guidance-popup").assertDoesNotExist()
                 compose.onNodeWithTag("masroof-bottom-sheet").assertDoesNotExist()
@@ -735,6 +735,8 @@ class AnalyticsJourneyTest {
         }
         c.analytics.request()
     }
+    // request() runs one refresh by itself. A refresh() beside it leaves that one queued, and when it runs later
+    // the spending observations disappear for a moment under the assertions.
     // Workflow completion is external to Compose; waiting must not pump its virtual frame clock.
     // compose.waitUntil keeps the v2 test dispatcher running, so work launched from a click can finish.
     private fun awaitAnalysis(workflow: AnalyticsWorkflow, condition: (AnalysisUiState) -> Boolean): AnalysisUiState {
