@@ -61,7 +61,6 @@ class TransactionReclassificationService(
 
         val sourceAccountId = event.sourceAccountRef?.let(FinancialContainerIdFactory::accountId)
         val destAccountId = event.destinationAccountRef?.let(FinancialContainerIdFactory::accountId)
-        val cardId = event.cardRef?.let(FinancialContainerIdFactory::cardId)
 
         var loanToConfirm: LoanReference? = null
         val (sourceId, destId) = when (newType) {
@@ -89,24 +88,6 @@ class TransactionReclassificationService(
                 if (ownsCounterpart(event.destinationAccountRef)) sourceAccountId to destAccountId else sourceAccountId to null
             }
 
-            FinancialTransactionType.EXPENSE ->
-                (cardId ?: sourceAccountId) to null
-
-            FinancialTransactionType.INCOME ->
-                null to destAccountId
-
-            FinancialTransactionType.CREDIT_CARD_PAYMENT ->
-                sourceAccountId to cardId
-
-            FinancialTransactionType.REFUND ->
-                null to (destAccountId ?: cardId)
-
-            FinancialTransactionType.CASH_WITHDRAWAL,
-            FinancialTransactionType.BILL_PAYMENT,
-            FinancialTransactionType.FEE,
-            ->
-                sourceAccountId to null
-
             FinancialTransactionType.LOAN_REPAYMENT -> {
                 val sourceRef = event.sourceAccountRef
                     ?: return ReclassificationResult.Rejected("missing_source")
@@ -119,8 +100,8 @@ class TransactionReclassificationService(
                 sourceAccountId to FinancialContainerIdFactory.loanId(event.bank, loanType)
             }
 
-            else ->
-                return ReclassificationResult.Rejected("type_not_allowed")
+            else -> manualEndpoints(newType, record)
+                ?: return ReclassificationResult.Rejected("type_not_allowed")
         }
 
         // Money moving between two owned accounts leaves one and enters the other; it is never spending or income.
@@ -141,7 +122,7 @@ class TransactionReclassificationService(
         // confirmation leaves the loan for the user to confirm instead of reporting the save as failed.
         loanToConfirm?.let { loan ->
             try {
-                maybeConfirmLoanOwned(loan)
+                ownershipConfirmationService.confirmLoanOwnedIfUnknown(loan)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -157,11 +138,6 @@ class TransactionReclassificationService(
             "Reclassified ${AppLogFormatting.maskId(transactionId)} to ${type.name.lowercase()}",
         )
         return ReclassificationResult.Success(financialTransactionRepository.getById(updated.id) ?: updated)
-    }
-
-    private suspend fun maybeConfirmLoanOwned(reference: LoanReference) {
-        if (ownershipResolver.resolveLoan(reference) != OwnershipStatus.UNKNOWN) return
-        ownershipConfirmationService.confirmLoanOwned(reference)
     }
 
     companion object {

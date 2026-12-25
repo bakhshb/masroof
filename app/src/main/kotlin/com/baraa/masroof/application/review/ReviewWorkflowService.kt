@@ -8,6 +8,7 @@ import com.baraa.masroof.application.transaction.ReconciliationCompletionPolicy
 import com.baraa.masroof.application.transaction.ReconciliationIncompleteException
 import com.baraa.masroof.application.transaction.ReconciliationReport
 import com.baraa.masroof.application.transaction.TransactionReconciliationService
+import com.baraa.masroof.application.transaction.manualEndpoints
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +26,6 @@ import com.baraa.masroof.domain.model.FinancialTransaction
 import com.baraa.masroof.domain.model.FinancialTransactionType
 import com.baraa.masroof.domain.model.LoanReference
 import com.baraa.masroof.domain.model.MessageFamily
-import com.baraa.masroof.domain.model.ParsedEvent
 import com.baraa.masroof.domain.model.OwnershipStatus
 import com.baraa.masroof.domain.model.ReviewItem
 import com.baraa.masroof.domain.model.ReviewResolutionKind
@@ -44,7 +44,6 @@ import com.baraa.masroof.parsing.repository.ParsedEventRecord
 import com.baraa.masroof.parsing.repository.ParsedEventRepository
 import com.baraa.masroof.sms.time.InstantClock
 import java.time.Instant
-import java.time.LocalDateTime
 
 /** Direction explicitly displayed by the review action when the user confirms it. */
 enum class ExternalTransferDirection(val family: MessageFamily) {
@@ -87,35 +86,14 @@ class ReviewWorkflowService(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            throw incomplete(emptyList(), failureCount = 1)
+            throw ReconciliationIncompleteException(failureCount = 1, maskedRawSmsId = AppLogFormatting.maskId("none"))
         }
         completeReconciliation(report)
     }
 
     /** Completes a maintenance pass that already reconciled; never starts a second sweep. */
     internal suspend fun completeReconciliation(report: ReconciliationReport) {
-        try {
-            reviewQueueUpdater.applyReport(report)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // With no failed write, the rows still waiting are the ones whose review this report updates.
-            val failedIds = report.failedRawSmsIds.ifEmpty {
-                report.reviewCandidates.mapTo(linkedSetOf()) { it.rawSmsId } + report.settledRawSmsIds
-            }
-            retainHistoricalRetry(failedIds, failureCount = report.summary.failed.coerceAtLeast(1),
-                ReconciliationCompletionPolicy.STAGE_REVIEW_UPDATE)
-            throw incomplete(
-                failedIds,
-                report.summary.failed.coerceAtLeast(1),
-                ReconciliationCompletionPolicy.STAGE_REVIEW_UPDATE,
-            )
-        }
-        if (!ReconciliationCompletionPolicy.isComplete(report)) {
-            val failedIds = report.failedRawSmsIds
-            retainHistoricalRetry(failedIds, report.summary.failed)
-            throw incomplete(failedIds, report.summary.failed)
-        }
+        applyReportOrRetry(report, affected = null)?.let { throw it }
     }
 
     /**
@@ -143,28 +121,29 @@ class ReviewWorkflowService(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            retainHistoricalRetry(rawSmsIds, failureCount = rawSmsIds.size.coerceAtLeast(1))
-            return incomplete(rawSmsIds, rawSmsIds.size.coerceAtLeast(1))
+            return retained(rawSmsIds, rawSmsIds.size.coerceAtLeast(1))
         }
+        return applyReportOrRetry(report, rawSmsIds)
+    }
+
+    /**
+     * Brings the review queue in line with [report]. A failed update, or a report with failures, leaves its rows
+     * retryable and is returned, not thrown. [affected] are the ids of a scoped pass, null after a full one.
+     */
+    private suspend fun applyReportOrRetry(report: ReconciliationReport, affected: Collection<String>?): ReconciliationIncompleteException? {
         try {
             reviewQueueUpdater.applyReport(report)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            retainHistoricalRetry(rawSmsIds, failureCount = report.summary.failed.coerceAtLeast(1),
-                ReconciliationCompletionPolicy.STAGE_REVIEW_UPDATE)
-            return incomplete(
-                rawSmsIds,
-                report.summary.failed.coerceAtLeast(1),
-                ReconciliationCompletionPolicy.STAGE_REVIEW_UPDATE,
-            )
+            // With no failed write, the rows still waiting are the ones whose review this report updates.
+            val waiting = affected ?: report.failedRawSmsIds.ifEmpty {
+                report.reviewCandidates.mapTo(linkedSetOf()) { it.rawSmsId } + report.settledRawSmsIds
+            }
+            return retained(waiting, report.summary.failed.coerceAtLeast(1), ReconciliationCompletionPolicy.STAGE_REVIEW_UPDATE)
         }
-        if (!ReconciliationCompletionPolicy.isComplete(report)) {
-            val failedIds = report.failedRawSmsIds.ifEmpty { rawSmsIds.toSet() }
-            retainHistoricalRetry(failedIds, report.summary.failed)
-            return incomplete(failedIds, report.summary.failed)
-        }
-        return null
+        if (ReconciliationCompletionPolicy.isComplete(report)) return null
+        return retained(report.failedRawSmsIds.ifEmpty { affected.orEmpty() }, report.summary.failed)
     }
 
     suspend fun listRequiredReviews(): List<ReviewItem> =
@@ -176,6 +155,17 @@ class ReviewWorkflowService(
     suspend fun getReview(reviewId: String): ReviewItem? =
         reviewRepository.getById(reviewId)
 
+    /** The review of [reviewId] while it still waits for a decision; anything else is [rejected]. */
+    private suspend inline fun openReview(reviewId: String, rejected: (ReviewWorkflowResult.Rejected) -> Nothing): ReviewItem {
+        val review = reviewRepository.getById(reviewId)
+            ?: rejected(ReviewWorkflowResult.Rejected("review_not_found"))
+        if (review.status != ReviewStatus.REQUIRED) rejected(ReviewWorkflowResult.Rejected("review_not_required"))
+        if (financialTransactionRepository.isRawSmsLinked(review.rawSmsId)) {
+            rejected(ReviewWorkflowResult.Rejected("raw_sms_already_finalized"))
+        }
+        return review
+    }
+
     suspend fun applyCorrection(
         reviewId: String,
         correctedType: MessageFamily? = null,
@@ -183,14 +173,7 @@ class ReviewWorkflowService(
         correctedMerchant: String? = null,
         correctedCounterparty: String? = null,
     ): ReviewWorkflowResult {
-        val review = reviewRepository.getById(reviewId)
-            ?: return ReviewWorkflowResult.Rejected("review_not_found")
-        if (review.status != ReviewStatus.REQUIRED) {
-            return ReviewWorkflowResult.Rejected("review_not_required")
-        }
-        if (financialTransactionRepository.isRawSmsLinked(review.rawSmsId)) {
-            return ReviewWorkflowResult.Rejected("raw_sms_already_finalized")
-        }
+        val review = openReview(reviewId) { return it }
         if (correctedType == null &&
             correctedAmount == null &&
             correctedMerchant == null &&
@@ -248,14 +231,7 @@ class ReviewWorkflowService(
     }
 
     suspend fun resolveTransferAsExternal(reviewId: String, confirmedDirection: ExternalTransferDirection): ReviewWorkflowResult {
-        val review = reviewRepository.getById(reviewId)
-            ?: return ReviewWorkflowResult.Rejected("review_not_found")
-        if (review.status != ReviewStatus.REQUIRED) {
-            return ReviewWorkflowResult.Rejected("review_not_required")
-        }
-        if (financialTransactionRepository.isRawSmsLinked(review.rawSmsId)) {
-            return ReviewWorkflowResult.Rejected("raw_sms_already_finalized")
-        }
+        val review = openReview(reviewId) { return it }
         val record = effectiveParsedEventProvider.findEffectiveByRawSmsId(review.rawSmsId)
             ?: return ReviewWorkflowResult.Rejected("parsed_event_missing")
         val event = record.event
@@ -303,33 +279,8 @@ class ReviewWorkflowService(
             return ReviewWorkflowResult.Rejected("same_transfer_account")
         }
 
-        val (occurredAt, occurredAtZone) = resolvedTransactionTime(
-            event = event,
-            occurredAtLocal = record.details.occurredAtLocal,
-            receivedAt = raw.receivedAt,
-        )
-        val tx = FinancialTransaction.fromSingleEvent(
-            event = event,
-            type = type,
-            occurredAt = occurredAt,
-            sourceContainerId = sourceId,
-            destinationContainerId = destId,
-            occurredAtZone = occurredAtZone,
-        )
-        return mapPersistResult(
-            manualReviewResolutionRepository.persistSingleResolution(
-                transaction = tx,
-                rawSmsIds = listOf(review.rawSmsId),
-                reviewId = review.id,
-                resolutionKind = ReviewResolutionKind.USER_EXTERNAL_TRANSFER,
-                resolvedAt = clock.now(),
-                validateBeforeWrite = { isCurrent(record) },
-            ),
-        ).also { result ->
-            if (result is ReviewWorkflowResult.Success) {
-                logReviewAction("Resolved external transfer", reviewId)
-            }
-        }
+        return saveSingle(review, record, raw.receivedAt, type, sourceId, destId,
+            ReviewResolutionKind.USER_EXTERNAL_TRANSFER, "Resolved external transfer")
     }
 
     /** True when resolving this transfer review records a movement between two owned accounts. */
@@ -458,14 +409,7 @@ class ReviewWorkflowService(
     }
 
     suspend fun resolveAsNonFinancial(reviewId: String): ReviewWorkflowResult {
-        val review = reviewRepository.getById(reviewId)
-            ?: return ReviewWorkflowResult.Rejected("review_not_found")
-        if (review.status != ReviewStatus.REQUIRED) {
-            return ReviewWorkflowResult.Rejected("review_not_required")
-        }
-        if (financialTransactionRepository.isRawSmsLinked(review.rawSmsId)) {
-            return ReviewWorkflowResult.Rejected("raw_sms_already_finalized")
-        }
+        val review = openReview(reviewId) { return it }
         val now = clock.now()
         val decision = UserDecision(review.rawSmsId, UserDecisionKind.NON_FINANCIAL, now)
         val marked = userDecisionRepository.recordWith(decision, { reviewRepository.getById(review.id) }) {
@@ -492,14 +436,7 @@ class ReviewWorkflowService(
         if (type !in ALLOWED_MANUAL_SINGLE_TYPES) {
             return ReviewWorkflowResult.Rejected("type_not_allowed_for_single_resolution")
         }
-        val review = reviewRepository.getById(reviewId)
-            ?: return ReviewWorkflowResult.Rejected("review_not_found")
-        if (review.status != ReviewStatus.REQUIRED) {
-            return ReviewWorkflowResult.Rejected("review_not_required")
-        }
-        if (financialTransactionRepository.isRawSmsLinked(review.rawSmsId)) {
-            return ReviewWorkflowResult.Rejected("raw_sms_already_finalized")
-        }
+        val review = openReview(reviewId) { return it }
         val record = effectiveParsedEventProvider.findEffectiveByRawSmsId(review.rawSmsId)
             ?: return ReviewWorkflowResult.Rejected("parsed_event_missing")
         val event = record.event
@@ -512,7 +449,6 @@ class ReviewWorkflowService(
 
         val sourceAccountId = event.sourceAccountRef?.let(FinancialContainerIdFactory::accountId)
         val destAccountId = event.destinationAccountRef?.let(FinancialContainerIdFactory::accountId)
-        val cardId = event.cardRef?.let(FinancialContainerIdFactory::cardId)
 
         // An explicit type may repair an unknown family; it cannot invent an owned endpoint.
         if (type in setOf(FinancialTransactionType.EXTERNAL_TRANSFER_OUT,
@@ -533,23 +469,6 @@ class ReviewWorkflowService(
             FinancialTransactionType.EXTERNAL_TRANSFER_OUT,
             FinancialTransactionType.EXTERNAL_TRANSFER_IN,
             FinancialTransactionType.SELF_TRANSFER -> sourceAccountId to destAccountId
-            FinancialTransactionType.EXPENSE ->
-                (cardId ?: sourceAccountId) to null
-
-            FinancialTransactionType.INCOME ->
-                null to destAccountId
-
-            FinancialTransactionType.CREDIT_CARD_PAYMENT ->
-                sourceAccountId to cardId
-
-            FinancialTransactionType.REFUND ->
-                null to (destAccountId ?: cardId)
-
-            FinancialTransactionType.CASH_WITHDRAWAL,
-            FinancialTransactionType.BILL_PAYMENT,
-            FinancialTransactionType.FEE,
-            ->
-                sourceAccountId to null
 
             FinancialTransactionType.LOAN_REPAYMENT -> {
                 val loanType = record.details.loanType
@@ -560,64 +479,66 @@ class ReviewWorkflowService(
             FinancialTransactionType.ADJUSTMENT ->
                 sourceAccountId to destAccountId
 
-            else ->
-                return ReviewWorkflowResult.Rejected("type_not_allowed_for_single_resolution")
+            else -> manualEndpoints(type, record)
+                ?: return ReviewWorkflowResult.Rejected("type_not_allowed_for_single_resolution")
         }
 
-        val (occurredAt, occurredAtZone) = resolvedTransactionTime(
-            event = event,
-            occurredAtLocal = record.details.occurredAtLocal,
-            receivedAt = raw.receivedAt,
-        )
-        val tx = FinancialTransaction.fromSingleEvent(
-            event = event,
+        return saveSingle(review, record, raw.receivedAt, type, sourceId, destId,
+            ReviewResolutionKind.USER_FINANCIAL_TYPE, "Resolved as ${type.name.lowercase()}").also { result ->
+            // Ownership follows a saved repayment only; a rejected write must not confirm the loan.
+            if (result is ReviewWorkflowResult.Success && type == FinancialTransactionType.LOAN_REPAYMENT) {
+                record.details.loanType?.let { ownershipConfirmationService.confirmLoanOwnedIfUnknown(LoanReference(event.bank, it)) }
+            }
+        }
+    }
+
+    /**
+     * Posts the one message of [review] as the user decided and closes the review in the same write, at the instant
+     * and zone automatic reconciliation gives it ([TransactionTiming]).
+     */
+    private suspend fun saveSingle(
+        review: ReviewItem,
+        record: ParsedEventRecord,
+        receivedAt: Instant,
+        type: FinancialTransactionType,
+        sourceId: String?,
+        destinationId: String?,
+        resolutionKind: ReviewResolutionKind,
+        action: String,
+    ): ReviewWorkflowResult {
+        val transaction = FinancialTransaction.fromSingleEvent(
+            event = record.event,
             type = type,
-            occurredAt = occurredAt,
+            occurredAt = TransactionTiming.effectiveOccurredAt(record.event, record.details.occurredAtLocal, receivedAt),
             sourceContainerId = sourceId,
-            destinationContainerId = destId,
-            occurredAtZone = occurredAtZone,
+            destinationContainerId = destinationId,
+            occurredAtZone = BankTransactionTimePolicy.RIYADH.id,
         )
         return mapPersistResult(
             manualReviewResolutionRepository.persistSingleResolution(
-                transaction = tx,
+                transaction = transaction,
                 rawSmsIds = listOf(review.rawSmsId),
                 reviewId = review.id,
-                resolutionKind = ReviewResolutionKind.USER_FINANCIAL_TYPE,
+                resolutionKind = resolutionKind,
                 resolvedAt = clock.now(),
                 validateBeforeWrite = { isCurrent(record) },
             ),
-        ).also { result ->
-            if (result is ReviewWorkflowResult.Success) {
-                // Ownership follows a saved repayment only; a rejected write must not confirm the loan.
-                if (type == FinancialTransactionType.LOAN_REPAYMENT) {
-                    record.details.loanType?.let { maybeConfirmLoanOwned(LoanReference(event.bank, it)) }
-                }
-                logReviewAction("Resolved as ${type.name.lowercase()}", reviewId)
-            }
-        }
+        ).also { if (it is ReviewWorkflowResult.Success) logReviewAction(action, review.id) }
     }
 
     /** The message still reads as it did when the user's choice was built from [record]. */
     private suspend fun isCurrent(record: ParsedEventRecord): Boolean =
         effectiveParsedEventProvider.findEffectiveByRawSmsId(record.event.rawSmsId) == record
 
-    /** Same instant and zone as automatic reconciliation ([TransactionTiming]). */
-    private fun resolvedTransactionTime(
-        event: ParsedEvent,
-        occurredAtLocal: LocalDateTime?,
-        receivedAt: Instant,
-    ): Pair<Instant, String> =
-        TransactionTiming.effectiveOccurredAt(event, occurredAtLocal, receivedAt) to BankTransactionTimePolicy.RIYADH.id
-
     /**
      * Keeps an already saved manual decision and records the failed RawSms ids for
      * one historical recovery pass. Does not reopen a non-financial resolution.
      */
-    private suspend fun retainHistoricalRetry(
+    private suspend fun retained(
         rawSmsIds: Collection<String>,
         failureCount: Int,
         stage: String = ReconciliationCompletionPolicy.STAGE_RECONCILIATION,
-    ) {
+    ): ReconciliationIncompleteException {
         val masked = AppLogFormatting.maskId(rawSmsIds.firstOrNull { it.isNotBlank() } ?: "none")
         appLogService.error(
             AppLogCategories.REVIEW,
@@ -625,19 +546,8 @@ class ReviewWorkflowService(
                 "id=$masked retry_state=historical_batch",
         )
         processingRecovery.retryLater(rawSmsIds)
+        return ReconciliationIncompleteException(failureCount, masked, stage)
     }
-
-    private fun incomplete(
-        rawSmsIds: Collection<String>,
-        failureCount: Int,
-        stage: String = ReconciliationCompletionPolicy.STAGE_RECONCILIATION,
-    ): ReconciliationIncompleteException =
-        ReconciliationIncompleteException(
-            failureCount = failureCount,
-            maskedRawSmsId = AppLogFormatting.maskId(rawSmsIds.firstOrNull { it.isNotBlank() } ?: "none"),
-            stage = stage,
-        )
-
 
     private fun logReviewAction(action: String, reviewId: String) {
         appLogService.info(
@@ -666,11 +576,6 @@ class ReviewWorkflowService(
             is ManualReviewResolutionResult.Failed ->
                 ReviewWorkflowResult.Rejected(result.reason)
         }
-
-    private suspend fun maybeConfirmLoanOwned(reference: LoanReference) {
-        if (ownershipResolver.resolveLoan(reference) != OwnershipStatus.UNKNOWN) return
-        ownershipConfirmationService.confirmLoanOwned(reference)
-    }
 
     sealed interface OwnershipChange {
         data class Account(val account: AccountReference) : OwnershipChange
