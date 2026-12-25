@@ -56,8 +56,6 @@ internal object FidelityFixtures {
             source,destination,if (row.name in listOf("AMAZON","NOON","TAMIMI")) row.name else null,null,null,emptyList(), occurredAtZone = zone.id)
     }
     private val transactions = rows.map(::transaction)
-    private fun trend(selected: List<FinancialTransaction>, outflows: Boolean = false) = DailySpendingTrendBuilder.build(
-        period, selected, emptyList(), Currency.SAR, emptyMap(), zone, LocalDate.parse("2026-10-10"), outflows)
     private fun summary(saving: Boolean = false) = CurrentAccountSummary.of(Currency.SAR,
         salary = money(if(saving)"0" else "12000"), otherIncome=money("0"), externalTransfersIn=money(if(saving)"0" else "1000"),
         selfTransfersIn=money(if(saving)"1000" else "0"), creditCardPayments=money(if(saving)"0" else "2200"),
@@ -69,8 +67,6 @@ internal object FidelityFixtures {
     fun financial(): DashboardUiState {
         val current = summary()
         val saving = summary(true)
-        val ordinary = trend(transactions)
-        val overall = trend(transactions, true)
         val registryAccounts = listOf(AccountRegistryEntry.forTest(bank, "3001"), AccountRegistryEntry.forTest(bank, "5002"))
         val accountContext = DashboardProjectionContext(period, period.endDateExclusive.atStartOfDay(zone).toInstant(),
             LocalDate.parse("2026-10-10"), DashboardEvidence.EMPTY, transactions, emptyMap(), 0, registryAccounts,
@@ -105,14 +101,14 @@ internal object FidelityFixtures {
             MerchantSpendingRow("amazon","AMAZON",signed("1250"),2,setOf("ref-5","ref-6","ref-7")),
             MerchantSpendingRow("tamimi","TAMIMI",signed("400"),2,setOf("ref-8","ref-9"))))
         return DashboardUiState(loading=false, period=com.baraa.masroof.application.dashboard.DashboardSalaryPeriod(period.startDate, period.endDateExclusive),
-            summary=MonthlyFinancialSummary(period,Currency.SAR,money("3850"),money("150"),signed("3700"),money("12000"),money("1000"),money("500"),money("2200"),money("400"),money("1000"),17,2),
+            summary=MonthlyFinancialSummary(period,17,2),
             flowDetailGrouping=CurrentAccountFlowDetailGrouper.group(transactions,emptyList(),Currency.SAR,emptyMap(),
                 setOf(account("3001"),account("5002"))),
-            currentAccount=CurrentAccountSummary.aggregate(listOf(current,saving)), accountsFleet=AccountsSummary.fromSummaries(listOf(bank to "3001",bank to "5002"),listOf(current,saving)),
+            currentAccount=current.copy(inflow=current.inflow.copy(selfTransfersIn=saving.inflow.selfTransfersIn)), accountsFleet=AccountsSummary.fromSummaries(listOf(bank to "3001",bank to "5002"),listOf(current,saving)),
             ownedAccounts=listOf(OwnedAccountUi(bank,"3001","الجاري •• 3001",current),OwnedAccountUi(bank,"5002","الادخار •• 5002",saving)),
             ownedCards=listOf(OwnedCardUi(bank,"7271","البطاقة الأساسية •• 7271",CardNetwork.VISA,CardRole.PRIMARY),OwnedCardUi(bank,"8842","البطاقة الفرعية •• 8842",CardNetwork.VISA,CardRole.SUPPLEMENTARY,"7271"),OwnedCardUi(bank,"4421","مدى •• 4421",CardNetwork.MADA)),
             creditFacilities=allCards, loansOverview=LoansOverview(listOf(LoanOverview(bank,LoanType.PERSONAL,"القرض الشخصي",money("84200"),Instant.parse("2026-09-27T07:00:00Z"),money("1800"),Instant.parse("2026-09-27T07:00:00Z"),signed("1800"),null)),null,Currency.SAR),
-            commitmentsOverview=obligations,merchantSpending=merchant,dailySpendingTrend=ordinary,
+            commitmentsOverview=obligations,merchantSpending=merchant,
             spendingTrends=configurableTrends,
             recentTransactions=previews.sortedByDescending { it.localDate }.take(3),allTransactions=previews.sortedByDescending { it.localDate },
             transactionAccountInvolvement=rows.associate { "ref-${it.id}" to listOfNotNull(it.account?.let(::account),it.destination?.let(::account)).toSet() },

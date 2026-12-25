@@ -10,7 +10,7 @@ fun resolveDashboardAccountsFleet(
     fleet ?: AccountsSummary(
         accounts = ownedAccounts.mapNotNull { account ->
             account.periodSummary?.let { summary ->
-                OwnedAccount.from(
+                OwnedAccount(
                     bank = account.bank,
                     maskedNumber = account.maskedNumber,
                     summary = summary,

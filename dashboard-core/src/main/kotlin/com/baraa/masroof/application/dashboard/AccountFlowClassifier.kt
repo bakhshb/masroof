@@ -21,8 +21,6 @@ sealed interface FlowAssignment {
     data class Income(val category: FlowIncomeCategory) : FlowAssignment
 
     data class SelfTransfer(val leg: SelfTransferLeg) : FlowAssignment
-
-    data object Excluded : FlowAssignment
 }
 
 data class AccountFlowClassificationContext(

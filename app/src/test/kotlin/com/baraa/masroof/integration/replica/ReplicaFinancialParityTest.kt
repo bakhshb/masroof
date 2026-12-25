@@ -119,7 +119,7 @@ class ReplicaFinancialParityTest {
         assertEquals("Loans",expected.loansOverview,actual.loansOverview)
         assertEquals("Commitments",expected.commitmentsOverview,actual.commitmentsOverview)
         assertEquals("Merchants",expected.merchantSpending,actual.merchantSpending)
-        assertEquals("Daily trend",expected.dailySpendingTrend,actual.dailySpendingTrend)
+        assertEquals("Spending trends",expected.spendingTrends,actual.spendingTrends)
         assertEquals("Transaction facts",expected.transactionFacts,actual.transactionFacts)
         assertEquals("Owned accounts",expected.ownedAccountContainerIds,actual.ownedAccountContainerIds)
     }

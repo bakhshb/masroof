@@ -260,6 +260,7 @@ class DashboardLedgerWorld(
         rawSmsRepository: RawSmsRepository = rawRepo,
         financialTransactionRepository: FinancialTransactionRepository = WriteRejectingFinancialTransactionRepository(ftRepo),
         marketRateProvider: ForeignSarMarketRateProvider = NO_MARKET_RATE,
+        clock: Clock = this.clock,
     ): DashboardService {
         val resolver = TransactionSarEquivalentResolver(marketRateProvider)
         return DashboardService(

@@ -150,7 +150,7 @@ class DailyPurchasesPeriodInteractionTest {
             debitCards = empty, byAccount = original.spendingTrends.byAccount.mapValues { empty },
             byCard = original.spendingTrends.byCard.mapValues { empty })
         val financial = original.copy(period = com.baraa.masroof.application.dashboard.DashboardSalaryPeriod(futureStart, futureStart.plusDays(30)),
-            dailySpendingTrend = empty, spendingTrends = trends)
+            spendingTrends = trends)
         val debit = financial.creditFacilities!!.debitCards.first()
         compose.setContent {
             val localized = AppLocaleContext.wrap(LocalContext.current, language.value)

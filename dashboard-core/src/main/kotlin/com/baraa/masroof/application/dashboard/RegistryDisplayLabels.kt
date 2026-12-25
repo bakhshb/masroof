@@ -30,15 +30,6 @@ object RegistryDisplayLabels {
         }
     }
 
-    fun cardSubtitle(entry: CardRegistryEntry): String =
-        buildString {
-            entry.cardNetwork?.name?.let { append(it) }
-            if (entry.cardRole == CardRole.SUPPLEMENTARY && entry.parentCardLast4 != null) {
-                if (isNotEmpty()) append(" · ")
-                append("→ ••${entry.parentCardLast4}")
-            }
-        }.ifEmpty { "••${entry.last4}" }
-
     fun loanLabel(entry: LoanRegistryEntry): String {
         val custom = entry.displayName?.trim().orEmpty()
         if (custom.isNotEmpty()) return custom

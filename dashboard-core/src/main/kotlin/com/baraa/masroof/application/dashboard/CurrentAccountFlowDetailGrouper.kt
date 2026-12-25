@@ -70,8 +70,6 @@ object CurrentAccountFlowDetailGrouper {
             }
             for (assignment in AccountFlowClassifier.classify(tx, scope, context)) {
                 when (assignment) {
-                    FlowAssignment.Excluded -> Unit
-
                     is FlowAssignment.Income ->
                         income.getValue(assignment.category).add(tx)
 

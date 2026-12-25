@@ -7,7 +7,6 @@ import androidx.room.withTransaction
 import androidx.test.core.app.ApplicationProvider
 import com.baraa.masroof.application.dashboard.AccountFlowScopeMode
 import com.baraa.masroof.application.dashboard.CurrentAccountSummaryCalculator
-import com.baraa.masroof.application.dashboard.SelfTransferDeduplicator
 import com.baraa.masroof.application.maintenance.StartupMaintenance
 import com.baraa.masroof.application.maintenance.StartupMaintenanceOutcome
 import com.baraa.masroof.application.review.ReviewQueueUpdater
@@ -840,9 +839,8 @@ class IntraBankSelfTransferReconciliationTest {
         val stored = ftRepo.listAll()
         assertEquals(1, stored.count { it.type == FinancialTransactionType.SELF_TRANSFER })
         assertEquals(1, stored.count { it.type == FinancialTransactionType.EXTERNAL_TRANSFER_OUT })
-        val displayed = SelfTransferDeduplicator.filter(stored, parsedRepo.listAll())
         val summary = CurrentAccountSummaryCalculator.summarize(
-            transactions = displayed,
+            transactions = stored,
             parsedRecords = parsedRepo.listAll(),
             ownedAccountContainerIds = setOf(FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001")),
             scopeMode = AccountFlowScopeMode.SingleAccount,
@@ -965,9 +963,8 @@ class IntraBankSelfTransferReconciliationTest {
     private suspend fun selfTransferOutOf3001(
         stored: List<com.baraa.masroof.domain.model.FinancialTransaction>,
     ): Money {
-        val displayed = SelfTransferDeduplicator.filter(stored, parsedRepo.listAll())
         val summary = CurrentAccountSummaryCalculator.summarize(
-            transactions = displayed,
+            transactions = stored,
             parsedRecords = parsedRepo.listAll(),
             ownedAccountContainerIds = setOf(FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001")),
             scopeMode = AccountFlowScopeMode.SingleAccount,

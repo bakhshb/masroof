@@ -12,7 +12,6 @@ data class DashboardOverview(
     val loansOverview: LoansOverview? = null,
     val commitmentsOverview: CommitmentsOverview = CommitmentsOverview.empty(),
     val merchantSpending: MerchantSpendingOverview = MerchantSpendingOverview.empty(),
-    val dailySpendingTrend: DailySpendingTrend = DailySpendingTrend.empty(period),
     val spendingTrends: DashboardSpendingTrends? = null,
     val bankHierarchy: BankHierarchyOverview? = null,
     val accountsFleet: AccountsSummary? = null,

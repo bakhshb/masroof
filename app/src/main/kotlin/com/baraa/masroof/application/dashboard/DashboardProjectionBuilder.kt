@@ -63,7 +63,6 @@ class DashboardProjectionBuilder(
         val creditFacilities = cards.creditFacilities.withPaidDues(commitments.commitmentsOverview.paidCreditFacilityKeys)
         val bankHierarchy = BankHierarchyBuilder.build(
             ownedAccounts = context.ownedAccounts,
-            accountsFleet = accounts.accountsFleet,
             creditFacilities = creditFacilities,
             loans = context.loans,
         )
@@ -79,7 +78,6 @@ class DashboardProjectionBuilder(
             loansOverview = commitments.loansOverview,
             commitmentsOverview = commitments.commitmentsOverview,
             merchantSpending = analysis.merchantSpending,
-            dailySpendingTrend = analysis.dailySpendingTrend,
             spendingTrends = DashboardSpendingTrendsBuilder.build(context, accounts, cards),
             bankHierarchy = bankHierarchy,
             flowDetailGrouping = accounts.flowDetail,
@@ -119,10 +117,7 @@ class DashboardProjectionBuilder(
             rawSmsById = evidence.rawSmsById,
             primaryCurrency = primaryCurrency,
         )
-        val displayedTransactions = SelfTransferDeduplicator.filter(
-            transactions = AppliedExchangeRateSyncer.applyInMemory(enrichedTransactions, sarResolutions),
-            parsedRecords = evidence.parsedRecords,
-        )
+        val displayedTransactions = AppliedExchangeRateSyncer.applyInMemory(enrichedTransactions, sarResolutions)
         val ownedAccounts = accountRegistryRepository.listAll()
             .filter { it.bank != Bank.UNKNOWN && it.ownership == OwnershipStatus.OWNED }
         return DashboardProjectionContext(

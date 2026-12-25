@@ -39,7 +39,7 @@ class AccountFlowValueObjectsTest {
     }
 
     @Test
-    fun aggregate_sumsPerAccountSummaries() {
+    fun fleet_sumsPerAccountSummaries() {
         val currency = Currency.SAR
         val accountA = CurrentAccountSummary.of(
             currency = currency,
@@ -69,18 +69,14 @@ class AccountFlowValueObjectsTest {
             posPurchases = Money.of("50", currency),
             fees = Money.zero(currency),
         )
-        val aggregate = CurrentAccountSummary.aggregate(listOf(accountA, accountB))
-        assertEquals(Money.of("1000.00", currency), aggregate.inflow.coreTotal)
-        assertEquals(Money.of("1300.00", currency), aggregate.inflow.total)
-        assertEquals(Money.of("250.00", currency), aggregate.outflow.coreTotal)
-        assertEquals(Money.of("550.00", currency), aggregate.outflow.total)
-        assertEquals(
-            SignedMoneyAmount.of(Money.of("750.00", currency)),
-            aggregate.externalMovement().remaining,
-        )
-        assertEquals(
-            SignedMoneyAmount.of(Money.of("750.00", currency)),
-            aggregate.cashPosition().remaining,
-        )
+        val fleet = FleetAccountFlow(listOf(accountA.accountFlow(), accountB.accountFlow()))
+        val external = fleet.externalSummary()!!
+        val position = fleet.accountSummary()!!
+        assertEquals(Money.of("1000.00", currency), external.inflow)
+        assertEquals(Money.of("1300.00", currency), position.inflow)
+        assertEquals(Money.of("250.00", currency), external.outflow)
+        assertEquals(Money.of("550.00", currency), position.outflow)
+        assertEquals(SignedMoneyAmount.of(Money.of("750.00", currency)), external.remaining)
+        assertEquals(SignedMoneyAmount.of(Money.of("750.00", currency)), position.remaining)
     }
 }

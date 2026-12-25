@@ -182,7 +182,7 @@ class DashboardEntityScreenTest {
         compose.onNodeWithText(ar(R.string.dashboard_cards_summary_empty)).assertDoesNotExist()
         capture("load-error-light")
         compose.runOnIdle {
-            state.value = fixture().copy(error = DashboardError.LOAD_FAILED, currentAccount = CurrentAccountSummary.zero(Currency.SAR))
+            state.value = fixture().copy(error = DashboardError.LOAD_FAILED, currentAccount = CurrentAccountSummaryCalculator.summarize(emptyList(), emptyList()))
         }
         compose.onNodeWithText(ar(R.string.dashboard_load_error)).assertIsDisplayed()
         compose.onNodeWithText(ar(R.string.dashboard_cards_summary_empty)).assertDoesNotExist()

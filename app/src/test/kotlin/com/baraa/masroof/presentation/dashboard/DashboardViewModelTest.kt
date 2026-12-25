@@ -16,9 +16,13 @@ import com.baraa.masroof.application.dashboard.DashboardOverview
 import com.baraa.masroof.application.dashboard.CreditFacilitiesOverview
 import com.baraa.masroof.application.dashboard.CurrentAccountFlowDetailGrouping
 import com.baraa.masroof.application.dashboard.CurrentAccountSummary
+import com.baraa.masroof.application.dashboard.CurrentAccountSummaryCalculator
+import com.baraa.masroof.application.dashboard.DailySpendingPoint
+import com.baraa.masroof.application.dashboard.DailySpendingTrend
 import com.baraa.masroof.application.dashboard.DashboardOverviewLoader
 import com.baraa.masroof.application.dashboard.DashboardSectionSize
 import com.baraa.masroof.application.dashboard.DashboardSectionId
+import com.baraa.masroof.application.dashboard.DashboardSpendingTrends
 import com.baraa.masroof.application.dashboard.DashboardTransactionFacts
 import com.baraa.masroof.application.dashboard.DashboardTransactionFactsBuilder
 import com.baraa.masroof.application.dashboard.TransactionSmsEvidenceLoader
@@ -130,7 +134,7 @@ class DashboardViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf(currentPeriod), loader.calls)
-        assertEquals(Money.of("100.00", Currency.SAR), vm.uiState.value.summary!!.spendingGross)
+        assertShownSpending("100.00", vm.uiState.value)
     }
 
     @Test
@@ -155,7 +159,7 @@ class DashboardViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf(currentPeriod, currentPeriod), loader.calls)
-        assertEquals(Money.of("140.00", Currency.SAR), vm.uiState.value.summary!!.spendingGross)
+        assertShownSpending("140.00", vm.uiState.value)
     }
 
     @Test
@@ -296,7 +300,7 @@ class DashboardViewModelTest {
         assertEquals(currentPeriod.ui(), state.period)
         assertNotNull(state.summary)
         assertEquals(currentPeriod, state.summary!!.period)
-        assertEquals(Money.of("100.00", Currency.SAR), state.summary.spendingGross)
+        assertShownSpending("100.00", state)
         assertTrue(state.isCurrentPeriod)
     }
 
@@ -316,7 +320,7 @@ class DashboardViewModelTest {
         advanceUntilIdle()
 
         assertEquals(1, loader.calls.size)
-        assertEquals(Money.of("100.00", Currency.SAR), vm.uiState.value.summary!!.spendingGross)
+        assertShownSpending("100.00", vm.uiState.value)
         assertPeriodSummaryInvariant(vm.uiState.value)
     }
 
@@ -346,7 +350,7 @@ class DashboardViewModelTest {
         gate.complete(Unit)
         advanceUntilIdle()
         assertPeriodSummaryInvariant(vm.uiState.value)
-        assertEquals(Money.of("40.00", Currency.SAR), vm.uiState.value.summary!!.spendingGross)
+        assertShownSpending("40.00", vm.uiState.value)
     }
 
     @Test
@@ -392,7 +396,7 @@ class DashboardViewModelTest {
         val state = vm.uiState.value
         assertEquals(previousPeriod.ui(), state.period)
         assertNull(state.error)
-        assertEquals(Money.of("55.00", Currency.SAR), state.summary!!.spendingGross)
+        assertShownSpending("55.00", state)
         assertPeriodSummaryInvariant(state)
         assertTrue(loader.calls.count { it == previousPeriod } >= 2)
     }
@@ -419,7 +423,7 @@ class DashboardViewModelTest {
 
         val state = vm.uiState.value
         assertEquals(previous2Period.ui(), state.period)
-        assertEquals(Money.of("30.00", Currency.SAR), state.summary!!.spendingGross)
+        assertShownSpending("30.00", state)
         assertPeriodSummaryInvariant(state)
         assertNull(state.error)
     }
@@ -445,7 +449,7 @@ class DashboardViewModelTest {
 
         val state = vm.uiState.value
         assertEquals(currentPeriod.ui(), state.period)
-        assertEquals(Money.of("10.00", Currency.SAR), state.summary!!.spendingGross)
+        assertShownSpending("10.00", state)
         assertTrue(state.isCurrentPeriod)
         assertPeriodSummaryInvariant(state)
     }
@@ -515,7 +519,7 @@ class DashboardViewModelTest {
             currentPeriod,
             DashboardOverview(
                 period = currentPeriod,
-                summary = MonthlyFinancialSummary.empty(currentPeriod, Currency.SAR),
+                summary = MonthlyFinancialSummary(currentPeriod, transactionCount = 0, reviewRequiredCount = 0),
                 currentAccount = emptyCurrentAccount(),
                 transactions = listOf(tx),
                 creditFacilities = emptyCreditFacilities(),
@@ -598,19 +602,27 @@ class DashboardViewModelTest {
         }
     }
 
+    private fun assertShownSpending(expected: String, state: DashboardUiState) {
+        assertEquals(expected, state.spendingTrends!!.overall.totalSpending.amount.toPlainString())
+    }
+
     private fun overview(
         period: FinancialPeriod,
         spending: String,
         transactionCount: Int = 1,
     ): DashboardOverview {
-        val base = MonthlyFinancialSummary.empty(period, Currency.SAR)
-        val amount = Money.of(spending, Currency.SAR)
+        val amount = SignedMoneyAmount.of(Money.of(spending, Currency.SAR))
+        val trend = DailySpendingTrend(listOf(DailySpendingPoint(period.startDate, amount)), averageDailySpending = amount)
         return DashboardOverview(
             period = period,
-            summary = base.copy(
-                spendingGross = amount,
-                spendingNet = SignedMoneyAmount.of(amount),
-                transactionCount = transactionCount,
+            summary = MonthlyFinancialSummary(period, transactionCount = transactionCount, reviewRequiredCount = 0),
+            spendingTrends = DashboardSpendingTrends(
+                overall = trend,
+                accounts = trend,
+                creditCards = trend,
+                byAccount = emptyMap(),
+                byCard = emptyMap(),
+                purchases = trend,
             ),
             currentAccount = emptyCurrentAccount(),
             transactions = emptyList(),
@@ -644,8 +656,8 @@ class DashboardViewModelTest {
         )
 
     companion object {
-        fun emptyCurrentAccount(currency: Currency = Currency.SAR): CurrentAccountSummary =
-            CurrentAccountSummary.zero(currency)
+        fun emptyCurrentAccount(): CurrentAccountSummary =
+            CurrentAccountSummaryCalculator.summarize(transactions = emptyList(), parsedRecords = emptyList())
     }
 
     @Test
@@ -892,7 +904,7 @@ class DashboardViewModelTest {
             return overviews[period]
                 ?: DashboardOverview(
                     period = period,
-                    summary = MonthlyFinancialSummary.empty(period, Currency.SAR),
+                    summary = MonthlyFinancialSummary(period, transactionCount = 0, reviewRequiredCount = 0),
                     currentAccount = DashboardViewModelTest.emptyCurrentAccount(),
                     transactions = emptyList(),
                     creditFacilities = CreditFacilitiesOverview(
