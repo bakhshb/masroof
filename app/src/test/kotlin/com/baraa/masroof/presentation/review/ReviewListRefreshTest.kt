@@ -26,6 +26,8 @@ import com.baraa.masroof.domain.model.ParseStatus
 import com.baraa.masroof.domain.model.ParsedEvent
 import com.baraa.masroof.domain.model.RawSms
 import com.baraa.masroof.domain.model.ReviewKind
+import com.baraa.masroof.domain.model.ReviewItem
+import com.baraa.masroof.domain.repository.ReviewRepository
 import com.baraa.masroof.domain.model.ReviewResolutionKind
 import com.baraa.masroof.domain.repository.FinancialTransactionRepository
 import com.baraa.masroof.domain.repository.FinancialTransactionSaveResult
@@ -390,6 +392,21 @@ class ReviewListRefreshTest {
     }
 
     @Test
+    fun aCorrectionThatPosted_isShownAsRecorded_evenWhenTheReviewListUpdateFailed() = runTest {
+        World().use { world ->
+            world.openWaitingPurchase("posted")
+            world.failQueueUpdate = true
+
+            world.viewModel.correct(ReviewCorrectionDraft(amountText = "30"))
+            advanceUntilIdle()
+
+            assertEquals(Money.of("30", Currency.SAR), world.transactions.findByRawSmsId("posted")?.amount)
+            assertEquals(ReviewMessage.CORRECTED, world.viewModel.uiState.value.message)
+            assertNull(world.viewModel.uiState.value.selectedDetail)
+        }
+    }
+
+    @Test
     fun correctionIsOfferedOnlyForAWaitingMessageThatWasRead() = runTest {
         World().use { world ->
             suspend fun offered(id: String): Boolean? {
@@ -508,6 +525,7 @@ class ReviewListRefreshTest {
         val rawRepo = RoomRawSmsRepository(db.rawSmsDao())
         val parsed = CountingParsedEvents(RoomParsedEventRepository(db.parsedEventDao()))
         var failSaves = false
+        var failQueueUpdate = false
         private val room = RoomFinancialTransactionRepository(db.financialTransactionDao(), db.parsedEventDao())
         private val financial = object : FinancialTransactionRepository by room {
             override suspend fun save(transaction: FinancialTransaction, rawSmsIds: Collection<String>) =
@@ -522,6 +540,12 @@ class ReviewListRefreshTest {
             parsed = parsed,
             ledger = financial,
             reviews = reviewRepo,
+            reviewQueueReviews = object : ReviewRepository by reviewRepo {
+                override suspend fun findByRawSmsId(rawSmsId: String): ReviewItem? {
+                    check(!failQueueUpdate) { "synthetic" }
+                    return reviewRepo.findByRawSmsId(rawSmsId)
+                }
+            },
             reconcileWithConfirmation = true,
             ioDispatcher = Dispatchers.Unconfined,
         )

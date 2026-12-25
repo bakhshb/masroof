@@ -40,10 +40,11 @@ class MessageIdentityAfterMoveTest {
     /** The inbox of the phone the app runs on now. */
     private class Phone(var rows: List<ProviderSmsRecord>) : SmsDataSource {
         var lookupsFail = false
+        var onlyRead: ProviderSmsRecord? = null
         val lookups = mutableListOf<String>()
 
         override suspend fun <T> withInbox(receivedAfter: Instant?, block: suspend (Sequence<InboxRow>) -> T): T =
-            block(rows.sortedBy { it.arrivedAt }.asSequence().map(InboxRow::Valid))
+            block((onlyRead?.let(::listOf) ?: rows).sortedBy { it.arrivedAt }.asSequence().map(InboxRow::Valid))
 
         override suspend fun find(providerMessageId: String): ProviderSmsRecord? {
             lookups += providerMessageId
@@ -201,6 +202,24 @@ class MessageIdentityAfterMoveTest {
     }
 
     @Test
+    fun twoEqualMessagesAMinuteApart_whoseIdsWereSwappedByAMove_stayTwo_whicheverIsReadFirst() {
+        for (first in listOf("7", "9")) onPhone { app, phone ->
+            app.live(sms("7", amount = 10, minute = 0))
+            phone.rows = listOf(sms("7", amount = 10, minute = 0))
+            assertEquals(1, app.scan().duplicates)
+            phone.rows += sms("8", amount = 10, minute = 1)
+            assertEquals(1, app.scan().inserted)
+
+            // The new phone gives 7, the live row's alias here, to the later message.
+            val moved = listOf(sms("7", amount = 10, minute = 1), sms("9", amount = 10, minute = 0))
+            phone.rows = moved
+            for (row in moved.sortedBy { it.providerMessageId != first }) assertEquals(1, app.scanOnly(phone, row).duplicates)
+            assertEquals(2, app.scan().duplicates)
+            assertEquals(2, app.movements())
+        }
+    }
+
+    @Test
     fun aBurstOfEqualMessages_asksTheInboxForEachStoredIdOnce() = onPhone { app, phone ->
         phone.rows = listOf("1", "2", "3").map { sms(it, amount = 10, minute = 0) }
         assertEquals(3, app.scan().inserted)
@@ -227,6 +246,12 @@ class MessageIdentityAfterMoveTest {
     }
 
     private suspend fun AppContainer.scan(after: Instant? = null): SmsScanResult = sms.historicalSmsScanner.scan(receivedAfter = after)
+
+    /** Reads [row] alone while the inbox still answers for every message it holds. */
+    private suspend fun AppContainer.scanOnly(phone: Phone, row: ProviderSmsRecord): SmsScanResult {
+        phone.onlyRead = row
+        return scan().also { phone.onlyRead = null }
+    }
 
     private suspend fun AppContainer.live(record: ProviderSmsRecord) =
         sms.processRawSmsUseCase.ingest(AndroidSmsMapper.toRawSms(record.copy(providerMessageId = null)))

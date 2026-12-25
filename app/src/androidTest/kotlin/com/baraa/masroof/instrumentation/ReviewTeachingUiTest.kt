@@ -6,6 +6,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import com.baraa.masroof.R
 import com.baraa.masroof.domain.model.FinancialTransactionType
@@ -78,6 +79,32 @@ class ReviewTeachingUiTest {
         compose.onNodeWithTag("review-report-preview").assertDoesNotExist()
         compose.onNodeWithTag("review-why").performScrollTo().performClick()
         compose.onNodeWithText("Unsupported bank message format").assertExists()
+    }
+
+    @Test fun aCorrectionDraft_comesBackAfterAStoppedProcess_onItsOwnMessageOnly() {
+        val first = ReviewDetailUi("review-a", "sms-a", ReviewKind.NEEDS_REVIEW,
+            R.string.review_kind_needs_review, "TEST BANK", "Purchase", "26 Oct 2026",
+            MessageFamily.PURCHASE, null, "SHOP", null, emptyList(), emptyList(),
+            false, false, true, true, showCorrectionAction = true)
+        var shown = first
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            MasroofTheme { Surface {
+                ReviewDetailScreen(shown, false, null, null, null, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
+            } }
+        }
+        fun open() = compose.onNodeWithTag("review-correct-values").performScrollTo().performClick()
+        val amount = hasSetTextAction() and hasAnyAncestor(isDialog())
+        open()
+        compose.onAllNodes(amount)[0].performTextInput("77")
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("77").assertExists()
+
+        shown = first.copy(id = "review-b", rawSmsId = "sms-b")
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithTag("sheet-apply").assertDoesNotExist()
+        open()
+        compose.onNodeWithText("77").assertDoesNotExist()
     }
 
     @Test fun recordedTransactionStartsWithItsCurrentTypeSelected_andRequiresAChange() {
