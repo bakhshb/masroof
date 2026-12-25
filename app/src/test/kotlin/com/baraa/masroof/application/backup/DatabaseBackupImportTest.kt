@@ -11,6 +11,7 @@ import com.baraa.masroof.application.locale.AppLocale
 import com.baraa.masroof.application.maintenance.MaintenancePreferences
 import com.baraa.masroof.application.theme.ThemeMode
 import com.baraa.masroof.data.repository.RoomCardRegistryRepository
+import com.baraa.masroof.data.patterns.MessagePatternStore
 import com.baraa.masroof.data.room.MasroofDatabase
 import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.domain.model.CardReference
@@ -77,6 +78,28 @@ class DatabaseBackupImportTest {
             .commit()
     }
 
+    /** A backup can hold the same generation with other patterns (two phones, or a restore of an older file). */
+    @Test
+    fun importedPatternsWithTheSameGenerationReplaceTheOnesAlreadyRead() = runBlocking {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val live = Room.databaseBuilder(context, MasroofDatabase::class.java, MasroofDatabase.NAME).allowMainThreadQueries().build()
+        live.putPatterns(patternArchive("ORIGINAL"))
+        assertEquals("ORIGINAL", MessagePatternStore(live).load().banks.single().bankId)
+        val imported = createCurrentDatabaseFile(context, patternArchive("RESTORED"))
+        val zip = createBackupZip(imported)
+        try {
+            assertEquals(BackupImportOutcome.SuccessNeedsRestart,
+                DatabaseBackupService(context, live, { live.close() }, "test", restartProcess = {}, appLogService = NoOpAppLog).importZip(zip))
+            val restored = Room.databaseBuilder(context, MasroofDatabase::class.java, MasroofDatabase.NAME).allowMainThreadQueries().build()
+            val patterns = MessagePatternStore(restored).load()
+            restored.close()
+            assertEquals(1L to "RESTORED", patterns.generation to patterns.banks.single().bankId)
+        } finally {
+            context.deleteDatabase(MasroofDatabase.NAME)
+            imported.delete(); zip.delete()
+        }
+    }
+
     /** An archive's own pattern row must decode; a broken one fails the import and the live patterns stay. */
     @Test
     fun currentArchiveWithAnInvalidPatternRowFailsAndKeepsTheLivePatterns() {
@@ -85,6 +108,8 @@ class DatabaseBackupImportTest {
             val live = Room.databaseBuilder(context, MasroofDatabase::class.java, MasroofDatabase.NAME)
                 .allowMainThreadQueries().build()
             live.putPatterns(patternArchive("ORIGINAL"))
+            // Read in this process at the archive's own generation: the check must read the archive's row, not this one.
+            assertEquals(1L, MessagePatternStore(live).load().generation)
             val imported = createCurrentDatabaseFile(context)
             android.database.sqlite.SQLiteDatabase.openDatabase(imported.path, null, android.database.sqlite.SQLiteDatabase.OPEN_READWRITE)
                 .use { it.execSQL("INSERT INTO pattern_configuration VALUES (1, 1, '{broken')") }
