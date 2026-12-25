@@ -28,6 +28,7 @@ import com.baraa.masroof.parsing.model.ParsedEventDetails
 import com.baraa.masroof.parsing.repository.ParsedEventRecord
 import com.baraa.masroof.testsupport.EmptyParsedEventRepository
 import java.io.ByteArrayInputStream
+import java.lang.management.ManagementFactory
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -669,6 +670,23 @@ class StatementReconciliationServiceTest {
         assertEquals(LocalDate.parse("2026-03-01"), total.periodStart)
         assertEquals(LocalDate.parse("2026-03-31"), total.periodEnd)
         assertEquals(StatementComparisonStatus.LEDGER_ONLY, report.ledger("march-27").status)
+    }
+
+    @Test
+    fun thousandsOfEqualRows_areAllUnsettled_withoutKeepingAnObjectPerPair() = runBlocking {
+        val row = acceptedText(statementCsv("BANK_ALJAZIRA,3001,2026-03-05,DEBIT,10.00,SAR,SAME"))
+        val statement = row.copy(entries = List(5_000) { row.entries.single() })
+        val purchases = List(1_000) {
+            posted("same-$it", FinancialTransactionType.EXPENSE, "10.00", local("2026-03-05T12:00:00"), StatementDirection.DEBIT)
+        }
+        val threads = ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean
+        val before = threads.currentThreadAllocatedBytes
+        val report = compared(RecordingLedger(purchases), statement)
+        val allocated = threads.currentThreadAllocatedBytes - before
+        assertEquals(StatementReconciliationCounts(matched = 0, statementOnly = 0, ledgerOnly = 0, ambiguous = 6_000, unsupported = 0),
+            report.counts)
+        // The smallest object takes 16 bytes, so 8 per pair means the pairs themselves are not kept.
+        assertTrue("allocated $allocated bytes", allocated < 5_000L * 1_000L * 8L)
     }
 
     private fun zeroRowStatement(): String = """
