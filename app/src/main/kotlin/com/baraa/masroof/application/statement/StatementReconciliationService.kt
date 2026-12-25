@@ -224,7 +224,6 @@ class StatementReconciliationService(
             unsupported = ledgerLines.count { it.status == StatementComparisonStatus.UNSUPPORTED },
         )
         return StatementReconciliationReport(
-            formatVersion = statement.formatVersion,
             coverage = statement.coverage,
             counts = counts,
             statementLines = statementLines,
