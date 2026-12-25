@@ -104,6 +104,59 @@ class DatabaseBackupEncryptionTest {
     }
 
     @Test
+    fun export_overALargerOldFile_canBeOpened() = runBlocking {
+        val live = openDatabase()
+        try {
+            insertProbe(live)
+            val picked = PickedDocument.holding(File(context.cacheDir, "old-larger.masroof"), ByteArray(1_000_000) { 9 })
+            val exported = service(live).exportTo(picked, passphrase.copyOf())
+            assertTrue(exported.exceptionOrNull()?.toString(), exported.isSuccess)
+            assertEquals(BackupVerificationOutcome.VERIFIED, service(live).verify(picked, passphrase.copyOf()))
+        } finally { live.close() }
+    }
+
+    @Test
+    fun export_failedBeforeWriting_keepsAnOldFileAndRemovesAnEmptyOne() = runBlocking {
+        val live = openDatabase()
+        try {
+            insertProbe(live)
+            val old = "an older good backup".toByteArray()
+            for (content in listOf(old, ByteArray(0))) {
+                var picked = PickedDocument.holding(File(context.cacheDir, "picked.masroof"), content)
+                assertTrue(service(live, archiveLimits = BackupArchiveLimits(3, 10, 10)).exportTo(picked, passphrase.copyOf()).isFailure)
+                assertEquals(emptyList<String>(), PickedDocument.openModes)
+                assertEquals(content.isNotEmpty(), PickedDocument.file.exists())
+
+                picked = PickedDocument.holding(File(context.cacheDir, "picked.masroof"), content) {
+                    throw java.io.FileNotFoundException("mode refused")
+                }
+                assertTrue(service(live).exportTo(picked, passphrase.copyOf()).isFailure)
+                assertEquals(1, PickedDocument.openModes.size)
+                assertEquals(content.isNotEmpty(), PickedDocument.file.exists())
+            }
+            val notFetched = PickedDocument.holding(File(context.cacheDir, "picked.masroof"), old, placeholder = true)
+            assertTrue(service(live, archiveLimits = BackupArchiveLimits(3, 10, 10)).exportTo(notFetched, passphrase.copyOf()).isFailure)
+            assertTrue(PickedDocument.file.exists())
+        } finally { live.close() }
+    }
+
+    @Test
+    fun export_failedWhileWriting_removesThePartialFile() = runBlocking {
+        val live = openDatabase()
+        try {
+            insertProbe(live)
+            val picked = PickedDocument.holding(File(context.cacheDir, "partial.masroof"), "an older good backup".toByteArray()) {
+                // The last entry of the package is gone, so the write fails after the first ones.
+                val staging = context.cacheDir.listFiles().orEmpty().single { it.name.startsWith("masroof-backup-export-") }
+                check(File(staging, BackupPackageFormat.PREFERENCES_ENTRY).delete())
+            }
+            assertTrue(service(live).exportTo(picked, passphrase.copyOf()).isFailure)
+            assertEquals(1, PickedDocument.openModes.size)
+            assertFalse(PickedDocument.file.exists())
+        } finally { live.close() }
+    }
+
+    @Test
     fun export_stagingCleanupFailureKeepsTheWrittenBackup() {
         runBlocking {
             val live = openDatabase()

@@ -63,7 +63,8 @@ class AppLogService(
     /** Writes [text] as UTF-8 to a document the user picked (also the debug ledger comparison export). */
     fun writeTextTo(uri: Uri, text: String): Result<Unit> =
         runCatching {
-            context.contentResolver.openOutputStream(uri)?.use { output ->
+            // "w" alone does not empty the picked file on many providers, so an older, longer one would leave its tail.
+            context.contentResolver.openOutputStream(uri, "wt")?.use { output ->
                 output.write(text.toByteArray(Charsets.UTF_8))
             } ?: error("Could not open export destination")
         }

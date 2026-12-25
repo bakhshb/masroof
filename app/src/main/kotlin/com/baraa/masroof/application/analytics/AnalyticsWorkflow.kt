@@ -135,7 +135,8 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
         container.storage.databaseAccessGate.withAccess { container.patterns.messageReviewWorkflow.load() }
     }
 
-    private suspend fun loadCached() {
+    /** Publishes the stored analysis; [finish] adds what a refresh computed, so both reach the screen in one step. */
+    private suspend fun loadCached(finish: (AnalysisUiState) -> AnalysisUiState = { it }) {
         refreshStage = "LOAD_CACHED_ANALYTICS"
         val dao = store.analytics()
         dao.initializePreferences(AnalysisPreferencesRow(enabledAt = clock.millis()))
@@ -151,9 +152,10 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
         val corrections = answers.effective().filter { it.kind in undoableAnswers }.sortedByDescending { it.decidedAt }.mapNotNull { row ->
             candidates.firstOrNull { it.seriesKey == row.seriesKey }?.let { AnalysisRecurringCorrection(row.seriesKey, it.name, row.kind) }
         }
-        mutable.value = AnalysisUiState(cached, true, false, dao.alerts().filterNot { it.resolved }, prefs, history,
-            forecastPerformance = ForecastPerformancePolicy.evaluate(comparisons), forecastComparisons = comparisons, learning = learning,
-            recurringCorrections = corrections)
+        val alerts = dao.alerts().filterNot { it.resolved }
+        mutable.update { finish(it.copy(snapshot = cached, updating = true, unavailable = false, alerts = alerts, preferences = prefs,
+            history = history, forecastPerformance = ForecastPerformancePolicy.evaluate(comparisons),
+            forecastComparisons = comparisons, learning = learning, recurringCorrections = corrections)) }
     }
 
     private data class Source(val clean: CleanData, val start: Long, val end: Long, val today: Long,
@@ -294,7 +296,7 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
         val latest = dao.latest()
         val captureMissing = ForecastPerformancePolicy.eligibleOrigin(input.start,input.end,input.today) &&
             !input.blocked && input.reasons.isEmpty() && !ForecastPerformancePolicy.hasComparison(comparisons,input.start)
-        if (latest?.sourceHash == input.fingerprint && !captureMissing) { loadCached(); finishUi(input); return@withLock }
+        if (latest?.sourceHash == input.fingerprint && !captureMissing) { loadCached { finished(it, input) }; return@withLock }
         val previous = dao.models().filterNot { it.id.startsWith("baseline:") }.mapNotNull { runCatching { json.decodeFromString<StoredHuber>(it.payload).takeIf { it.modelVersion == AnalyticsVersion.MODEL && it.cleaningVersion == AnalyticsVersion.CLEANING && it.evaluationVersion == AnalyticsVersion.EVALUATION }?.model() }.getOrNull() }.maxByOrNull { it.trainedThrough }
         val result = PurchaseForecaster.forecast(input.clean, input.start, input.end, input.today, input.completed,
             ::periodOffset, previous, { before -> completedAnalysisPeriods(input.clean, before) }, allowPersonal = performance.allowPersonal)
@@ -367,7 +369,7 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
             dao.pruneModels(KEPT_MODELS)
         }
         if (generation.get() != version) { request(); return@withLock }
-        loadCached(); finishUi(input)
+        loadCached { finished(it, input) }
         if (generation.get() == version) AnalyticsNotifications.publish(
             com.baraa.masroof.application.locale.AppLocaleContextFactory.wrap(context, container.storage.appLocaleRepository.getLanguageTag()), store, snapshot, prefs, clock.millis())
     }
@@ -382,8 +384,8 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
         return dao.comparisons()
     }
 
-    private fun finishUi(input: Source) {
-        val actuals = mutable.value.history.filter { it.periodEnd <= input.today }.distinctBy { it.periodStart }.mapNotNull { past ->
+    private fun finished(state: AnalysisUiState, input: Source): AnalysisUiState {
+        val actuals = state.history.filter { it.periodEnd <= input.today }.distinctBy { it.periodStart }.mapNotNull { past ->
             val days = input.clean.days.filter { it.day in past.periodStart until past.periodEnd }
             if (days.size.toLong() != past.periodEnd - past.periodStart || days.any { !it.covered }) null
             else past.periodStart to days.fold(0L) { sum, day -> Math.addExact(sum, day.net) }
@@ -392,8 +394,8 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
             SpendingObservationBuilder.build(input.clean.recurring, input.start, input.today,
                 input.clean.days.filter { it.covered }.map { it.day }.toSet())
                 .map { AnalysisSpendingObservation(it.id, it.merchant, it.day, it.amount, it.reference, it.referenceIds, it.from, it.through) }
-        mutable.update { it.copy(updating = false, unavailable = false, historyActuals = actuals,
-            purchasePeriods = purchasePeriodHistory(input.clean, input.start), observations = observations) }
+        return state.copy(updating = false, unavailable = false, historyActuals = actuals,
+            purchasePeriods = purchasePeriodHistory(input.clean, input.start), observations = observations)
     }
 
     private fun alerts(snapshot: AnalysisSnapshot, candidates: List<AnalysisCandidate>, previous: List<AnalysisAlertRow>, prefs: AnalysisPreferencesRow) =

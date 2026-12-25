@@ -50,6 +50,8 @@ class DatabaseRestoreRecoveryTest {
     fun tearDown() {
         DatabaseRestoreRecovery.afterJournalTempDurable = null
         DatabaseRestoreRecovery.afterOriginalRestoreStep = null
+        DatabaseRestoreRecovery.duringIntegrityCopy = null
+        SensitiveFileCleanup.beforeUnlink = null
         DatabaseRestoreRecovery.integrityCheckCount = 0
         DatabaseRestoreRecovery.deleteRestoreArtifacts(live)
         if (live.exists()) live.delete()
@@ -687,6 +689,200 @@ class DatabaseRestoreRecoveryTest {
         assertFalse(File(live.path + ".rollback").exists())
     }
 
+    /**
+     * A database that cannot be copied for its check is not a damaged one. Each row stops one copy, expects
+     * [opens] with every file left as it was, then expects [ends] once the copy can be made.
+     */
+    private data class UncheckedRow(
+        /** A stage name, "CORRUPT", or null for no journal. */
+        val journal: String?,
+        val live: String?,
+        val rollback: String?,
+        val unchecked: String,
+        val opens: Boolean,
+        val ends: String,
+        val incomingPreferences: Boolean = true,
+        val originalPreferences: Boolean = true,
+    )
+
+    @Test
+    fun uncheckedDatabase_changesNoDatabaseFile_andALaterLaunchFinishes() {
+        listOf(
+            UncheckedRow("COMMITTED", "imported", "original", unchecked = "live", opens = true, ends = "imported"),
+            UncheckedRow("COMMITTED", DAMAGED, "original", unchecked = "rollback", opens = false, ends = "original"),
+            UncheckedRow("NEW_INSTALLED", "imported", "original", unchecked = "live", opens = true, ends = "imported"),
+            UncheckedRow("NEW_INSTALLED", "imported", "original", unchecked = "live", opens = false, ends = "original", incomingPreferences = false),
+            UncheckedRow("NEW_INSTALLED", "imported", "original", unchecked = "rollback", opens = false, ends = "original", incomingPreferences = false),
+            UncheckedRow("NEW_INSTALLED", DAMAGED, "original", unchecked = "rollback", opens = false, ends = "original"),
+            UncheckedRow("PREPARED", "original", null, unchecked = "live", opens = true, ends = "original"),
+            UncheckedRow("PREPARED", null, "original", unchecked = "rollback", opens = false, ends = "original"),
+            UncheckedRow("PREPARED", DAMAGED, "original", unchecked = "rollback", opens = false, ends = "original"),
+            UncheckedRow("OLD_PARKED", null, "original", unchecked = "rollback", opens = false, ends = "original"),
+            UncheckedRow("OLD_PARKED", "imported", "original", unchecked = "rollback", opens = false, ends = "original"),
+            UncheckedRow("ORIGINAL_SELECTED", "imported", "original", unchecked = "rollback", opens = false, ends = "original"),
+            UncheckedRow("CORRUPT", "imported", "original", unchecked = "rollback", opens = false, ends = "original"),
+            UncheckedRow("CORRUPT", "original", null, unchecked = "live", opens = true, ends = "original"),
+            UncheckedRow("CORRUPT", "original", DAMAGED, unchecked = "live", opens = false, ends = "original"),
+            UncheckedRow("CORRUPT", "imported", null, unchecked = "live", opens = false, ends = "closed", originalPreferences = false),
+            UncheckedRow(null, "original", "previous", unchecked = "live", opens = true, ends = "original"),
+            UncheckedRow(null, DAMAGED, "original", unchecked = "rollback", opens = false, ends = "original"),
+            UncheckedRow(null, null, "original", unchecked = "rollback", opens = false, ends = "original"),
+        ).forEach { row ->
+            tearDown()
+            setUp()
+            arrange(row)
+            val unchecked = if (row.unchecked == "live") live else File(live.path + ".rollback")
+            DatabaseRestoreRecovery.duringIntegrityCopy = { if (it == unchecked) throw java.io.IOException("No space left on device") }
+            val before = restoreFiles()
+
+            val stopped = recoverFailure()
+
+            assertEquals("$row: ${stopped?.message}", row.opens, stopped == null)
+            if (stopped != null) assertTrue("$row: ${stopped.message}", stopped.message.orEmpty().contains("could not be checked"))
+            assertEquals("$row", before - JOURNAL_NAME, restoreFiles() - JOURNAL_NAME)
+            if (row.journal == "NEW_INSTALLED" && row.opens) {
+                assertTrue("$row", journal().readText().startsWith("stage=COMMITTED"))
+                assertTrue("$row", onboarding().getBoolean("onboarding_completed", false))
+            } else {
+                assertEquals("$row", before[JOURNAL_NAME], restoreFiles()[JOURNAL_NAME])
+            }
+
+            DatabaseRestoreRecovery.duringIntegrityCopy = null
+            val later = recoverFailure()
+            if (row.ends == "closed") {
+                assertTrue("$row: ${later?.message}", later?.message.orEmpty().contains("cannot pair"))
+            } else {
+                assertEquals("$row", null, later)
+                assertEquals("$row", row.ends, readMarker(live))
+                assertEquals("$row", row.ends == "imported", onboarding().getBoolean("onboarding_completed", false))
+                assertFalse("$row", journal().exists())
+                assertFalse("$row", File(live.path + ".prefs-original").exists())
+                // A rollback that was never this restore's original stays where it was.
+                assertEquals("$row", row.rollback == "previous" || row.rollback == DAMAGED, File(live.path + ".rollback").exists())
+            }
+        }
+    }
+
+    @Test
+    fun committed_whenTheCheckFailsForAnotherReason_keepsTheFinishedImport() {
+        listOf(
+            android.database.sqlite.SQLiteFullException(),
+            android.database.sqlite.SQLiteDiskIOException(),
+            android.database.sqlite.SQLiteCantOpenDatabaseException(),
+            android.database.sqlite.SQLiteOutOfMemoryException(),
+            IllegalStateException("no cursor window"),
+        ).forEach { error ->
+            tearDown()
+            setUp()
+            arrange(UncheckedRow("COMMITTED", "imported", "original", unchecked = "live", opens = true, ends = "imported"))
+            DatabaseRestoreRecovery.duringIntegrityCopy = { if (it == live) throw error }
+
+            DatabaseRestoreRecovery.recover(context)
+
+            assertEquals("imported", readMarker(live))
+            assertEquals("original", readMarker(File(live.path + ".rollback")))
+            assertTrue(journal().readText().startsWith("stage=COMMITTED"))
+        }
+    }
+
+    @Test
+    fun failedScratchCleanup_neitherChangesTheCheckNorLeavesTheCopy() {
+        arrange(UncheckedRow("COMMITTED", "imported", "original", unchecked = "", opens = true, ends = "imported"))
+        SensitiveFileCleanup.beforeUnlink = { if (it.path.contains(".integrity-check")) error("disk full") }
+
+        DatabaseRestoreRecovery.recover(context)
+
+        assertEquals("imported", readMarker(live))
+        assertFalse(File(live.path + ".rollback").exists())
+        assertFalse(journal().exists())
+        assertFalse(File(live.path + ".integrity-check").exists())
+    }
+
+    @Test
+    fun selectedOriginal_uncheckedAfterItMoved_finishesOnALaterLaunch() {
+        arrange(UncheckedRow("ORIGINAL_SELECTED", "imported", "original", unchecked = "live", opens = false, ends = "original"))
+        onboarding().edit().putBoolean("onboarding_completed", true).commit()
+        DatabaseRestoreRecovery.duringIntegrityCopy = { if (it == live) throw java.io.IOException("No space left on device") }
+
+        assertTrue(recoverFailure()?.message.orEmpty().contains("could not be checked"))
+        assertTrue(journal().readText().startsWith("stage=ORIGINAL_SELECTED"))
+        assertTrue(File(live.path + ".prefs-original").exists())
+
+        DatabaseRestoreRecovery.duringIntegrityCopy = null
+        DatabaseRestoreRecovery.recover(context)
+
+        assertEquals("original", readMarker(live))
+        assertFalse(onboarding().getBoolean("onboarding_completed", true))
+        assertFalse(journal().exists())
+    }
+
+    @Test
+    fun abortedImport_uncheckedOriginal_leavesTheRestoreForTheNextLaunch() {
+        arrange(UncheckedRow("PREPARED", "original", null, unchecked = "live", opens = true, ends = "original"))
+        DatabaseRestoreRecovery.duringIntegrityCopy = { if (it == live) throw java.io.IOException("No space left on device") }
+        val before = restoreFiles()
+
+        DatabaseRestoreRecovery.failImport(context, live)
+
+        assertEquals(before, restoreFiles())
+    }
+
+    @Test
+    fun committed_damagedLiveWithASqliteHeader_goesBackToTheOriginal() {
+        val truncated = File(live.path + ".truncated")
+        SQLiteDatabase.openOrCreateDatabase(truncated, null).use { db ->
+            db.execSQL("CREATE TABLE marker(value TEXT NOT NULL)")
+            repeat(200) { db.execSQL("INSERT INTO marker(value) VALUES (?)", arrayOf("x".repeat(200))) }
+        }
+        val half = truncated.readBytes().let { it.copyOf(it.size / 2) }
+        truncated.delete()
+        for (bytes in listOf(half, DAMAGED_CONTENT.toByteArray())) {
+            tearDown()
+            setUp()
+            arrange(UncheckedRow("COMMITTED", "imported", "original", unchecked = "", opens = true, ends = "original"))
+            live.writeBytes(bytes)
+
+            DatabaseRestoreRecovery.recover(context)
+
+            assertEquals("original", readMarker(live))
+            assertFalse(onboarding().getBoolean("onboarding_completed", true))
+        }
+    }
+
+    private fun arrange(row: UncheckedRow) {
+        fun put(file: File, content: String?) {
+            if (content == DAMAGED) file.writeText(DAMAGED_CONTENT) else if (content != null) writeDatabase(file, content)
+        }
+        put(live, row.live)
+        put(File(live.path + ".rollback"), row.rollback)
+        DatabaseRestoreRecovery.writeSnapshots(
+            live,
+            preferenceSnapshot(onboardingCompleted = false, reparsedSchemaVersion = null),
+            preferenceSnapshot(onboardingCompleted = true, reparsedSchemaVersion = null),
+        )
+        if (!row.originalPreferences) File(live.path + ".prefs-original").delete()
+        if (!row.incomingPreferences) File(live.path + ".prefs-incoming").delete()
+        onboarding().edit().putBoolean("onboarding_completed", row.journal == "COMMITTED").commit()
+        when (row.journal) {
+            null -> Unit
+            "CORRUPT" -> journal().writeText("stage=")
+            else -> DatabaseRestoreRecovery.writeJournal(live, DatabaseRestoreRecovery.Stage.valueOf(row.journal), preservedRollback = false)
+        }
+    }
+
+    private fun recoverFailure(): DatabaseRestoreRecovery.IncompleteRestoreException? =
+        try {
+            DatabaseRestoreRecovery.recover(context)
+            null
+        } catch (error: DatabaseRestoreRecovery.IncompleteRestoreException) {
+            error
+        }
+
+    /** Every file and folder of the live database and its restore, by name. */
+    private fun restoreFiles(): Map<String, List<Byte>> =
+        live.parentFile!!.listFiles().orEmpty().filter { it.name.startsWith(live.name) }
+            .associate { it.name to if (it.isFile) it.readBytes().toList() else emptyList() }
+
     private fun assertPreservedRollbackIsNotTheCurrentOriginal(expectedRollback: ByteArray?) {
         live.writeText("imported-broken")
         val rollback = File(live.path + ".rollback")
@@ -931,4 +1127,12 @@ class DatabaseRestoreRecoveryTest {
                 cursor.moveToFirst() && cursor.getString(0) == "ok"
             }
         }
+
+    private companion object {
+        const val DAMAGED = "damaged"
+
+        /** A valid header, so only SQLite itself can tell that the rest is damaged. */
+        val DAMAGED_CONTENT = "SQLite format 3\u0000" + "damaged".repeat(1_000)
+        const val JOURNAL_NAME = MasroofDatabase.NAME + ".restore-journal"
+    }
 }

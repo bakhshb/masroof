@@ -2,6 +2,7 @@ package com.baraa.masroof.application.logging
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.baraa.masroof.application.backup.PickedDocument
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -122,5 +123,14 @@ class AppLogServiceTest {
         assertTrue(service.readAll().isNotEmpty())
         service.clear()
         assertTrue(service.readAll().isEmpty())
+    }
+
+    @Test
+    fun writeTextTo_overALongerFile_leavesOnlyTheNewText() {
+        val picked = PickedDocument.holding(java.io.File(context.cacheDir, "old-log.txt"), ByteArray(500) { 'x'.code.toByte() })
+
+        assertTrue(AppLogService(context).writeTextTo(picked, "new log").isSuccess)
+
+        assertEquals("new log", PickedDocument.file.readText())
     }
 }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -643,6 +644,34 @@ class AnalyticsJourneyTest {
                 compose.onNodeWithTag("guidance-popup").assertDoesNotExist()
                 compose.onNodeWithTag("analysis-daily-bars").performScrollTo().assertIsDisplayed()
             }
+            // A running refresh keeps the card, the scroll offset and the evidence behind the card. The import gate
+            // holds the refresh open, so nothing here depends on how long it takes.
+            compose.onNodeWithTag("analysis-tab-0").performClick()
+            compose.onNodeWithTag("spending-observation-chart-observed-0").performScrollTo()
+            val page = compose.onNode(hasAnyDescendant(hasTestTag("spending-observations")) and
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+            fun position() = page.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+            val scrolled = position()
+            assertTrue(scrolled > 0f)
+            val release = CompletableDeferred<Unit>()
+            val import = CoroutineScope(Dispatchers.Default).launch(start = CoroutineStart.UNDISPATCHED) {
+                AnalyticsImportGate.during { release.await() }
+            }
+            try {
+                workflow.request()
+                compose.waitUntil(10_000) { compose.onAllNodesWithText(text(R.string.lab_analysis_updating, "en")).fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithTag("spending-observations").assertExists()
+                assertEquals(scrolled, position(), 0f)
+                compose.onNodeWithTag("spending-observation-chart-observed-0").performScrollTo().performClick()
+                compose.onNodeWithText(text(R.string.lab_analysis_transaction_missing, "en")).assertDoesNotExist()
+                compose.onNodeWithTag("analysis-transactions").assertExists()
+                compose.onNodeWithContentDescription(text(R.string.lab_analysis_back, "en")).performClick()
+                assertTrue(workflow.state.value.updating)
+            } finally {
+                release.complete(Unit)
+                runBlocking { import.join() }
+            }
+            awaitAnalysis(workflow) { true }
             assertEquals(before, runBlocking { c.storage.financialTransactionRepository.listAll() })
             runBlocking {
                 val transaction = c.storage.financialTransactionRepository.getById("observed-0")!!
@@ -736,7 +765,7 @@ class AnalyticsJourneyTest {
         c.analytics.request()
     }
     // request() runs one refresh by itself. A refresh() beside it leaves that one queued, and when it runs later
-    // the spending observations disappear for a moment under the assertions.
+    // the state goes back to updating under the assertions.
     // Workflow completion is external to Compose; waiting must not pump its virtual frame clock.
     // compose.waitUntil keeps the v2 test dispatcher running, so work launched from a click can finish.
     private fun awaitAnalysis(workflow: AnalyticsWorkflow, condition: (AnalysisUiState) -> Boolean): AnalysisUiState {
