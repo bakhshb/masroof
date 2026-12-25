@@ -116,7 +116,7 @@ import java.time.ZoneId
             }
             rows?.let { loaded ->
                 if (visible < ids.size && loaded.size >= visible) MasroofTextButton(onClick = { visible += 20 }) { Text(stringResource(R.string.lab_analysis_more)) }
-                else if (loaded.size < minOf(visible, ids.size) && !failed) CircularProgressIndicator()
+                else if (loaded.size < minOf(visible, ids.distinct().size) && !failed) CircularProgressIndicator()
             }
         }
     }
