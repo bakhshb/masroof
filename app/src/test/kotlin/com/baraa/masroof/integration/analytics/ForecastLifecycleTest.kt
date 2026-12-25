@@ -273,6 +273,17 @@ class ForecastLifecycleTest {
         }
     }
 
+    @Test fun withoutAPersonalModelAnUnchangedRefreshStoresNothingNew() = runOffMainThread {
+        withDailyPurchases(purchaseDays = 75, importedDays = 76) {
+            workflow.refresh()
+            assertTrue(sidecar.analytics().comparisons().isEmpty())
+            // A second instance, as on the next app start, a minute later.
+            val next = AnalyticsWorkflow(c, context, Clock.offset(clock, Duration.ofMinutes(1)))
+            try { next.refresh() } finally { next.close() }
+            assertEquals(1, sidecar.analytics().snapshots().size)
+        }
+    }
+
     private class DailyWorld(val c: AppContainer, val context: com.baraa.masroof.testsupport.TestStorageContext,
         val workflow: AnalyticsWorkflow, val sidecar: AnalyticsDatabase, val origin: LocalDate, val clock: Clock)
     /** Nine days into this salary period, one purchase a day for [purchaseDays] days, an import asked [importedDays] back. */

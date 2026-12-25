@@ -298,7 +298,7 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
         val latest = dao.latest()
         val captureMissing = ForecastPerformancePolicy.eligibleOrigin(input.start,input.end,input.today) &&
             !input.blocked && input.reasons.isEmpty() && !ForecastPerformancePolicy.hasComparison(comparisons,input.start)
-        if (latest?.sourceHash == input.fingerprint && !captureMissing) { loadCached { finished(it, input) }; return@withLock }
+        if (latest?.sourceHash == input.fingerprint && (!captureMissing || !canPair(latest))) { loadCached { finished(it, input) }; return@withLock }
         val previous = dao.models().filterNot { it.id.startsWith("baseline:") }.mapNotNull { runCatching { json.decodeFromString<StoredHuber>(it.payload).takeIf { it.modelVersion == AnalyticsVersion.MODEL && it.cleaningVersion == AnalyticsVersion.CLEANING && it.evaluationVersion == AnalyticsVersion.EVALUATION }?.model() }.getOrNull() }.maxByOrNull { it.trainedThrough }
         val result = PurchaseForecaster.forecast(input.clean, input.start, input.end, input.today, input.completed,
             ::periodOffset, previous, { before -> completedAnalysisPeriods(input.clean, before) }, allowPersonal = performance.allowPersonal)
@@ -376,6 +376,10 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
         if (generation.get() == version) AnalyticsNotifications.publish(
             com.baraa.masroof.application.locale.AppLocaleContextFactory.wrap(context, container.storage.appLocaleRepository.getLanguageTag()), store, snapshot, prefs, clock.millis())
     }
+    /** A pair needs an accepted personal model; the stored result of the same inputs says whether there was one. */
+    private fun canPair(stored: AnalysisSnapshotRow): Boolean =
+        runCatching { json.decodeFromString<AnalysisSnapshot>(stored.payload).modelReason }.map { it in PERSONAL_MODEL_REASONS }.getOrDefault(true)
+
     private suspend fun settleComparisons(input: Source): List<ForecastComparisonRow> {
         val dao = store.analytics()
         // Only one year is read: an older period keeps the actual it was settled with.
@@ -559,6 +563,7 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
         /** Matches [com.baraa.masroof.data.analytics.AnalyticsDao.recentSnapshots], the oldest snapshot ever read. */
         private const val KEPT_SNAPSHOTS = 20
         private const val KEPT_MODELS = 5
+        private val PERSONAL_MODEL_REASONS = setOf("PERSONAL_MODEL", "LIVE_BASELINE_BETTER")
         fun from(context: Context): AnalyticsWorkflow = (context.applicationContext as MasroofApplication).container.analytics
     }
 }
