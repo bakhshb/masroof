@@ -78,7 +78,7 @@ class DashboardSpendingTrendsTest {
         val cards = CardsDashboardSection(
             CreditFacilitiesOverview(listOf(firstFacility, secondFacility), emptyList(), Currency.SAR),
             // A shared evidence row must count once in the aggregate, even if two card scopes include it.
-            mapOf(purchase.id to setOf("${bank.id}:2222", "${bank.id}:3333")), emptyMap(),
+            mapOf(purchase.id to setOf("${bank.id}:2222", "${bank.id}:3333"), otherPurchase.id to setOf("${otherBank.id}:2222")), emptyMap(),
         )
         val result = DashboardSpendingTrendsBuilder.build(context, accountSection, cards)
         assertEquals("180.00", result.overall.totalSpending.amount.toPlainString())
