@@ -51,32 +51,29 @@ interface RawSmsDao {
 
     @Query(
         """
-        SELECT rawSmsId FROM raw_sms_provider_alias
-        WHERE providerMessageId = :providerMessageId
-        LIMIT 1
+        SELECT * FROM raw_sms WHERE deviceMessageId = :providerMessageId
+           OR id = (SELECT rawSmsId FROM raw_sms_provider_alias WHERE providerMessageId = :providerMessageId)
         """,
     )
-    suspend fun findRawSmsIdByProviderAlias(providerMessageId: String): String?
+    suspend fun findByProviderMessageId(providerMessageId: String): List<RawSmsEntity>
+
+    @Query("SELECT providerMessageId FROM raw_sms_provider_alias WHERE rawSmsId = :rawSmsId ORDER BY providerMessageId ASC")
+    suspend fun listProviderAliases(rawSmsId: String): List<String>
+
+    /** The latest row an inbox id names wins; no RawSms row changes. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun putProviderAlias(alias: RawSmsProviderAliasEntity)
 
     @Query(
         """
-        SELECT providerMessageId FROM raw_sms_provider_alias
-        WHERE rawSmsId = :rawSmsId
-        LIMIT 1
+        SELECT * FROM raw_sms
+        WHERE sender = :sender
+          AND bodyHash = :bodyHash
+          AND receivedAtEpochMillis BETWEEN :fromMillis AND :toMillis
+        ORDER BY receivedAtEpochMillis ASC, id ASC
         """,
     )
-    suspend fun findProviderAliasForRawSms(rawSmsId: String): String?
-
-    @Query(
-        """
-        SELECT rawSmsId FROM raw_sms_provider_alias
-        WHERE rawSmsId IN (:rawSmsIds)
-        """,
-    )
-    suspend fun listAliasedRawSmsIds(rawSmsIds: List<String>): List<String>
-
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertProviderAlias(alias: RawSmsProviderAliasEntity): Long
+    suspend fun listSameContent(sender: String, bodyHash: String, fromMillis: Long, toMillis: Long): List<RawSmsEntity>
 
     @Query(
         """

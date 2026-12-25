@@ -32,10 +32,8 @@ class RoomRawSmsRepository(
         val incomingProviderId = rawSms.deviceMessageId?.takeIf { it.isNotBlank() }
             ?: return@withAccess RawSmsInsertResult.AlreadyExists
         val existing = dao.findByDedupeKey(entity.dedupeKey) ?: return@withAccess RawSmsInsertResult.AlreadyExists
-        val storedProviderId = existing.deviceMessageId?.takeIf { it.isNotBlank() }
-            ?: dao.findProviderAliasForRawSms(existing.id)
-            ?: return@withAccess RawSmsInsertResult.AlreadyExists
-        if (storedProviderId == incomingProviderId) {
+        val storedProviderIds = providerMessageIds(RawSmsMapper.toDomain(existing))
+        if (storedProviderIds.isEmpty() || incomingProviderId in storedProviderIds) {
             return@withAccess RawSmsInsertResult.AlreadyExists
         }
         val distinguished = entity.copy(
@@ -65,24 +63,31 @@ class RoomRawSmsRepository(
         dao.findByDeviceMessageId(deviceMessageId)?.let(RawSmsMapper::toDomain)
     }
 
-    override suspend fun findByProviderMessageId(providerMessageId: String): RawSms? = accessGate.withAccess {
-        findByDeviceMessageId(providerMessageId)?.let { return@withAccess it }
-        val rawSmsId = dao.findRawSmsIdByProviderAlias(providerMessageId) ?: return@withAccess null
-        return@withAccess getById(rawSmsId)
+    override suspend fun findByProviderMessageId(providerMessageId: String): List<RawSms> = accessGate.withAccess {
+        dao.findByProviderMessageId(providerMessageId).map(RawSmsMapper::toDomain)
     }
 
-    override suspend fun providerAliasRawSmsIds(rawSmsIds: Collection<String>): Set<String> = accessGate.withAccess {
-        if (rawSmsIds.isEmpty()) return@withAccess emptySet()
-        return@withAccess RoomBatch.query(rawSmsIds) { chunk -> dao.listAliasedRawSmsIds(chunk) }.toSet()
+    override suspend fun providerMessageIds(rawSms: RawSms): List<String> = accessGate.withAccess {
+        listOfNotNull(rawSms.deviceMessageId?.takeIf { it.isNotBlank() }) + dao.listProviderAliases(rawSms.id)
     }
 
-    override suspend fun rememberProviderAlias(providerMessageId: String, rawSmsId: String): Boolean = accessGate.withAccess {
-        dao.insertProviderAlias(
+    override suspend fun rememberProviderAlias(providerMessageId: String, rawSmsId: String) = accessGate.withAccess {
+        dao.putProviderAlias(
             RawSmsProviderAliasEntity(
                 providerMessageId = providerMessageId,
                 rawSmsId = rawSmsId,
             ),
-        ) != -1L
+        )
+    }
+
+    override suspend fun listSameContent(
+        sender: String,
+        bodyHash: String,
+        fromInclusive: Instant,
+        toInclusive: Instant,
+    ): List<RawSms> = accessGate.withAccess {
+        dao.listSameContent(sender, bodyHash, fromInclusive.toEpochMilli(), toInclusive.toEpochMilli())
+            .map(RawSmsMapper::toDomain)
     }
 
     override suspend fun listIdsByReceivedAt(): List<String> = accessGate.withAccess {

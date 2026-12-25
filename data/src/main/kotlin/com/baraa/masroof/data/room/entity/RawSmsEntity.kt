@@ -11,7 +11,8 @@ import androidx.room.PrimaryKey
  * keeps same-body / different-timestamp messages distinct.
  *
  * [deviceMessageId] has a unique index; SQLite allows multiple NULLs, so nullable
- * device IDs do not collapse unrelated rows.
+ * device IDs do not collapse unrelated rows. It names the message only in the inbox of the phone that
+ * stored the row; a reused id is stored as `<id>#2`, and its real id is an alias of that row.
  */
 @Entity(
     tableName = "raw_sms",

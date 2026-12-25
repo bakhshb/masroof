@@ -28,7 +28,6 @@ import com.baraa.masroof.sms.receiver.ReceivedSmsAssembler
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -186,7 +185,7 @@ class CaptureBankSmsUseCaseTest {
         assertEquals(BankSmsCaptureResult.Duplicate, useCase.capture(historical))
         assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
         assertEquals(liveRow, rawRepo.getById(liveRow.id))
-        assertEquals(liveRow.id, rawRepo.findByProviderMessageId("42")?.id)
+        assertEquals(liveRow.id, rawRepo.findByProviderMessageId("42").single().id)
         assertEquals(BankSmsCaptureResult.Duplicate, useCase.capture(historical))
         assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
         assertEquals(liveRow, rawRepo.getById(liveRow.id))
@@ -220,8 +219,8 @@ class CaptureBankSmsUseCaseTest {
                 useCase.capture(sms)
             }
             assertEquals("order $order", before + 2, db.rawSmsDao().listIdsByReceivedAt().size)
-            assertNotNull("order $order missing $providerA", rawRepo.findByProviderMessageId(providerA))
-            assertNotNull("order $order missing $providerB", rawRepo.findByProviderMessageId(providerB))
+            assertEquals("order $order missing $providerA", 1, rawRepo.findByProviderMessageId(providerA).size)
+            assertEquals("order $order missing $providerB", 1, rawRepo.findByProviderMessageId(providerB).size)
             if (order.first() == "live") {
                 assertEquals("order $order rewrote the live row", liveRow, rawRepo.getById(liveRow.id))
             }
@@ -245,7 +244,7 @@ class CaptureBankSmsUseCaseTest {
 
         assertEquals(3, db.rawSmsDao().listIdsByReceivedAt().size)
         times.indices.forEach { index ->
-            assertEquals(liveRows[index].id, rawRepo.findByProviderMessageId("p$index")?.id)
+            assertEquals(liveRows[index].id, rawRepo.findByProviderMessageId("p$index").single().id)
         }
     }
 
@@ -387,7 +386,7 @@ class CaptureBankSmsUseCaseTest {
         assertEquals(BankSmsCaptureResult.Duplicate, useCase.capture(historical))
         assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
         assertEquals(liveRow, rawRepo.getById(liveRow.id))
-        assertEquals(liveRow.id, rawRepo.findByProviderMessageId("42")?.id)
+        assertEquals(liveRow.id, rawRepo.findByProviderMessageId("42").single().id)
     }
 
     @Test
@@ -422,25 +421,24 @@ class CaptureBankSmsUseCaseTest {
         assertEquals(BankSmsCaptureResult.Duplicate, capture().capture(inboxCopy))
         assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
         assertEquals(liveRow, rawRepo.getById(liveRow.id))
-        assertEquals(liveRow.id, rawRepo.findByProviderMessageId("42")?.id)
+        assertEquals(liveRow.id, rawRepo.findByProviderMessageId("42").single().id)
     }
 
     @Test
-    fun sameProviderId_replaysAsDuplicate_andKeepsOriginalEvidence() = runBlocking {
+    fun aReusedProviderId_isADuplicateOnlyForTheSameMessage_andKeepsOriginalEvidence() = runBlocking {
         val original = inbox("42", "2026-08-03T14:32:00.000Z")
-        val rewritten = original.copy(
-            id = "android-sms:other",
-            body = original.body + "\nchanged",
-            receivedAt = original.receivedAt.plusSeconds(30),
-            bodyHash = "different-body-hash",
-        )
         val useCase = capture()
 
         assertTrue(useCase.capture(original) is BankSmsCaptureResult.Captured)
-        assertEquals(BankSmsCaptureResult.Duplicate, useCase.capture(rewritten))
-        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
+        assertEquals("the other clock of the same message", BankSmsCaptureResult.Duplicate,
+            useCase.capture(inbox("42", "2026-08-03T15:32:00.000Z")))
+        val another = inbox("42", "2026-08-03T14:32:30.000Z", body = original.body + "\nchanged")
+        assertEquals("android-sms:42#2", (useCase.capture(another) as BankSmsCaptureResult.Captured).rawSmsId)
+        val laterRepeat = inbox("42", "2026-09-03T14:32:00.000Z")
+        assertEquals("android-sms:42#3", (useCase.capture(laterRepeat) as BankSmsCaptureResult.Captured).rawSmsId)
         assertEquals(original, rawRepo.getById(original.id))
-        assertNull(rawRepo.getById(rewritten.id))
+        listOf(original, laterRepeat).forEach { assertEquals(BankSmsCaptureResult.Duplicate, useCase.capture(it)) }
+        assertEquals(3, db.rawSmsDao().listIdsByReceivedAt().size)
     }
 
     @Test

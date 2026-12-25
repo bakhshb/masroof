@@ -1,5 +1,6 @@
 package com.baraa.masroof.application.sms
 
+import com.baraa.masroof.application.ingestion.InboxView
 import com.baraa.masroof.application.ingestion.SmsIngestionResult
 import com.baraa.masroof.application.logging.AppLogCategories
 import com.baraa.masroof.application.logging.AppLogFormatting
@@ -142,7 +143,7 @@ class HistoricalSmsScanner(
                             continue
                         }
 
-                        when (val outcome = batch.ingest(rawSms)) {
+                        when (val outcome = batch.ingest(rawSms, InboxView(row.record.arrivedAt, dataSource::find))) {
                             is SmsIngestionResult.Duplicate -> duplicates++
                             is SmsIngestionResult.NotRelevant -> notRelevant++
                             is SmsIngestionResult.Parsed -> {

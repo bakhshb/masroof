@@ -60,6 +60,7 @@ Patterns ship in the app (`app/src/main/assets/bank-patterns/`); ask the owner b
 - Live: `IncomingSmsReceiver` → `LiveSmsIntake` → `CaptureBankSmsUseCase` (durable `RawSms`) → `LiveSmsWorkScheduler` → `LiveSmsProcessingWorker` → `ProcessStoredSmsUseCase`. Work input is the rawSmsId only.
 - Live `receivedAt` = PDU service-center time when valid (`LiveReceiptTimestamp`, earliest part), else the injected clock.
 - Historical: `HistoricalSmsScanner` → `HistoricalSmsBatchProcessor`: parse each row, then one discovery/reconcile/review pass per batch, never per SMS.
+- An inbox `_id` names a message only in one phone's inbox, and a backup carries it to another. `CaptureBankSmsUseCase` trusts a stored id only for the same sender, text and time, and asks this phone's inbox (`InboxView`) before it treats an equal stored row as another message; a reused id is stored as `<id>#2`. Stored `RawSms` rows are never rewritten for it, only their aliases.
 - `ProcessRawSmsUseCase` only wraps `reparseAndStore` for bulk maintenance; tests capture-then-process through the `ingest` test helper. No orchestration under `sms/`.
 
 ## Bank routing and parsing
