@@ -378,7 +378,9 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
     }
     private suspend fun settleComparisons(input: Source): List<ForecastComparisonRow> {
         val dao = store.analytics()
-        for(row in dao.comparisons().filter { it.periodEnd <= input.today }) {
+        // Only one year is read: an older period keeps the actual it was settled with.
+        val readFrom = input.clean.days.first().day
+        for(row in dao.comparisons().filter { it.periodStart >= readFrom && it.periodEnd <= input.today }) {
             val days = input.clean.days.filter { it.day in row.periodStart until row.periodEnd }
             val complete = days.size.toLong() == row.periodEnd - row.periodStart && days.all { it.covered }
             val actual = if(complete) days.fold(0L) { sum,day -> Math.addExact(sum,day.net) } else null

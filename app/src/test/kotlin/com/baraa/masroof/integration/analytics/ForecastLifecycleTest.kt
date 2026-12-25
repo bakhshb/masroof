@@ -261,6 +261,18 @@ class ForecastLifecycleTest {
         }
     }
 
+    @Test fun aComparisonOlderThanTheReadWindowKeepsItsActual() = runOffMainThread {
+        withDailyPurchases(purchaseDays = 75, importedDays = 76) {
+            val old = FinancialPeriodPolicy.periodContaining(origin.minusMonths(14))
+            val start = old.startDate.toEpochDay()
+            sidecar.analytics().comparison(com.baraa.masroof.data.analytics.ForecastComparisonRow("old", start, old.endDateExclusive.toEpochDay(), 1,
+                "a".repeat(64), com.baraa.masroof.analytics.AnalyticsVersion.MODEL, ForecastPerformancePolicy.VERSION, 100, 200,
+                actual = 150, actualSourceHash = "b".repeat(64), evaluatedAt = 1, originDay = start + 7))
+            workflow.refresh()
+            assertEquals(150L, sidecar.analytics().comparisons().single().actual)
+        }
+    }
+
     private class DailyWorld(val c: AppContainer, val context: com.baraa.masroof.testsupport.TestStorageContext,
         val workflow: AnalyticsWorkflow, val sidecar: AnalyticsDatabase, val origin: LocalDate, val clock: Clock)
     /** Nine days into this salary period, one purchase a day for [purchaseDays] days, an import asked [importedDays] back. */
