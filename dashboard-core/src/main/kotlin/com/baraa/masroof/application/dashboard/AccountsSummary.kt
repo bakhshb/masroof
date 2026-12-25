@@ -1,10 +1,9 @@
 package com.baraa.masroof.application.dashboard
 
 import com.baraa.masroof.core.money.Money
-import com.baraa.masroof.domain.model.Bank
 
 /**
- * Fleet view across [OwnedAccount] instances for the salary period.
+ * Fleet view across [OwnedAccountPeriodSummary] instances for the salary period.
  *
  * [totalInflow] and [totalOutflow] are external movement only. A transfer
  * between owned accounts is not income and not spending, even when the
@@ -14,34 +13,17 @@ import com.baraa.masroof.domain.model.Bank
  * Per-account cards use [CurrentAccountSummary.cashPosition] (transfers between owned accounts included).
  */
 data class AccountsSummary(
-    val accounts: List<OwnedAccount>,
+    val accounts: List<OwnedAccountPeriodSummary>,
 ) {
-    private val fleet: FleetAccountFlow
-        get() = FleetAccountFlow(accounts.map { it.flow })
-
     /** Sum of every account's total in − total out. */
     val totalRemaining: SignedMoneyAmount?
-        get() = fleet.accountSummary()?.remaining
+        get() = accounts.map { it.summary.cashPosition().remaining }.reduceOrNull(SignedMoneyAmount::plus)
 
     /** Salary, other income, external transfers in, and account refunds. Excludes transfers between owned accounts. */
     val totalInflow: Money?
-        get() = fleet.externalSummary()?.inflow
+        get() = accounts.map { it.summary.inflow.coreTotal }.reduceOrNull(Money::plus)
 
     /** Money that left the owned fleet. Excludes transfers between owned accounts. */
     val totalOutflow: Money?
-        get() = fleet.externalSummary()?.outflow
-
-    companion object {
-        fun fromSummaries(
-            accounts: List<Pair<Bank, String>>,
-            summaries: List<CurrentAccountSummary>,
-        ): AccountsSummary {
-            require(accounts.size == summaries.size)
-            return AccountsSummary(
-                accounts = accounts.zip(summaries) { (bank, masked), summary ->
-                    OwnedAccount(bank, masked, summary)
-                },
-            )
-        }
-    }
+        get() = accounts.map { it.summary.outflow.coreTotal }.reduceOrNull(Money::plus)
 }

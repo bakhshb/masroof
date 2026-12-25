@@ -32,10 +32,7 @@ object AccountsDashboardProjection {
             AccountsDashboardSection(
                 fleet = fleet,
                 perAccount = perAccount,
-                accountsFleet = AccountsSummary.fromSummaries(
-                    accounts = ownedAccounts.map { it.bank to it.maskedNumber },
-                    summaries = perAccount.map { it.summary },
-                ),
+                accountsFleet = AccountsSummary(perAccount),
                 flowDetail = flowDetail,
                 transactionAccountInvolvement = AccountTransactionInvolvementResolver.buildIndex(
                     transactions = transactions,

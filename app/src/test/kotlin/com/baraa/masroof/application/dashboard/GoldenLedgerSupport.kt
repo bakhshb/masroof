@@ -289,7 +289,7 @@ object GoldenLedgerRunner {
                     externalTransfersIn = moneyText(summary.summary.inflow.externalTransfersIn),
                     salary = moneyText(summary.summary.inflow.salary),
                     otherIncome = moneyText(summary.summary.inflow.otherIncome),
-                    cashPosition = signedText(summary.summary.accountFlow().accountSummary().remaining),
+                    cashPosition = signedText(summary.summary.cashPosition().remaining),
                 ),
             )
         }
@@ -314,7 +314,7 @@ object GoldenLedgerRunner {
             metrics["$prefix:externalTransfersIn"] = moneyText(summary.summary.inflow.externalTransfersIn)
             metrics["$prefix:salary"] = moneyText(summary.summary.inflow.salary)
             metrics["$prefix:otherIncome"] = moneyText(summary.summary.inflow.otherIncome)
-            metrics["$prefix:cashPosition"] = signedText(summary.summary.accountFlow().accountSummary().remaining)
+            metrics["$prefix:cashPosition"] = signedText(summary.summary.cashPosition().remaining)
         }
         return GoldenLedgerSnapshot(
             rawSmsCount = rawRows.size,

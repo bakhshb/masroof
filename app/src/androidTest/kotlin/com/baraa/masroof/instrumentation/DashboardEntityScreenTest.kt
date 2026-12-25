@@ -136,7 +136,7 @@ class DashboardEntityScreenTest {
         val original = fixture()
         val originalTrends = requireNotNull(original.spendingTrends)
         val state = original.copy(ownedAccounts = listOf(account), currentAccount = summary,
-            accountsFleet = AccountsSummary.fromSummaries(listOf(account.bank to account.maskedNumber), listOf(summary)),
+            accountsFleet = AccountsSummary(listOf(OwnedAccountPeriodSummary(account.bank, account.maskedNumber, summary))),
             spendingTrends = originalTrends.copy(byAccount = mapOf("${account.bank.id}:3001" to originalTrends.overall)))
         compose.setContent {
             val localized = AppLocaleContext.wrap(LocalContext.current, "ar")

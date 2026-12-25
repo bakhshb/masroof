@@ -7,6 +7,7 @@ import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.domain.model.FinancialTransaction
 import com.baraa.masroof.parsing.repository.ParsedEventRecord
 
+/** One owned account and its figures for the salary period. */
 data class OwnedAccountPeriodSummary(
     val bank: Bank,
     val maskedNumber: String,
