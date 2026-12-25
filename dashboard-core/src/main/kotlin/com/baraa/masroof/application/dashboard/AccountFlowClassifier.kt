@@ -53,6 +53,35 @@ object AccountFlowClassifier {
         scope: CurrentAccountTransactionScope,
         context: AccountFlowClassificationContext,
     ): List<FlowAssignment> {
+        val assignments = assignmentsByType(tx, scope, context)
+        return if (isCreditCardCharge(tx, context) && assignments.none { it in SETTLEMENTS }) emptyList() else assignments
+    }
+
+    private val SETTLEMENTS = setOf(
+        FlowAssignment.Expense(FlowExpenseCategory.CREDIT_CARD_PAYMENT),
+        FlowAssignment.Expense(FlowExpenseCategory.LOAN_REPAYMENT),
+    )
+
+    private val CARD_CHARGE_TYPES = setOf(
+        FinancialTransactionType.EXPENSE,
+        FinancialTransactionType.FEE,
+        FinancialTransactionType.BILL_PAYMENT,
+        FinancialTransactionType.CASH_WITHDRAWAL,
+        FinancialTransactionType.REFUND,
+    )
+
+    /**
+     * A credit-card charge or refund changes the card's debt, not the account's cash, also when its
+     * message names an account: the account pays once, at the settlement.
+     */
+    private fun isCreditCardCharge(tx: FinancialTransaction, context: AccountFlowClassificationContext): Boolean =
+        tx.type in CARD_CHARGE_TYPES && linkedRecords(tx, context).any { it.details.isCreditCardSms() }
+
+    private fun assignmentsByType(
+        tx: FinancialTransaction,
+        scope: CurrentAccountTransactionScope,
+        context: AccountFlowClassificationContext,
+    ): List<FlowAssignment> {
         val parsedRecordsById = context.parsedRecordsById
 
         return when (tx.type) {
@@ -183,7 +212,6 @@ object AccountFlowClassifier {
     /**
      * A refund credited to a verified current account is cash inflow.
      * It is not salary and not ordinary income.
-     * A credit-card refund offsets card liability and does not increase account cash.
      * A refund with no verified account destination stays unattributed.
      */
     private fun classifyRefund(
@@ -191,20 +219,10 @@ object AccountFlowClassifier {
         scope: CurrentAccountTransactionScope,
         context: AccountFlowClassificationContext,
     ): List<FlowAssignment> {
-        if (isCreditCardRefund(tx, context)) return emptyList()
         val accountId = verifiedCurrentAccountCredit(tx, scope, context) ?: return emptyList()
         if (!creditsScopedAccount(scope, accountId)) return emptyList()
         return listOf(FlowAssignment.Income(FlowIncomeCategory.ACCOUNT_REFUND))
     }
-
-    /**
-     * Credit-card and statement refunds offset card liability.
-     * An account destination on the same evidence does not make them cash inflow.
-     */
-    private fun isCreditCardRefund(
-        tx: FinancialTransaction,
-        context: AccountFlowClassificationContext,
-    ): Boolean = linkedRecords(tx, context).any { it.details.isCreditCardSms() }
 
     private fun verifiedCurrentAccountCredit(
         tx: FinancialTransaction,
@@ -227,7 +245,7 @@ object AccountFlowClassifier {
 
     /**
      * A debit-card refund with a registry link credits that current account.
-     * Credit-card channel and an unlinked card destination do not.
+     * An unlinked card destination does not.
      */
     private fun linkedDebitAccount(
         tx: FinancialTransaction,
@@ -235,10 +253,8 @@ object AccountFlowClassifier {
         context: AccountFlowClassificationContext,
     ): String? {
         val cardId = tx.destinationContainerId?.takeIf { isCardContainer(it) } ?: return null
-        val records = linkedRecords(tx, context)
-        if (records.any { it.details.isCreditCardSms() }) return null
         val debitCard = cardId in scope.ownedDebitCardContainerIds ||
-            records.any { it.details.isDebitCardSms() }
+            linkedRecords(tx, context).any { it.details.isDebitCardSms() }
         if (!debitCard) return null
         return scope.debitCardLinkedAccountIds[cardId]
     }

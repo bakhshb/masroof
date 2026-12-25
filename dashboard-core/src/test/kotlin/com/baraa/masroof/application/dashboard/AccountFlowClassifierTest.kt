@@ -118,6 +118,22 @@ class AccountFlowClassifierTest {
     }
 
     @Test
+    fun creditCardCharge_neverLeavesTheAccount_whileItsSettlementDoes() {
+        fun result(type: FinancialTransactionType, family: MessageFamily, account: String?) = listOf(scope, fleetScope()).map {
+            AccountFlowClassifier.classify(tx("charge", type, "40", source = account?.let { accountId }, linked = listOf("evt")), it,
+                AccountFlowClassifier.buildContext(listOf(parsedRecord("evt", family, sourceLast4 = account, cardLast4 = "7271",
+                    cardSmsChannel = CardSmsChannel.CREDIT)), Currency.SAR, emptyMap()))
+        }
+        val charges = listOf(FinancialTransactionType.EXPENSE, FinancialTransactionType.FEE,
+            FinancialTransactionType.BILL_PAYMENT, FinancialTransactionType.CASH_WITHDRAWAL)
+        for (type in charges) for (account in listOf("3001", null)) {
+            assertEquals(listOf(emptyList<FlowAssignment>(), emptyList()), result(type, MessageFamily.PURCHASE, account), "$type $account")
+        }
+        val settlement = listOf(FlowAssignment.Expense(FlowExpenseCategory.CREDIT_CARD_PAYMENT))
+        assertEquals(listOf(settlement, settlement), result(FinancialTransactionType.EXPENSE, MessageFamily.CARD_PAYMENT, "3001"))
+    }
+
+    @Test
     fun refund_toCreditCard_isExcludedFromAccountCash() {
         val tx = tx("card-refund", FinancialTransactionType.REFUND, "25", dest = cardId, linked = listOf("evt-card-refund"))
         val context = AccountFlowClassifier.buildContext(

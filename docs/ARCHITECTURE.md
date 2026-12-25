@@ -515,8 +515,8 @@ ledger or the deduplicated overall Home expense scope.
   attribution for purchases, bills, loan installments, card settlements, external outgoing
   transfers, withdrawals and fees, less verified account refunds, through the same
   registry-linked debit scope as account summaries (including Google Pay purchases without an
-  account SMS field). Credit charges/refunds are excluded even when their evidence mentions an
-  account. The aggregate excludes self-transfers; per-account charts include only the outgoing
+  account SMS field). Credit charges/refunds are excluded from the account's chart and totals
+  (`AccountFlowClassifier`) even when their evidence mentions an account. The aggregate excludes self-transfers; per-account charts include only the outgoing
   self-transfer leg. Inflows never raise the expense line. Links stay qualified by bank and
   account identity.
 - FX needs a resolved local equivalent; unresolved foreign amounts and unknown sources stay out.
