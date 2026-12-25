@@ -40,12 +40,16 @@ class MessageIdentityAfterMoveTest {
     /** The inbox of the phone the app runs on now. */
     private class Phone(var rows: List<ProviderSmsRecord>) : SmsDataSource {
         var lookupsFail = false
+        val lookups = mutableListOf<String>()
 
         override suspend fun <T> withInbox(receivedAfter: Instant?, block: suspend (Sequence<InboxRow>) -> T): T =
             block(rows.sortedBy { it.arrivedAt }.asSequence().map(InboxRow::Valid))
 
-        override suspend fun find(providerMessageId: String): ProviderSmsRecord? =
-            if (lookupsFail) throw SmsProviderException("synthetic") else super.find(providerMessageId)
+        override suspend fun find(providerMessageId: String): ProviderSmsRecord? {
+            lookups += providerMessageId
+            if (lookupsFail) throw SmsProviderException("synthetic")
+            return rows.firstOrNull { it.providerMessageId == providerMessageId }
+        }
     }
 
     @Test
@@ -148,6 +152,17 @@ class MessageIdentityAfterMoveTest {
         assertEquals(1, app.scan().inserted)
         assertEquals(2, app.scan().duplicates)
         assertEquals(2, app.movements())
+    }
+
+    @Test
+    fun theSameTextADayLater_underAReusedId_isANewMessage() = onPhone { app, phone ->
+        phone.rows = listOf(sms("7", amount = 10, minute = 0))
+        app.scan()
+
+        phone.rows = listOf(sms("7", amount = 10, minute = 24 * 60))
+        assertEquals(1, app.scan().inserted)
+        assertEquals(2, app.movements())
+        assertEquals(1, app.scan().duplicates)
     }
 
     private fun onPhone(restoring: File? = null, block: suspend (AppContainer, Phone) -> Unit) = runBlocking {

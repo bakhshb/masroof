@@ -10,7 +10,6 @@ import com.baraa.masroof.domain.model.RawSms
 import com.baraa.masroof.domain.repository.RawSmsInsertResult
 import com.baraa.masroof.domain.repository.RawSmsRepository
 import com.baraa.masroof.sms.model.ProviderSmsRecord
-import com.baraa.masroof.sms.receiver.LiveReceiptTimestamp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -103,7 +102,7 @@ class CaptureBankSmsUseCase(
         val providerId = rawSms.deviceMessageId?.takeIf { it.isNotBlank() }
             ?: return rawSms.takeIf { !hasInboxTwin(rawSms) && insert(rawSms) }
         val named = rawSmsRepository.findByProviderMessageId(providerId)
-        if (named.any { it.isSameMessage(rawSms.sender, rawSms.body, rawSms.receivedAt) }) return null
+        if (named.any { it.isSameMessage(rawSms.sender, rawSms.body, rawSms.receivedAt, inbox?.arrivedAt) }) return null
         val known = nearestNotHeld(rawSms, rawSms.receivedAt, inbox)
             ?: inbox?.let { nearestNotHeld(rawSms, it.arrivedAt, it) }
             ?: crossSourceTwins(rawSms, CROSS_SOURCE_UNIQUE_SKEW_TOLERANCE, lookingForLiveRow = true).singleOrNull()
@@ -141,13 +140,18 @@ class CaptureBankSmsUseCase(
 
     private suspend fun isHeld(stored: RawSms, inbox: InboxView?): Boolean =
         rawSmsRepository.providerMessageIds(stored).any { id ->
-            inbox == null || inbox.find(id)?.let { stored.isSameMessage(it.sender, it.body, it.receivedAt) } == true
+            inbox == null || inbox.find(id)?.let { stored.isSameMessage(it.sender, it.body, it.receivedAt, it.arrivedAt) } == true
         }
 
-    /** The two clocks of one SMS are never further apart than the carrier skew; a repeat of the text later is another message. */
-    private fun RawSms.isSameMessage(sender: String, body: String, receivedAt: Instant): Boolean =
-        this.sender == sender && this.body == body &&
-            Duration.between(this.receivedAt, receivedAt).abs() <= LiveReceiptTimestamp.MAX_CARRIER_SKEW
+    /**
+     * The stored time is one of the inbox row's two times: the network's, or the arrival that older imports stored.
+     * A live row may be as far from them as the match that claims one; a repeat of the text later is another message.
+     */
+    private fun RawSms.isSameMessage(sender: String, body: String, vararg clocks: Instant?): Boolean {
+        val tolerance = if (deviceMessageId == null) CROSS_SOURCE_UNIQUE_SKEW_TOLERANCE else CROSS_SOURCE_RECEIVED_AT_TOLERANCE
+        return this.sender == sender && this.body == body &&
+            clocks.any { it != null && Duration.between(receivedAt, it).abs() <= tolerance }
+    }
 
     /** True when a live [rawSms] is already stored from the inbox. */
     private suspend fun hasInboxTwin(rawSms: RawSms): Boolean =

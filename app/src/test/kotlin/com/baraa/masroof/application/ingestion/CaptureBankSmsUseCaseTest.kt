@@ -430,11 +430,9 @@ class CaptureBankSmsUseCaseTest {
         val useCase = capture()
 
         assertTrue(useCase.capture(original) is BankSmsCaptureResult.Captured)
-        assertEquals("the other clock of the same message", BankSmsCaptureResult.Duplicate,
-            useCase.capture(inbox("42", "2026-08-03T15:32:00.000Z")))
         val another = inbox("42", "2026-08-03T14:32:30.000Z", body = original.body + "\nchanged")
         assertEquals("android-sms:42#2", (useCase.capture(another) as BankSmsCaptureResult.Captured).rawSmsId)
-        val laterRepeat = inbox("42", "2026-09-03T14:32:00.000Z")
+        val laterRepeat = inbox("42", "2026-08-03T15:32:00.000Z")
         assertEquals("android-sms:42#3", (useCase.capture(laterRepeat) as BankSmsCaptureResult.Captured).rawSmsId)
         assertEquals(original, rawRepo.getById(original.id))
         listOf(original, laterRepeat).forEach { assertEquals(BankSmsCaptureResult.Duplicate, useCase.capture(it)) }
