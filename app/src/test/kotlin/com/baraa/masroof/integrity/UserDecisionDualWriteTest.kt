@@ -19,6 +19,7 @@ import com.baraa.masroof.data.room.UserDecisionBackfill
 import com.baraa.masroof.data.room.entity.UserDecisionEntity
 import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.domain.model.FinancialTransaction
+import com.baraa.masroof.domain.model.ParseStatus
 import com.baraa.masroof.domain.model.RawSms
 import com.baraa.masroof.domain.model.ReviewResolutionKind
 import com.baraa.masroof.domain.model.UserDecision
@@ -139,9 +140,12 @@ class UserDecisionDualWriteTest {
     fun restoreThatCannotPost_appendsRestoreThenRestoreReverted() = runBlocking {
         DashboardLedgerWorld(context()).use { world ->
             val ledger = purchaseLedger(world)
-            // Evidence with no parsed event: reconciliation posts nothing and asks for no review, so the restore is undone.
-            val raw = RawSms("dual-unparsed", "AlJazira", "unparsed", NOW, "dual-unparsed", SmsBodyHasher.sha256Hex("unparsed"))
+            // An informational message: reconciliation settles it without a transaction, so the restore is undone.
+            val raw = RawSms("dual-otp", "AlJazira", "otp", NOW, "dual-otp", SmsBodyHasher.sha256Hex("otp"))
             world.rawRepo.insertIfAbsent(raw)
+            val purchase = world.parsedRepo.findByRawSmsId(postedPurchase(ledger, "dual-model"))!!
+            world.parsedRepo.save(purchase.event.copy(id = "pe-otp", rawSmsId = raw.id, messageFamily = MessageFamily.OTP,
+                parseStatus = ParseStatus.NON_FINANCIAL), purchase.details)
             required(world, raw.id)
             world.reviewRepo.markResolved(review(world, raw.id), ReviewResolutionKind.USER_NON_FINANCIAL, NOW, null)
 

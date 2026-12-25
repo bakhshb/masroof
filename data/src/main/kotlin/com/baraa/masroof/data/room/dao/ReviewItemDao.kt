@@ -59,10 +59,10 @@ interface ReviewItemDao {
         """
         UPDATE review_item SET status = 'REQUIRED', updatedAtEpochMillis = :updatedAtEpochMillis,
           resolvedAtEpochMillis = NULL, resolutionKind = NULL, resolvedTransactionId = NULL
-        WHERE rawSmsId = :rawSmsId AND status = 'RESOLVED' AND resolutionKind = 'AUTO_NO_LONGER_REQUIRED'
+        WHERE rawSmsId = :rawSmsId AND status = 'RESOLVED' AND resolutionKind = :resolutionKind
         """,
     )
-    suspend fun reopenAutomatic(rawSmsId: String, updatedAtEpochMillis: Long): Int
+    suspend fun reopen(rawSmsId: String, resolutionKind: String, updatedAtEpochMillis: Long): Int
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIfAbsent(entity: ReviewItemEntity): Long
@@ -174,14 +174,14 @@ interface ReviewItemDao {
         updatedAtEpochMillis: Long,
     ): ReviewItemEntity? {
         val existing = getById(id) ?: return null
+        // The report was built before the restore: only a transaction or the user closes a restored message.
+        if (resolutionKind == "AUTO_NO_LONGER_REQUIRED" && isRestoredUnposted(existing.rawSmsId)) return null
         if (existing.status == "RESOLVED") {
             val overridesIgnore = resolutionKind == "USER_NON_FINANCIAL" &&
                 (existing.resolutionKind != resolutionKind || existing.resolvedTransactionId != resolvedTransactionId)
             val upgradesAutomatic = existing.resolutionKind == "AUTO_NO_LONGER_REQUIRED" &&
                 resolutionKind != "AUTO_NO_LONGER_REQUIRED"
-            val restoresIgnored = existing.resolutionKind == "USER_NON_FINANCIAL" &&
-                resolutionKind != "USER_NON_FINANCIAL"
-            if (!overridesIgnore && !upgradesAutomatic && !restoresIgnored) return existing
+            if (!overridesIgnore && !upgradesAutomatic) return existing
 
             // Explicit ignore wins first and clears old linkage; only an auto-settlement
             // upgrade retains its transaction id when the new command supplies none.

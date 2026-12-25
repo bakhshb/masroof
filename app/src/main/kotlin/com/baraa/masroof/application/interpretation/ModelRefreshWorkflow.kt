@@ -3,6 +3,7 @@ package com.baraa.masroof.application.interpretation
 import com.baraa.masroof.application.ingestion.ProcessStoredSmsUseCase
 import com.baraa.masroof.application.ingestion.SmsIngestionResult
 import com.baraa.masroof.domain.model.ProcessingRetryMode
+import com.baraa.masroof.domain.model.ReviewResolutionKind
 import com.baraa.masroof.domain.repository.ProcessingRetryRepository
 import com.baraa.masroof.domain.repository.RawSmsRepository
 import com.baraa.masroof.domain.repository.ReviewRepository
@@ -41,7 +42,7 @@ class ModelRefreshWorkflow(
                     if (evidence != null) {
                         retries.markRequired(evidence.id, clock.now(), ProcessingRetryMode.HISTORICAL_BATCH)
                         // Queue refresh never reopens a resolved review, so a revoked hidden message reopens here.
-                        if (rawSmsId in revoked) reviews.reopenAutomatic(rawSmsId, clock.now())
+                        if (rawSmsId in revoked) reviews.reopen(rawSmsId, ReviewResolutionKind.AUTO_NO_LONGER_REQUIRED, clock.now())
                         if (processor.reparseAndStore(evidence) is SmsIngestionResult.Failed) complete = false
                     }
                 }

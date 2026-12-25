@@ -44,10 +44,10 @@ interface ReviewRepository {
     ): ReviewItem
 
     /**
-     * Puts an automatically settled review back in the queue, for a message whose remembered "not financial"
-     * no longer holds. A user's resolution is never reopened. Returns whether a row changed.
+     * Puts a review resolved as [from] back in the queue: an automatic settlement whose remembered "not financial"
+     * no longer holds, or an ignored message the user restores. Any other resolution stays. Returns whether a row changed.
      */
-    suspend fun reopenAutomatic(rawSmsId: String, now: Instant): Boolean = false
+    suspend fun reopen(rawSmsId: String, from: ReviewResolutionKind, now: Instant): Boolean = false
 
     suspend fun markResolved(
         id: String,

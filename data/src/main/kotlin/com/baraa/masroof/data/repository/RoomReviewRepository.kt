@@ -92,8 +92,8 @@ class RoomReviewRepository(
         return@withAccess updated?.let(ReviewItemMapper::toDomain)
     }
 
-    override suspend fun reopenAutomatic(rawSmsId: String, now: Instant): Boolean = accessGate.withAccess {
-        dao.reopenAutomatic(rawSmsId, now.toEpochMilli()) > 0
+    override suspend fun reopen(rawSmsId: String, from: ReviewResolutionKind, now: Instant): Boolean = accessGate.withAccess {
+        dao.reopen(rawSmsId, from.name, now.toEpochMilli()) > 0
     }
 
     private companion object {

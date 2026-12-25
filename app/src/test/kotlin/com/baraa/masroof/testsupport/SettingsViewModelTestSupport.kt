@@ -41,6 +41,7 @@ internal object SettingsViewModelTestSupport {
         reviewRepository: ReviewRepository = emptyReviewRepository(),
         financialTransactionRepository: FinancialTransactionRepository = emptyFinancialTransactionRepository(),
         clock: InstantClock = InstantClock.System,
+        reconciledEvents: ParsedEventRepository = emptyParsedEventRepository(),
         reclassificationEvents: ParsedEventRepository = emptyParsedEventRepository(),
         reviewQueueUpdater: com.baraa.masroof.application.review.ReviewQueueUpdater = noOpReviewQueueUpdater(),
     ): TransactionRestoreService {
@@ -54,10 +55,12 @@ internal object SettingsViewModelTestSupport {
             userDecisionRepository = NoOpUserDecisionRepository,
             financialTransactionRepository = financialTransactionRepository,
             reconciliation = TransactionReconciliationService(
-                rawSmsRepository = emptyRawSmsRepository(),
+                rawSmsRepository = object : EmptyRawSmsRepository() {
+                    override suspend fun receivedAtByIds(ids: Collection<String>) = ids.associateWith { clock.now() }
+                },
                 financialTransactionRepository = financialTransactionRepository,
                 ownershipResolver = ownershipResolver,
-                effectiveParsedEventProvider = noOpEffectiveParsedEventProvider(emptyParsedEventRepository()),
+                effectiveParsedEventProvider = noOpEffectiveParsedEventProvider(reconciledEvents),
                 ownershipConfirmationService = noOpOwnershipConfirmation(),
                 reviewRepository = EmptyReviewRepository(),
                 userDecisionRepository = NoOpUserDecisionRepository,

@@ -18,6 +18,7 @@ import com.baraa.masroof.domain.repository.FinancialTransactionRepository
 import com.baraa.masroof.domain.repository.ReviewRepository
 import com.baraa.masroof.domain.repository.UserDecisionRepository
 import com.baraa.masroof.sms.time.InstantClock
+import java.time.Instant
 
 sealed interface RestoreResult {
     data class Success(val transaction: FinancialTransaction) : RestoreResult
@@ -59,8 +60,10 @@ class TransactionRestoreService(
             return RestoreResult.Rejected("not_ignored")
         }
 
-        markResolvedWithDecision(review.id, rawSmsId, ReviewResolutionKind.USER_FINANCIAL_TYPE, UserDecisionKind.RESTORE)
-            ?: return RestoreResult.Rejected("review_clear_failed")
+        // From here on the message is in the review list until a transaction links it, whatever stops this pass.
+        recordOutcome(review.id, rawSmsId, UserDecisionKind.RESTORE) { now ->
+            reviewRepository.reopen(rawSmsId, ReviewResolutionKind.USER_NON_FINANCIAL, now)
+        } ?: return RestoreResult.Rejected("review_clear_failed")
 
         val report = try {
             reconciliation.reconcileAffectedRawSmsIds(listOf(rawSmsId))
@@ -73,23 +76,22 @@ class TransactionRestoreService(
         val completeReport = report?.takeIf(ReconciliationCompletionPolicy::isComplete)
         if (completeReport == null) retainRetry(rawSmsId, report?.summary?.failed ?: 1, ReconciliationCompletionPolicy.STAGE_RECONCILIATION)
         val tx = financialTransactionRepository.findByRawSmsId(rawSmsId)
-        if (tx == null) {
-            // Retrying, pending match and needs-review are not failures: it waits in review.
-            if (completeReport == null || completeReport.reviewCandidates.any { it.rawSmsId == rawSmsId }) {
-                return waitInReview(review, report, newType)
-            }
-            val rollbackReason = rollbackToIgnored(review.id, rawSmsId)
-            return RestoreResult.Rejected(rollbackReason ?: "reconcile_failed")
+        // Settled without a transaction: the message is informational, and there is nothing to review in it.
+        if (tx == null && completeReport != null && rawSmsId in completeReport.settledRawSmsIds) {
+            return RestoreResult.Rejected(rollbackToIgnored(review.id, rawSmsId) ?: "reconcile_failed")
         }
 
         try {
-            completeReport?.let { reviewQueueUpdater.applyReport(it) }
+            // His restore, not the pass, closes the review of the row it posted.
+            if (tx != null) reviewRepository.markResolved(review.id, ReviewResolutionKind.USER_FINANCIAL_TYPE, clock.now(), null)
+            report?.let { reviewQueueUpdater.applyReport(it) }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            // The row is posted; only the queue refresh retries. The type change below saves its own user decision.
+            // The message is posted or in review; only the queue refresh retries. A type change below saves its own user decision.
             retainRetry(rawSmsId, failureCount = 1, stage = ReconciliationCompletionPolicy.STAGE_REVIEW_UPDATE)
         }
+        if (tx == null) return postFromReview(review, newType)
         if (newType == null || newType == tx.type) {
             logRestore(rawSmsId, tx.id, newType)
             return RestoreResult.Success(tx)
@@ -108,20 +110,8 @@ class TransactionRestoreService(
         }
     }
 
-    /** Puts the unposted message back in the review list, then posts it with [newType] if that choice can. */
-    private suspend fun waitInReview(review: ReviewItem, report: ReconciliationReport?, newType: FinancialTransactionType?): RestoreResult {
-        try {
-            report?.let { reviewQueueUpdater.applyReport(it) }
-            // A pass that failed names no reason for it: it waits with the ones it had until the retry.
-            if (report?.reviewCandidates.orEmpty().none { it.rawSmsId == review.rawSmsId }) {
-                reviewRepository.upsertRequired(review.rawSmsId, review.kind, review.reasons, clock.now())
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            retainRetry(review.rawSmsId, failureCount = 1, stage = ReconciliationCompletionPolicy.STAGE_REVIEW_UPDATE)
-            throw e
-        }
+    /** Posts the waiting message with [newType] if that choice can; else it stays in review. */
+    private suspend fun postFromReview(review: ReviewItem, newType: FinancialTransactionType?): RestoreResult {
         val chosen = newType?.let { chooseReviewType(review.id, it) } as? ReviewWorkflowResult.Success
         val posted = chosen?.transaction ?: return RestoreResult.AwaitingReview
         logRestore(review.rawSmsId, posted.id, newType)
@@ -145,21 +135,22 @@ class TransactionRestoreService(
         ) {
             return "rollback_delete_failed"
         }
-        markResolvedWithDecision(reviewId, rawSmsId, ReviewResolutionKind.USER_NON_FINANCIAL, UserDecisionKind.RESTORE_REVERTED)
-            ?: return "rollback_review_failed"
+        recordOutcome(reviewId, rawSmsId, UserDecisionKind.RESTORE_REVERTED) { now ->
+            reviewRepository.markResolved(reviewId, ReviewResolutionKind.USER_NON_FINANCIAL, now, null) != null
+        } ?: return "rollback_review_failed"
         return null
     }
 
-    /** The review resolution and its `user_decision` row commit together. */
-    private suspend fun markResolvedWithDecision(
+    /** The review change and its `user_decision` row commit together; null when [change] changed nothing. */
+    private suspend fun recordOutcome(
         reviewId: String,
         rawSmsId: String,
-        resolutionKind: ReviewResolutionKind,
-        decisionKind: UserDecisionKind,
+        kind: UserDecisionKind,
+        change: suspend (now: Instant) -> Boolean,
     ): ReviewItem? {
         val now = clock.now()
-        return userDecisionRepository.recordWith(UserDecision(rawSmsId, decisionKind, now), { reviewRepository.getById(reviewId) }) {
-            reviewRepository.markResolved(id = reviewId, resolutionKind = resolutionKind, resolvedAt = now, resolvedTransactionId = null)
+        return userDecisionRepository.recordWith(UserDecision(rawSmsId, kind, now), { reviewRepository.getById(reviewId) }) {
+            if (change(now)) reviewRepository.getById(reviewId) else null
         }
     }
 
