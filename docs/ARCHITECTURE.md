@@ -300,7 +300,7 @@ Gate, approved by the owner on 2026-11-12. Every entry point of `TransactionReco
 
 | Entry point | Projection |
 |---|---|
-| `reconcileStoredEventsDetailed`, `reconcileStoredEvents` | `LedgerInputLoader.load()`: the whole history |
+| `reconcileStoredEventsDetailed` | `LedgerInputLoader.load()`: the whole history |
 | `reconcileAffectedRawSmsIds(ids)` | `LedgerInputLoader.loadScope(ids)`: `LedgerProjector.scope` around the ids, grown from the raw SMS, decisions and stored rows it names, the installments of the same loan (`listRawSmsIdsReferencingLoan`) and the transfer and purchase candidates of `LedgerProjector.pairingWindow` (`ParsedEventRepository.listTransferCandidates`, one bounded query per reached transfer or card purchase, parsed or corrected family), until nothing new is reachable; no whole-history read, except that more than 200 affected raw SMS (a historical batch), or a chain needing more than 12 rounds (transfers whose times keep touching), is read whole once and narrowed in memory. The scope is closed, so its rows equal the full pass's (`LedgerProjectorPropertyTest`). The rows of the whole scope are written; the report covers only the affected raw SMS and the units written (see "Report") |
 
 **Write.** Stored and projected rows of the scope are grouped into units, the rows that share a raw SMS or an id; a unit whose rows are equal (parsed-event ids compared as sets) is not touched. All units are written in one transaction (`inTransaction`, production `StorageContainer.withDatabaseTransaction`). Inside it, before anything is written, for each unit:

@@ -47,9 +47,6 @@ class TransactionReconciliationService(
         financialTransactionRepository, ownershipConfirmationService, automaticWrite, inTransaction,
     )
 
-    suspend fun reconcileStoredEvents(): ReconciliationSummary =
-        reconcileStoredEventsDetailed().summary
-
     /** Full-history reconciliation for explicit maintenance and recovery; incremental callers use [reconcileAffectedRawSmsIds]. */
     suspend fun reconcileStoredEventsDetailed(): ReconciliationReport = writer.reconcile(null)
 
