@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.baraa.masroof.R
+import com.baraa.masroof.application.dashboard.TransactionLocalDate
 import com.baraa.masroof.application.patterns.PatternBankView
 import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.presentation.common.*
@@ -34,7 +35,7 @@ internal fun SettingsImportBankChoices(banks: List<PatternBankView>, selected: S
 @Composable
 internal fun SettingsImportPeriod(from: LocalDate, through: LocalDate, enabled: Boolean,
     onFromChange: (LocalDate) -> Unit, onThroughChange: (LocalDate) -> Unit) {
-    val today = LocalDate.now()
+    val today = TransactionLocalDate.today()
     var choosingDate by rememberSaveable { mutableStateOf<String?>(null) }
     choosingDate?.let { field ->
         val date = if (field == "from") from else through

@@ -1,5 +1,6 @@
 package com.baraa.masroof.presentation.analytics
 
+import com.baraa.masroof.application.dashboard.TransactionLocalDate
 import com.baraa.masroof.presentation.navigation.AnalyticsNavigation
 
 import android.Manifest
@@ -404,4 +405,4 @@ private fun statusRes(state: AnalysisUiState): Pair<Int, Int?> {
     }
 }
 @Composable internal fun day(value: Long): String = DateTimeFormatter.ofPattern("d MMM yyyy", LocalConfiguration.current.locales[0]).format(LocalDate.ofEpochDay(value))
-@Composable internal fun timestamp(value: Long): String = DateTimeFormatter.ofPattern("d MMM · HH:mm", LocalConfiguration.current.locales[0]).format(Instant.ofEpochMilli(value).atZone(ZoneId.systemDefault()))
+@Composable internal fun timestamp(value: Long): String = DateTimeFormatter.ofPattern("d MMM · HH:mm", LocalConfiguration.current.locales[0]).format(Instant.ofEpochMilli(value).atZone(TransactionLocalDate.zone))

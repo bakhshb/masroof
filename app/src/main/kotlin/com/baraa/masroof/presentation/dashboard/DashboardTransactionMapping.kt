@@ -2,22 +2,20 @@ package com.baraa.masroof.presentation.dashboard
 
 import com.baraa.masroof.application.dashboard.DashboardRegistryWorkflow
 import com.baraa.masroof.application.dashboard.DashboardTransactionFacts
+import com.baraa.masroof.application.dashboard.TransactionLocalDate
 import com.baraa.masroof.domain.model.FinancialTransaction
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 internal fun transactionPreview(
     tx: FinancialTransaction,
     facts: DashboardTransactionFacts?,
-    zoneId: ZoneId,
     tag: String,
     formatter: DateTimeFormatter,
 ): TransactionPreviewUi {
     val title = tx.merchant?.takeIf { it.isNotBlank() }
         ?: tx.counterparty?.takeIf { it.isNotBlank() }
-    // Rows share the device-zone period window; dating them by another zone would list a row outside its period.
-    val localDate = tx.occurredAt.atZone(zoneId).toLocalDate()
+    val localDate = TransactionLocalDate.of(tx.occurredAt)
     val searchText = listOfNotNull(
         tx.merchant?.trim()?.takeIf { it.isNotEmpty() },
         tx.counterparty?.trim()?.takeIf { it.isNotEmpty() },

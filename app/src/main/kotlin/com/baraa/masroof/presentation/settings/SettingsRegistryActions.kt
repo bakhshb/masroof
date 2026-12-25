@@ -164,7 +164,7 @@ internal class SettingsRegistryActions(
             val preview = settingsRegistryWorkflow.deletionPreview(target.registryDeleteTarget())
             settingsState.update { it.copy(deleteRequest = RegistryDeleteUi(target,
                 preview.linked.map { tx -> LinkedTransactionUi(tx.id, tx.merchant ?: tx.counterparty, tx.type, tx.amount,
-                    TransactionLocalDate.of(tx, java.time.ZoneId.systemDefault())) },
+                    TransactionLocalDate.of(tx.occurredAt)) },
                 preview.linkedCount, preview.blocker)) }
         }
     }

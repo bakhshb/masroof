@@ -5,7 +5,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.baraa.masroof.application.dashboard.CreditCardDashboardRow
-import java.time.ZoneId
 
 @Composable
 fun CardDetailScreen(
@@ -36,7 +35,6 @@ fun CardDetailScreen(
         CreditCardDetailSummaryCard(
             row = row,
             facility = facility,
-            zoneId = ZoneId.systemDefault(),
             cardNetwork = cardNetwork,
             ownedCards = state.ownedCards,
             modifier = Modifier.fillMaxWidth(),

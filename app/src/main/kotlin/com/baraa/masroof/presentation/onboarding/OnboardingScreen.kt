@@ -3,6 +3,7 @@ package com.baraa.masroof.presentation.onboarding
 
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
+import com.baraa.masroof.application.dashboard.TransactionLocalDate
 import com.baraa.masroof.ui.theme.MasroofSizes
 import com.baraa.masroof.ui.theme.MasroofIconSizes
 import com.baraa.masroof.ui.theme.MasroofSpacing
@@ -358,8 +359,8 @@ private fun BanksStep(state: OnboardingUiState, onToggle: (String) -> Unit, onCo
 private fun ImportDateStep(modifier: Modifier, state: OnboardingUiState,
     onSelectDateOption: (ImportDateOption) -> Unit, onSelectCustomDate: (LocalDate) -> Unit,
     onContinue: () -> Unit, onSelectThroughDate: (LocalDate) -> Unit) {
-    val from = state.selectedImportDate ?: LocalDate.now()
-    val through = state.importThroughDate ?: LocalDate.now()
+    val from = state.selectedImportDate ?: TransactionLocalDate.today()
+    val through = state.importThroughDate ?: TransactionLocalDate.today()
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(MasroofSpacing.screenHorizontal),
         verticalArrangement = Arrangement.spacedBy(MasroofSpacing.sectionGap)) {
         MasroofSectionHeader(stringResource(R.string.settings_import_period), icon = MasroofIcons.calendar)
@@ -373,7 +374,7 @@ private fun ImportDateStep(modifier: Modifier, state: OnboardingUiState,
         DateOptionRow(state.selectedDateOption == ImportDateOption.LAST_30_DAYS, stringResource(R.string.onboarding_date_last_30)) { onSelectDateOption(ImportDateOption.LAST_30_DAYS) }
         DateOptionRow(state.selectedDateOption == ImportDateOption.LAST_27TH, stringResource(R.string.onboarding_date_last_27)) { onSelectDateOption(ImportDateOption.LAST_27TH) }
         IconTextButton(onContinue, icon = MasroofIcons.rescan, text = stringResource(R.string.onboarding_start_import),
-            enabled = !from.isAfter(through) && !through.isAfter(LocalDate.now()) && state.selectedBankIds.isNotEmpty(), modifier = Modifier.fillMaxWidth())
+            enabled = !from.isAfter(through) && !through.isAfter(TransactionLocalDate.today()) && state.selectedBankIds.isNotEmpty(), modifier = Modifier.fillMaxWidth())
     }
 }
 

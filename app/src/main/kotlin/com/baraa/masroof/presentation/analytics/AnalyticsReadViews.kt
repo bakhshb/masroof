@@ -1,5 +1,6 @@
 package com.baraa.masroof.presentation.analytics
 
+import com.baraa.masroof.application.dashboard.TransactionLocalDate
 import com.baraa.masroof.presentation.common.launchLogged
 import com.baraa.masroof.presentation.navigation.AnalyticsNavigation
 
@@ -26,7 +27,6 @@ import com.baraa.masroof.presentation.locale.formatLocalizedMoney
 import com.baraa.masroof.presentation.locale.formatLocalizedTransactionDate
 import com.baraa.masroof.ui.theme.MasroofSpacing
 import kotlinx.coroutines.delay
-import java.time.ZoneId
 
 @Composable internal fun HistoricalPurchases(state: AnalysisUiState, count: Int) {
     val history = remember(state.purchasePeriods, count) { state.purchaseHistory(count) }
@@ -105,7 +105,7 @@ import java.time.ZoneId
                     if (tx == null) Text(stringResource(R.string.lab_analysis_transaction_missing)) else {
                         val effective = evidence.facts?.effectiveType ?: tx.type
                         val title = tx.merchant?.takeIf { it.isNotBlank() } ?: tx.counterparty
-                        val row = TransactionPreviewUi(tx.id, title, tx.amount, tx.occurredAt.atZone(ZoneId.systemDefault()).toLocalDate(),
+                        val row = TransactionPreviewUi(tx.id, title, tx.amount, TransactionLocalDate.of(tx.occurredAt),
                             "", "", tx.type, effective, TransactionTypePresentation.direction(effective), evidence.facts?.primaryCardLast4,
                             tx.sourceContainerId, tx.destinationContainerId, title.orEmpty(), evidence.facts?.sarEquivalent,
                             tx.appliedExchangeRate, tx.exchangeRateSource)

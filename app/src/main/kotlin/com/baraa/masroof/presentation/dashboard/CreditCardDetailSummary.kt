@@ -1,5 +1,6 @@
 package com.baraa.masroof.presentation.dashboard
 
+import com.baraa.masroof.application.dashboard.TransactionLocalDate
 import com.baraa.masroof.ui.theme.MasroofSpacing
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,13 +19,11 @@ import com.baraa.masroof.ui.theme.MasroofHeroRole
 import com.baraa.masroof.domain.model.CardNetwork
 import com.baraa.masroof.presentation.common.MasroofCard
 import com.baraa.masroof.presentation.locale.formatLocalizedMoney
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
 fun CreditCardDetailSummaryCard(
     row: CreditCardDashboardRow,
-    zoneId: ZoneId,
     cardNetwork: CardNetwork? = null,
     ownedCards: List<OwnedCardUi> = emptyList(),
     modifier: Modifier = Modifier,
@@ -59,7 +58,7 @@ fun CreditCardDetailSummaryCard(
                 else -> R.string.reference_credit_type
             }
             MasroofDetailRow(stringResource(R.string.reference_card_type), stringResource(cardTypeLabel))
-            row.snapshot?.updatedAt?.let { MasroofDetailRow(stringResource(R.string.balance_date), date.format(it.atZone(zoneId))) }
+            row.snapshot?.updatedAt?.let { MasroofDetailRow(stringResource(R.string.balance_date), date.format(TransactionLocalDate.of(it))) }
             if (facility != null && facility.primaryLast4 != row.last4) {
                 MasroofDetailRow(stringResource(R.string.linked_primary), "•• " + com.baraa.masroof.presentation.common.formatCardLast4(facility.primaryLast4), divider = false)
             }

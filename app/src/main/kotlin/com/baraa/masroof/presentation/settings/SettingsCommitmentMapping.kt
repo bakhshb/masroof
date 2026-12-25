@@ -1,11 +1,12 @@
 package com.baraa.masroof.presentation.settings
 
+import com.baraa.masroof.application.dashboard.TransactionLocalDate
 import com.baraa.masroof.application.settings.CommitmentHistoryBuilder
 import com.baraa.masroof.application.settings.CommitmentRecordBuilder
 import com.baraa.masroof.domain.model.Commitment
 
 internal fun SettingsUiState.withCommitments(commitments: List<Commitment>): SettingsUiState {
-    val zoneId = java.time.ZoneId.systemDefault()
+    val zoneId = TransactionLocalDate.zone
     val items = commitments.map { commitment -> toManagedCommitmentUi(commitment, zoneId) }
     val disabledItems = CommitmentHistoryBuilder.disabledTabItems(commitments, zoneId)
         .map { historyItem ->
@@ -17,7 +18,7 @@ internal fun SettingsUiState.withCommitments(commitments: List<Commitment>): Set
                 commitmentId = entry.commitmentId,
                 commitmentName = entry.commitmentName,
                 event = entry.event,
-                at = entry.at.atZone(zoneId).toLocalDate(),
+                at = TransactionLocalDate.of(entry.at),
             )
         }
     return copy(
@@ -30,7 +31,7 @@ internal fun SettingsUiState.withCommitments(commitments: List<Commitment>): Set
 
 private fun toManagedCommitmentUi(
     commitment: Commitment,
-    zoneId: java.time.ZoneId = java.time.ZoneId.systemDefault(),
+    zoneId: java.time.ZoneId,
 ): ManagedCommitmentUi =
     ManagedCommitmentUi(
         id = commitment.id,

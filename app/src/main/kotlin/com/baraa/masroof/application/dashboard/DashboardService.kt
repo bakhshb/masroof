@@ -2,6 +2,7 @@ package com.baraa.masroof.application.dashboard
 
 import com.baraa.masroof.application.locale.AppLocaleRepository
 import com.baraa.masroof.core.money.Currency
+import com.baraa.masroof.domain.assembly.BankTransactionTimePolicy
 import com.baraa.masroof.domain.period.FinancialPeriod
 import com.baraa.masroof.domain.period.FinancialPeriodPolicy
 import com.baraa.masroof.domain.repository.FinancialTransactionRepository
@@ -33,8 +34,8 @@ class DashboardService(
     private val loanRegistryRepository: LoanRegistryRepository,
     private val commitmentRepository: CommitmentRepository,
     private val sarEquivalentResolver: TransactionSarEquivalentResolver,
-    private val zoneId: ZoneId = ZoneId.systemDefault(),
-    private val clock: Clock = Clock.systemDefaultZone(),
+    private val zoneId: ZoneId = BankTransactionTimePolicy.RIYADH,
+    private val clock: Clock = Clock.systemUTC(),
     private val primaryCurrency: Currency = Currency.SAR,
     private val evidenceSource: DashboardEvidenceSource = DashboardEvidenceScope(
         financialTransactionRepository = financialTransactionRepository,

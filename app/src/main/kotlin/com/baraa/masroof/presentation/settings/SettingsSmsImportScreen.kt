@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import com.baraa.masroof.R
+import com.baraa.masroof.application.dashboard.TransactionLocalDate
 import com.baraa.masroof.application.onboarding.HistoricalImportUserOutcome
 import com.baraa.masroof.application.onboarding.userOutcome
 import com.baraa.masroof.application.patterns.PatternApprovalStatus
@@ -28,7 +29,7 @@ fun SettingsSmsImportScreen(state: SettingsUiState, bankId: String?, onBack: () 
     onImport: (Set<String>, LocalDate, LocalDate) -> Unit, onClearResult: () -> Unit,
     onRequestPermission: () -> Unit, onOpenAppSettings: () -> Unit, onOpenBank: (String) -> Unit,
     onRetry: () -> Unit = {}, onOpenPatterns: ((String) -> Unit)? = null) {
-    val today = LocalDate.now()
+    val today = TransactionLocalDate.today()
     var fromText by rememberSaveable { mutableStateOf(today.minusDays(30).toString()) }
     var throughText by rememberSaveable { mutableStateOf(today.toString()) }
     var selectedIds by rememberSaveable(bankId) { mutableStateOf(listOfNotNull(bankId)) }

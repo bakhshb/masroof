@@ -16,6 +16,7 @@ import com.baraa.masroof.R
 import com.baraa.masroof.application.dashboard.CommitmentDashboardRow
 import com.baraa.masroof.application.dashboard.CommitmentMatchIssue
 import com.baraa.masroof.application.dashboard.CommitmentPaymentStatus
+import com.baraa.masroof.application.dashboard.TransactionLocalDate
 import com.baraa.masroof.presentation.common.MasroofBadge
 import com.baraa.masroof.presentation.common.MasroofCard
 import com.baraa.masroof.presentation.common.MasroofCardAccent
@@ -38,7 +39,7 @@ fun CommitmentsSummaryScreen(state: DashboardUiState, onBack: () -> Unit,
     androidx.activity.compose.BackHandler(onBack = onBack)
     val overview = state.commitmentsOverview
     val colors = MasroofThemeExtras.extendedColors
-    val today = java.time.LocalDate.now()
+    val today = TransactionLocalDate.today()
     DashboardSummaryScaffold(stringResource(R.string.commitments), state, onBack) {
         MasroofHeroCard(stringResource(R.string.dashboard_commitments_remaining), formatLocalizedMoney(overview.remaining),
             stringResource(R.string.dashboard_commitments_total) + " " + formatLocalizedMoney(overview.total) + " · " +

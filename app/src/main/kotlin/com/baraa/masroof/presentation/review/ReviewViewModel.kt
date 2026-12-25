@@ -1,5 +1,6 @@
 package com.baraa.masroof.presentation.review
 
+import com.baraa.masroof.application.dashboard.TransactionLocalDate
 import com.baraa.masroof.presentation.common.launchLogged
 import com.baraa.masroof.application.logging.AppLogCategories
 import androidx.lifecycle.ViewModel
@@ -32,7 +33,7 @@ class ReviewViewModel(
     private val selectableBanks: List<Bank> = emptyList(),
     private val selectBankAndReparse: suspend (rawSmsId: String, bankId: String) -> Unit = { _, _ -> },
     private val appLocaleRepository: AppLocaleRepository,
-    private val zoneId: ZoneId = ZoneId.systemDefault(),
+    private val zoneId: ZoneId = TransactionLocalDate.zone,
     maintenanceCompletions: Flow<Unit> = emptyFlow(),
     val messagePatternsWorkflow: com.baraa.masroof.application.patterns.MessagePatternsWorkflow? = null,
     private val appLogService: com.baraa.masroof.application.logging.AppLogService? = null,
