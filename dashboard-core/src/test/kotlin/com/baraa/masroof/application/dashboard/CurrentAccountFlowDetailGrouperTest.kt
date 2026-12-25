@@ -3,6 +3,8 @@ package com.baraa.masroof.application.dashboard
 import com.baraa.masroof.core.money.Currency
 import com.baraa.masroof.core.money.Money
 import com.baraa.masroof.domain.model.FinancialTransactionType
+import com.baraa.masroof.domain.model.MessageFamily
+import com.baraa.masroof.testsupport.parsedRecord
 import com.baraa.masroof.testsupport.tx
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -34,21 +36,22 @@ class CurrentAccountFlowDetailGrouperTest {
     }
 
     @Test
-    fun groupsIncomeTransactionsIntoSalaryAndTransfers() {
+    fun groupsIncomeTransactionsIntoSalaryTransfersAndOtherIncome() {
         val accountId = "account:bank_aljazira:3001"
         val transactions = listOf(
+            tx("salary", FinancialTransactionType.INCOME, "9000", dest = accountId, linked = listOf("evt-salary")),
             tx("income", FinancialTransactionType.INCOME, "15000", dest = accountId),
             tx("xfer-in", FinancialTransactionType.EXTERNAL_TRANSFER_IN, "200", dest = accountId),
         )
 
         val grouping = CurrentAccountFlowDetailGrouper.group(
             transactions = transactions,
-            parsedRecords = emptyList(),
+            parsedRecords = listOf(parsedRecord("evt-salary", MessageFamily.TRANSFER_IN, salaryIncomeWording = true)),
         )
 
-        assertEquals(listOf("income"), ids(grouping, FlowIncomeCategory.SALARY))
+        assertEquals(listOf("salary"), ids(grouping, FlowIncomeCategory.SALARY))
         assertEquals(listOf("xfer-in"), ids(grouping, FlowIncomeCategory.EXTERNAL_TRANSFER_IN))
-        assertEquals(emptyList<String>(), ids(grouping, FlowIncomeCategory.OTHER_INCOME))
+        assertEquals(listOf("income"), ids(grouping, FlowIncomeCategory.OTHER_INCOME))
     }
 
     @Test

@@ -26,7 +26,7 @@ class AccountFlowClassifierTest {
     fun income_onOwnedDestination_classifiedAsSalaryWhenHeuristicMatches() {
         val tx = tx("salary", FinancialTransactionType.INCOME, "15000", dest = accountId, linked = listOf("evt-1"))
         val context = AccountFlowClassifier.buildContext(
-            parsedRecords = listOf(parsedRecord("evt-1", MessageFamily.TRANSFER_IN, direction = MoneyDirection.INCOMING)),
+            parsedRecords = listOf(parsedRecord("evt-1", MessageFamily.TRANSFER_IN, salaryIncomeWording = true)),
             primaryCurrency = Currency.SAR,
             sarEquivalents = emptyMap(),
         )
