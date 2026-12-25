@@ -8,8 +8,12 @@ import com.baraa.masroof.testsupport.withAppContainer
 import com.baraa.masroof.application.interpretation.ConfiguredPatternAdapters
 
 import com.baraa.masroof.application.AppContainer
+import androidx.work.WorkManager
+import androidx.work.testing.WorkManagerTestInitHelper
 import com.baraa.masroof.application.ingestion.SmsIngestionResult
+import com.baraa.masroof.application.sms.HistoricalDerivedRecoveryWorker
 import com.baraa.masroof.domain.model.*
+import com.baraa.masroof.domain.repository.ReviewRepository
 import com.baraa.masroof.engine.bank.patterns.*
 import com.baraa.masroof.sms.hash.SmsBodyHasher
 import kotlinx.coroutines.runBlocking
@@ -429,6 +433,41 @@ class PatternProcessingMilestoneTest {
             assertEquals(saved, c.storage.parsedEventRepository.findByRawSmsId(raw.id))
             assertEquals(1, c.storage.financialTransactionRepository.listAll().size)
             assertTrue(c.storage.processingRetryRepository.listRetryableRawSmsIds().isEmpty())
+        }
+    }
+
+    @Test fun pendingBatchThatStopsAfterTwoStoredRowsSchedulesTheRecoveryThatPostsThem() = runBlocking {
+        val context = uniqueStorageContext("pattern-stopped")
+        WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        withAppContainer(context) { c ->
+            val w = c.patterns.messagePatternsWorkflow
+            for (amount in listOf("10SAR", "20SAR", "30SAR")) {
+                c.sms.processRawSmsUseCase.ingest(sms("stopped-$amount", incoming.replace("10SAR", amount)))
+            }
+            val account = w.confirmPatternAccount("BANK_STC", "4321")
+            val approved = w.saveFinancial(w.previewFinancial(w.load().generation, "BANK_STC", "stc-internal-in",
+                PatternOperation.TRANSFER_IN, account.id, incoming, "account_reference", emptySet()))
+            var reads = 0
+            val reviews = object : ReviewRepository by c.storage.reviewRepository {
+                override suspend fun getById(id: String): ReviewItem? {
+                    check(++reads < 3) { "review unavailable" }
+                    return c.storage.reviewRepository.getById(id)
+                }
+            }
+            val pending = PendingPatternsWorkflow(
+                c.storage.messagePatternStore, c.storage.databaseAccessGate, reviews, c.storage.rawSmsRepository,
+                c.storage.parsedEventRepository, c.storage.userDecisionRepository, c.storage.financialTransactionRepository,
+                c.sms.bankSmsRegistry, c.sms.historicalSmsBatchProcessor,
+                inTransaction = { work -> c.storage.withDatabaseTransaction(work) })
+
+            val failure = runCatching { pending.apply("BANK_STC", approved.generation) }.exceptionOrNull()
+
+            assertEquals("review unavailable", failure?.message)
+            assertTrue(c.storage.financialTransactionRepository.listAll().isEmpty())
+            assertEquals(1, WorkManager.getInstance(context)
+                .getWorkInfosForUniqueWork(HistoricalDerivedRecoveryWorker.UNIQUE_WORK_NAME).get().size)
+            c.sms.historicalDerivedRecovery.recoverPending()
+            assertEquals(2, c.storage.financialTransactionRepository.listAll().size)
         }
     }
 
