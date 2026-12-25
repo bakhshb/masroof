@@ -200,6 +200,17 @@ class MessageIdentityAfterMoveTest {
         assertEquals("two live rows fit, neither is chosen", 1, app.scan().inserted)
     }
 
+    @Test
+    fun aBurstOfEqualMessages_asksTheInboxForEachStoredIdOnce() = onPhone { app, phone ->
+        phone.rows = listOf("1", "2", "3").map { sms(it, amount = 10, minute = 0) }
+        assertEquals(3, app.scan().inserted)
+        assertEquals(listOf("1", "1", "2"), phone.lookups)
+
+        phone.lookups.clear()
+        assertEquals(3, app.scan().duplicates)
+        assertEquals(emptyList<String>(), phone.lookups)
+    }
+
     private fun onPhone(restoring: File? = null, block: suspend (AppContainer, Phone) -> Unit) = runBlocking {
         val context = uniqueStorageContext("message-identity")
         if (restoring != null) {

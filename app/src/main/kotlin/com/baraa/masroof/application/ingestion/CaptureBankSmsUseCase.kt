@@ -93,10 +93,10 @@ class CaptureBankSmsUseCase(
      * Stores [rawSms] unless it is already stored, directly or as a cross-source twin; the stored row, or null.
      *
      * An inbox id names a message only in this phone's inbox, and a restored row can carry another phone's id. So the
-     * row an id names counts only when it is the same message and no other id holds it here, and an equal row this inbox does not hold under its
-     * own ids is what this copy is (a live SMS, or a message from another phone): the first copy claims it, its id is
-     * stored as an alias and the RawSms row is not rewritten. A claimed row is held here, so the next equal copy is
-     * stored as its own RawSms.
+     * row an id names counts only when it is the same message and no other id holds it here, and an equal row this
+     * inbox does not hold is what this copy is (a live SMS, or a message from another phone): the first copy claims
+     * it, its id is stored as an alias and the RawSms row is not rewritten. A claimed row is held here, so the next
+     * equal copy is stored as its own RawSms.
      */
     private suspend fun storeUnlessKnown(rawSms: RawSms, inbox: InboxView?): RawSms? {
         val providerId = rawSms.deviceMessageId?.takeIf { it.isNotBlank() }
@@ -104,8 +104,8 @@ class CaptureBankSmsUseCase(
         val named = rawSmsRepository.findByProviderMessageId(providerId)
         if (named.any { it.isSameMessage(rawSms.sender, rawSms.body, rawSms.receivedAt, inbox?.row?.arrivedAt) &&
                 holder(it, providerId, inbox) == providerId }) return null
-        val known = nearestNotHeld(rawSms, rawSms.receivedAt, inbox)
-            ?: inbox?.let { nearestNotHeld(rawSms, it.row.arrivedAt, it) }
+        val known = listOfNotNull(rawSms.receivedAt, inbox?.row?.arrivedAt).distinct()
+            .firstNotNullOfOrNull { nearestNotHeld(rawSms, it, inbox) }
             ?: sameContent(rawSms, rawSms.receivedAt, CROSS_SOURCE_UNIQUE_SKEW_TOLERANCE)
                 .filter { it.deviceMessageId == null && holder(it, providerId, inbox) == null }.singleOrNull()
         if (known != null) {
@@ -176,18 +176,23 @@ class CaptureBankSmsUseCase(
 
         /**
          * Residual provider/device skew beyond the 5-second window. A match counts
-         * only when exactly one opposite-source twin (for an inbox copy: one this phone's inbox does not hold) falls inside it. Two minutes
-         * is enough for a late inbox clock and too short to treat a repeated
-         * notification as the same SMS.
+         * only when exactly one opposite-source twin falls inside it; for an inbox
+         * copy, one this phone's inbox does not hold. Two minutes is enough for a
+         * late inbox clock and too short to treat a repeated notification as the
+         * same SMS.
          */
         val CROSS_SOURCE_UNIQUE_SKEW_TOLERANCE: Duration = Duration.ofMinutes(2)
     }
 }
 
-/** This phone's inbox while one of its rows is captured: [row] itself, and the message it holds now under any other id. */
+/** This phone's inbox while one of its rows is captured: [row] itself, and the message it holds now under any other id, asked for once. */
 class InboxView(val row: ProviderSmsRecord, private val ask: suspend (providerMessageId: String) -> ProviderSmsRecord?) {
-    suspend fun find(providerMessageId: String): ProviderSmsRecord? =
-        if (providerMessageId == row.providerMessageId) row else ask(providerMessageId)
+    private val answers = mutableMapOf<String?, ProviderSmsRecord?>(row.providerMessageId to row)
+
+    suspend fun find(providerMessageId: String): ProviderSmsRecord? {
+        if (providerMessageId !in answers) answers[providerMessageId] = ask(providerMessageId)
+        return answers[providerMessageId]
+    }
 }
 
 /** Outcome of [CaptureBankSmsUseCase.capture]. Expected cases are values, not exceptions. */
