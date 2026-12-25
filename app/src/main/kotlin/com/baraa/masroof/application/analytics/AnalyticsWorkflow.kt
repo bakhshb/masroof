@@ -353,7 +353,8 @@ class AnalyticsWorkflow(private val container: AppContainer, private val context
                 !ForecastPerformancePolicy.hasComparison(dao.comparisons(),input.start)) {
                 dao.comparison(ForecastComparisonRow("${input.start}:${AnalyticsVersion.MODEL}:${ForecastPerformancePolicy.VERSION}",
                     input.start,input.end,at,input.fingerprint,AnalyticsVersion.MODEL,ForecastPerformancePolicy.VERSION,
-                    requireNotNull(result.personalTotal),requireNotNull(result.baselineTotal),originDay = input.today))
+                    // Both estimates carry the known transfers, as the total shown that day does.
+                    Math.addExact(requireNotNull(result.personalTotal),planned),Math.addExact(requireNotNull(result.baselineTotal),planned),originDay = input.today))
             }
             result.model?.let {
                 val payload = json.encodeToString(StoredHuber.from(it))

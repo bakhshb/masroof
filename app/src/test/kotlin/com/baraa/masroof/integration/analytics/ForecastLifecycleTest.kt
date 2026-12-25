@@ -240,6 +240,27 @@ class ForecastLifecycleTest {
         }
     }
 
+    @Test fun theSavedPairIncludesTheKnownTransferTheShownTotalIncludes() = runOffMainThread {
+        withDailyPurchases(purchaseDays = 300, importedDays = 300) {
+            val due = origin.plusDays(11)
+            for (month in 3L downTo 1L) c.storage.database.financialTransactionDao().insertTransactionIfAbsent(
+                FinancialTransactionEntity("rent:$month","EXTERNAL_TRANSFER_OUT","2500.00","SAR",
+                    due.minusMonths(month).atTime(9,0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),"account:BANK_ALJAZIRA:9999",null,null,"Landlord",null))
+            workflow.refresh()
+            val without = sidecar.analytics().comparisons().single()
+            assertEquals(com.baraa.masroof.application.commitment.CommitmentCreationResult.Success,
+                c.dashboard.dashboardCommitmentsWorkflow.createFromTransaction("rent:1"))
+            sidecar.analytics().clearComparisons()
+            workflow.refresh()
+            val shown = workflow.state.value.snapshot!!
+            val rent = shown.dues.filter { it.name == "Landlord" && it.confirmed }.sumOf { it.amount }
+            assertTrue(rent >= 250_000)
+            val pair = sidecar.analytics().comparisons().single()
+            assertEquals(shown.total, pair.personalTotal)
+            assertEquals(without.baselineTotal + rent, pair.baselineTotal)
+        }
+    }
+
     private class DailyWorld(val c: AppContainer, val context: com.baraa.masroof.testsupport.TestStorageContext,
         val workflow: AnalyticsWorkflow, val sidecar: AnalyticsDatabase, val origin: LocalDate, val clock: Clock)
     /** Nine days into this salary period, one purchase a day for [purchaseDays] days, an import asked [importedDays] back. */
