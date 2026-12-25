@@ -406,6 +406,28 @@ class ReviewListRefreshTest {
     }
 
     @Test
+    fun choosingABank_keepsAMessageThatStillWaitsOpen_andClosesOneItSettled() = runTest {
+        World().use { world ->
+            val id = world.requireReview("which-bank", "ambiguous_bank_route")
+            world.viewModel.openDetail(id)
+            advanceUntilIdle()
+            world.viewModel.selectBank("D360")
+            advanceUntilIdle()
+            world.viewModel.uiState.value.let {
+                assertEquals(Triple(id, ReviewMessage.STILL_NEEDS_REVIEW, false), Triple(it.selectedDetail?.id, it.message, it.resolving))
+            }
+
+            world.reparse = { world.reviewRepo.markResolved(id, ReviewResolutionKind.AUTO_NO_LONGER_REQUIRED, clock.now(), null) }
+            world.viewModel.selectBank("D360")
+            advanceUntilIdle()
+            world.viewModel.uiState.value.let {
+                assertEquals(Triple(null, ReviewMessage.RESOLVED, false), Triple(it.selectedDetail, it.message, it.resolving))
+                assertTrue(it.items.isEmpty())
+            }
+        }
+    }
+
+    @Test
     fun anExternalActionUsesTheDisplayedDirectionAndReloadsChangedEvidenceWithoutPosting() = runTest {
         World().use { world ->
             world.persistPurchase("changed", "changed-event", "20.00", null, family=MessageFamily.TRANSFER_IN)
@@ -537,6 +559,7 @@ class ReviewListRefreshTest {
                 chooseReviewType = workflow::resolveAsFinancialType,
             ),
             reparseStoredSms = { reparse(it) },
+            selectBankAndReparse = { rawSmsId, _ -> reparse(rawSmsId) },
             appLocaleRepository = com.baraa.masroof.testsupport.FakeAppLocaleRepository("en"),
         )
 
