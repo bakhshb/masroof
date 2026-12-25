@@ -9,7 +9,7 @@ import com.baraa.masroof.parsing.repository.ParsedEventRecord
 data class DebitCardScopeFacts(
     val ownedDebitCardContainerIds: Set<String> = emptySet(),
     val debitCardLinkedAccountIds: Map<String, String> = emptyMap(),
-    /** Owned cards registered as credit: they type a card message that does not name its type. */
+    /** Owned cards proven credit: they type a card message that does not name its type. */
     val ownedCreditCardContainerIds: Set<String> = emptySet(),
 )
 
@@ -19,8 +19,9 @@ object DebitCardScopeFactory {
         parsedRecords: List<ParsedEventRecord> = emptyList(),
         registryAccounts: List<AccountRegistryEntry> = emptyList(),
     ): DebitCardScopeFacts {
-        val (ownedDebit, ownedCredit) = cards.filter { it.ownership == OwnershipStatus.OWNED }
-            .partition { CardRegistryDebitClassifier.isDebitRegistryEntry(it, parsedRecords) }
+        val owned = cards.filter { it.ownership == OwnershipStatus.OWNED }
+        val ownedDebit = owned.filter { CardRegistryDebitClassifier.isDebitRegistryEntry(it, parsedRecords) }
+        val ownedCredit = owned.filter { CardRegistryDebitClassifier.hasCreditEvidence(it, parsedRecords) }
         val ownedDebitCardContainerIds = ownedDebit.map { entry ->
             FinancialContainerIdFactory.cardId(entry.bank, entry.last4)
         }.toSet()

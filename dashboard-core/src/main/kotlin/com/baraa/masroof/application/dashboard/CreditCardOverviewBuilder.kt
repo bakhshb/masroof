@@ -52,7 +52,7 @@ object CreditCardOverviewBuilder {
         val dayMonth = dayMonthFormatter(displayLocale)
         // A card the user registered as credit spends even when no message names its type.
         val creditCardMeta = registryCards
-            .filter { it.ownership == OwnershipStatus.OWNED && CardRegistryDebitClassifier.isCreditRegistryEntry(it, parsedRecords) }
+            .filter { it.ownership == OwnershipStatus.OWNED && CardRegistryDebitClassifier.hasCreditEvidence(it, parsedRecords) }
             .associateTo(mutableMapOf()) { FinancialContainerIdFactory.cardId(it.bank, it.last4) to CardReference(it.bank, it.last4) }
         val snapshotCandidates = mutableListOf<SnapshotCandidate>()
 
