@@ -111,7 +111,7 @@ class ChartDataSheetInteractionTest {
                 compose.onNodeWithTag("chart-customize").performScrollTo().performClick()
                 assertActionsFit()
                 val localized = AppLocaleContext.wrap(compose.activity, lang)
-                compose.onNodeWithText(localized.getString(R.string.sheet_cancel)).assertIsDisplayed()
+                compose.onNodeWithText(localized.getString(R.string.settings_cancel)).assertIsDisplayed()
                 compose.onNodeWithText(localized.getString(R.string.chart_data_about)).assertExists()
                 val categoryLabel = localized.getString(when (category) {
                     ChartDataCategory.CREDIT_PURCHASES -> R.string.chart_category_credit

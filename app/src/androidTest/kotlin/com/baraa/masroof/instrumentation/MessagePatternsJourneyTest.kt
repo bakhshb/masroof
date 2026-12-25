@@ -64,8 +64,8 @@ class MessagePatternsJourneyTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithText("مبلغ العملية: 250SAR").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("مبلغ العملية: 250SAR").performScrollTo().assertIsDisplayed()
         capture("pattern-preview")
-        compose.onNodeWithContentDescription(compose.ar(R.string.review_back)).performClick()
-        compose.clickAr(R.string.pattern_save)
+        compose.onNodeWithContentDescription(compose.ar(R.string.settings_back)).performClick()
+        compose.clickAr(R.string.settings_save)
         compose.waitUntil(10_000) { store.load().banks.single().patterns.size == 1 }
         val patternId = store.load().banks.single().currentPatterns.single().id
         // A taught pattern starts off until the user switches it on.
@@ -84,9 +84,9 @@ class MessagePatternsJourneyTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithText("30SAR").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("pattern-body").assertExists()
         // Exercise the editor's Back action directly; Gboard may consume a hardware Back even after hiding.
-        compose.onNodeWithContentDescription(compose.ar(R.string.review_back)).performClick()
+        compose.onNodeWithContentDescription(compose.ar(R.string.settings_back)).performClick()
         compose.onNodeWithText(compose.ar(R.string.teaching_next)).assertExists()
-        compose.onNodeWithContentDescription(compose.ar(R.string.review_back)).performClick()
+        compose.onNodeWithContentDescription(compose.ar(R.string.settings_back)).performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText(compose.ar(R.string.pattern_teach)).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(2, store.load().banks.single().patterns.size)
         patternDb.close()
@@ -119,9 +119,9 @@ class MessagePatternsJourneyTest {
         compose.onNodeWithTag(candidateTag(source.body, "73SAR")).performScrollTo().performClick()
         compose.onNodeWithTag("pattern-bind").performClick()
         compose.clickAr(R.string.pattern_preview)
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(compose.ar(R.string.pattern_save)).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(compose.ar(R.string.settings_save)).fetchSemanticsNodes().isNotEmpty() }
         capture("pattern-from-review")
-        compose.clickAr(R.string.pattern_save)
+        compose.clickAr(R.string.settings_save)
         compose.onNodeWithContentDescription(compose.ar(R.string.teaching_return_review)).performClick()
         compose.waitUntil(10_000) { returned.value }
         assertEquals(listOf("STC Bank"), store.load().banks.single().senders)
@@ -156,8 +156,8 @@ class MessagePatternsJourneyTest {
         compose.onNodeWithTag(candidateTag(source.body, "73SAR")).performScrollTo().performClick()
         compose.onNodeWithTag("pattern-bind").performClick()
         compose.clickAr(R.string.pattern_preview)
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(compose.ar(R.string.pattern_save)).fetchSemanticsNodes().isNotEmpty() }
-        compose.clickAr(R.string.pattern_save)
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(compose.ar(R.string.settings_save)).fetchSemanticsNodes().isNotEmpty() }
+        compose.clickAr(R.string.settings_save)
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("pattern-copy").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("pattern-copy").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("pattern-body").fetchSemanticsNodes().isNotEmpty() }

@@ -1,19 +1,14 @@
 package com.baraa.masroof.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -49,7 +44,6 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import com.baraa.masroof.ui.theme.MasroofGuidanceStyle
 import com.baraa.masroof.ui.theme.MasroofShapes
-import com.baraa.masroof.ui.theme.MasroofSpacing
 import kotlin.math.roundToInt
 
 /** Window bounds of the parts a first-run tour can point at, keyed by id. */
@@ -103,29 +97,23 @@ fun MasroofCoachMarkTour(
                 size = target.inflate(pad).size, cornerRadius = CornerRadius(radius), blendMode = BlendMode.Clear)
         }
         Layout(content = {
-            Surface(Modifier.widthIn(max = MasroofGuidanceStyle.maxWidth).testTag("coach-mark-bubble")
-                .semantics { paneTitle = step.title; liveRegion = LiveRegionMode.Polite },
-                shape = MasroofGuidanceStyle.shape, color = MasroofGuidanceStyle.backgroundColor,
-                border = BorderStroke(MasroofSpacing.borderWidth, MasroofGuidanceStyle.borderColor),
-                contentColor = MaterialTheme.colorScheme.onSurface, shadowElevation = MasroofGuidanceStyle.elevation) {
-                Column(Modifier.padding(MasroofGuidanceStyle.contentPadding),
-                    verticalArrangement = Arrangement.spacedBy(MasroofSpacing.sectionHeaderGap)) {
-                    Text(progressLabel(position + 1, available.size), style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary)
-                    Text(step.title, style = MaterialTheme.typography.titleSmall)
-                    Text(step.body, style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically) {
-                        if (!last) TextButton(onFinish, Modifier.testTag("coach-mark-skip")) { Text(skipLabel) }
-                        else Box(Modifier)
-                        Button({ if (last) onFinish() else index = position + 1 },
-                            Modifier.testTag("coach-mark-next"), shape = MasroofShapes.small) {
-                            Text(if (last) doneLabel else nextLabel)
-                        }
+            MasroofGuidanceBubble(Modifier.testTag("coach-mark-bubble")
+                .semantics { paneTitle = step.title; liveRegion = LiveRegionMode.Polite }) {
+                Text(progressLabel(position + 1, available.size), style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary)
+                Text(step.title, style = MaterialTheme.typography.titleSmall)
+                Text(step.body, style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    if (!last) TextButton(onFinish, Modifier.testTag("coach-mark-skip")) { Text(skipLabel) }
+                    else Box(Modifier)
+                    Button({ if (last) onFinish() else index = position + 1 },
+                        Modifier.testTag("coach-mark-next"), shape = MasroofShapes.small) {
+                        Text(if (last) doneLabel else nextLabel)
                     }
                 }
-            }
+}
         }) { measurables, constraints ->
             val bubble = measurables.single().measure(constraints.copy(minWidth = 0, minHeight = 0))
             val gap = (MasroofGuidanceStyle.anchorGap + MasroofGuidanceStyle.tourSpotlightPadding).roundToPx()

@@ -59,6 +59,14 @@ fun MasroofChoice(label: String, selected: Boolean, onClick: () -> Unit,
     }
 }
 
+/** Choice chips in a row that wraps. */
+@Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+fun MasroofChoiceRow(content: @Composable androidx.compose.foundation.layout.FlowRowScope.() -> Unit) {
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(MasroofReference.shortcutGap),
+        verticalArrangement = Arrangement.spacedBy(MasroofReference.shortcutGap), content = content)
+}
+
 @Composable
 fun MasroofTextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
     colors: ButtonColors = ButtonDefaults.textButtonColors(),

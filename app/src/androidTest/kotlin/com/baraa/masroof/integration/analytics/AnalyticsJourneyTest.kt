@@ -163,17 +163,17 @@ class AnalyticsJourneyTest {
                 compose.onNodeWithText(text(R.string.lab_analysis_scope_title, language)).performScrollTo().assertIsDisplayed()
                 screen("$language-${if (isDark) "dark" else "light"}-data-details")
                 compose.onNodeWithTag("learning-insights").assertDoesNotExist()
-                compose.onNodeWithContentDescription(text(R.string.lab_analysis_back, language)).performClick()
+                compose.onNodeWithContentDescription(text(R.string.settings_back, language)).performClick()
                 compose.onNodeWithText(text(R.string.analysis_forecasts_tab, language)).performClick()
                 compose.onNodeWithTag("analysis-daily-bars").performScrollTo().assertIsDisplayed()
                 screen("$language-${if (isDark) "dark" else "light"}-daily-bars")
                 compose.onNodeWithTag("analysis-performance-entry").performScrollTo().performClick()
                 compose.onNodeWithTag("forecast-performance").performScrollTo().assertIsDisplayed()
                 screen("$language-${if (isDark) "dark" else "light"}-forecast-performance")
-                compose.onNodeWithContentDescription(text(R.string.lab_analysis_back, language)).performClick()
+                compose.onNodeWithContentDescription(text(R.string.settings_back, language)).performClick()
                 compose.onNodeWithTag("lab-analysis-settings").performClick()
                 screen("$language-${if (isDark) "dark" else "light"}-settings")
-                compose.onNodeWithText(text(R.string.lab_analysis_cancel, language)).performScrollTo().performClick()
+                compose.onNodeWithText(text(R.string.settings_cancel, language)).performScrollTo().performClick()
                 compose.onNodeWithText(text(R.string.lab_analysis_commitments, language), useUnmergedTree = true).performClick()
                 screen("$language-${if (isDark) "dark" else "light"}-commitments")
                 compose.onNodeWithText(text(R.string.lab_analysis_spending_tab, language), useUnmergedTree = true).performClick()
@@ -186,18 +186,18 @@ class AnalyticsJourneyTest {
             compose.onNodeWithTag("lab-analysis-settings").performClick()
             val budget = compose.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("lab-analysis-budget")))
             budget.performTextReplacement("1200")
-            compose.onNodeWithText(text(R.string.lab_analysis_cancel, "en")).performScrollTo().performClick()
+            compose.onNodeWithText(text(R.string.settings_cancel, "en")).performScrollTo().performClick()
             assertNull(workflow.state.value.preferences.budget)
             compose.onNodeWithTag("lab-analysis-settings").performClick()
             compose.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("lab-analysis-budget"))).performTextReplacement("1200")
-            compose.onNodeWithText(text(R.string.lab_analysis_save, "en")).performScrollTo().performClick()
+            compose.onNodeWithText(text(R.string.settings_save, "en")).performScrollTo().performClick()
             awaitAnalysis(workflow) { it.preferences.budget == 120000L }
             val candidate = workflow.state.value.snapshot!!.candidates.first()
             val originalCommitments = runBlocking { container.storage.commitmentRepository.listAll() }
             compose.onNodeWithText(text(R.string.lab_analysis_commitments, "en"), useUnmergedTree = true).performClick()
             compose.onNodeWithText(text(R.string.lab_analysis_review_candidate, "en")).performScrollTo().performClick()
             screen("en-light-commitment-editor")
-            compose.onNodeWithContentDescription(text(R.string.lab_analysis_back, "en")).performClick()
+            compose.onNodeWithContentDescription(text(R.string.settings_back, "en")).performClick()
             assertEquals(originalCommitments, runBlocking { container.storage.commitmentRepository.listAll() })
             compose.onNodeWithText(text(R.string.lab_analysis_review_candidate, "en")).performScrollTo().performClick()
             compose.onNodeWithText(text(R.string.settings_commitment_save, "en")).performScrollTo().performClick()
@@ -300,15 +300,15 @@ class AnalyticsJourneyTest {
             compose.onNodeWithTag("lab-evidence-settlement").performScrollTo().assertIsDisplayed().performClick()
             assertEquals("settlement", openedTransaction)
             screen("en-light-quality-transactions")
-            compose.onNodeWithContentDescription(text(R.string.lab_analysis_back, "en")).performClick()
+            compose.onNodeWithContentDescription(text(R.string.settings_back, "en")).performClick()
             compose.onNodeWithTag("lab-analysis-settings").performClick()
             compose.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("lab-analysis-budget"))).performTextReplacement("invalid")
-            compose.onNodeWithText(text(R.string.lab_analysis_save, "en")).performScrollTo().performClick()
+            compose.onNodeWithText(text(R.string.settings_save, "en")).performScrollTo().performClick()
             compose.onNodeWithText(text(R.string.lab_analysis_budget_invalid, "en")).performScrollTo().assertIsDisplayed()
             assertNull(workflow.state.value.preferences.budget)
             compose.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("lab-analysis-budget"))).performScrollTo().performTextReplacement("١٢٠٠٫٥٠")
             compose.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("lab-analysis-reminder"))).performScrollTo().performTextReplacement("٣")
-            compose.onNodeWithText(text(R.string.lab_analysis_save, "en")).performScrollTo().performClick()
+            compose.onNodeWithText(text(R.string.settings_save, "en")).performScrollTo().performClick()
             awaitAnalysis(workflow) { it.preferences.budget == 120050L }
             runBlocking { workflow.updatePreferences(workflow.state.value.preferences.copy(budget = 1)); workflow.refresh() }
             awaitAnalysis(workflow) { it.alerts.any { alert -> alert.kind == "ACTUAL" } }
@@ -373,7 +373,7 @@ class AnalyticsJourneyTest {
                 }
                 ids.forEach { compose.onNodeWithTag("lab-evidence-$it").assertExists() }
             }
-            fun back() { compose.onNodeWithContentDescription(text(R.string.lab_analysis_back, "en")).performClick() }
+            fun back() { compose.onNodeWithContentDescription(text(R.string.settings_back, "en")).performClick() }
             compose.onNodeWithTag("analysis-quality-entry").assertDoesNotExist()
             compose.onNodeWithTag("analysis-expand-insights").assertDoesNotExist()
             compose.onNodeWithText("Show comparison transactions").assertDoesNotExist()
@@ -464,7 +464,7 @@ class AnalyticsJourneyTest {
             compose.waitUntil(30_000) { compose.onAllNodesWithTag("lab-evidence-today-spend").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("lab-evidence-today-spend").performScrollTo().performClick()
             assertEquals("today-spend", opened)
-            compose.onNodeWithContentDescription(text(R.string.lab_analysis_back, "en")).performClick()
+            compose.onNodeWithContentDescription(text(R.string.settings_back, "en")).performClick()
             compose.onNodeWithTag("analysis-open-review").performScrollTo().performClick()
             compose.onNodeWithText(text(R.string.lab_analysis_quality_permission_action, "en")).performScrollTo().performClick()
             compose.onNodeWithText(text(R.string.lab_analysis_quality_retry_action, "en")).performScrollTo().performClick()
@@ -624,7 +624,7 @@ class AnalyticsJourneyTest {
                 assertEquals("observed-0", opened)
                 compose.onNodeWithTag("lab-evidence-observed-6").performScrollTo().assertIsDisplayed()
                 screen("$locale-${if (isDark) "dark" else "light"}-personal-spending-evidence")
-                compose.onNodeWithContentDescription(text(R.string.lab_analysis_back, locale)).performClick()
+                compose.onNodeWithContentDescription(text(R.string.settings_back, locale)).performClick()
                 compose.onNodeWithTag("analysis-tab-1").performClick()
                 compose.onNodeWithTag("guidance-popup").assertDoesNotExist()
                 compose.onNodeWithText(text(R.string.personal_forecast_qualification, locale), substring = true).assertDoesNotExist()
@@ -665,7 +665,7 @@ class AnalyticsJourneyTest {
                 compose.onNodeWithTag("spending-observation-chart-observed-0").performScrollTo().performClick()
                 compose.onNodeWithText(text(R.string.lab_analysis_transaction_missing, "en")).assertDoesNotExist()
                 compose.onNodeWithTag("analysis-transactions").assertExists()
-                compose.onNodeWithContentDescription(text(R.string.lab_analysis_back, "en")).performClick()
+                compose.onNodeWithContentDescription(text(R.string.settings_back, "en")).performClick()
                 assertTrue(workflow.state.value.updating)
             } finally {
                 release.complete(Unit)

@@ -49,7 +49,7 @@ internal fun PatternApprovalAccounts(accounts: List<PatternAccountOption>, selec
     var confirmed by rememberSaveable { mutableStateOf(false) }
     var priorAccountId by rememberSaveable { mutableStateOf<String?>(null) }
     val addLabel = stringResource(R.string.pattern_approval_add_account)
-    val cancelLabel = stringResource(R.string.pattern_approval_cancel_account)
+    val cancelLabel = stringResource(R.string.settings_cancel)
     val numberLabel = stringResource(R.string.pattern_financial_account_last4)
     val ownedLabel = stringResource(R.string.pattern_financial_account_owned)
     val confirmLabel = stringResource(R.string.pattern_financial_confirm_account)

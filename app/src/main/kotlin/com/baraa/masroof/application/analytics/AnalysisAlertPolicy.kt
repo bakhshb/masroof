@@ -8,6 +8,14 @@ internal object AnalysisAlertPolicy {
     fun mayGoOut(kind: String, snapshot: AnalysisSnapshot): Boolean =
         snapshot.quality.reasons.none { it == "IMPORT_PENDING" || it == "IMPORT_RUNNING" } &&
             (kind == "DUE" || kind == "PAYMENT" || !snapshot.quality.blocked)
+    /** Where the period stands against the purchase limit; the forecast tab and the alerts read the same answer. */
+    fun budgetStatus(snapshot: AnalysisSnapshot, budget: Long?): String = when {
+        budget == null -> "NONE"
+        snapshot.actual > budget -> "ACTUAL"
+        snapshot.budgetLower != null && snapshot.budgetLower > budget -> "EXPECTED"
+        snapshot.actual.toDouble() >= budget * .8 || (snapshot.total ?: 0) >= budget -> "NEAR"
+        else -> "WITHIN"
+    }
     fun eligibleForPhone(row: AnalysisAlertRow, snapshot: AnalysisSnapshot, prefs: AnalysisPreferencesRow, now: Long): Boolean =
         prefs.phone && mayGoOut(row.kind, snapshot) && !row.resolved && row.confirmed && !row.read && row.lastNotified == 0L &&
             row.snoozedUntil <= now && row.sourceHash == snapshot.sourceHash && now - snapshot.issuedAt in 0..(6 * 3600_000L) &&
@@ -24,10 +32,11 @@ internal object AnalysisAlertPolicy {
                 observedAt = now, confirmed = confirmed || (kind == "BUDGET" && continuous && now - old.firstSeen >= 6 * 3600_000L),
                 resolved = false, sourceHash = snapshot.sourceHash, evidenceId = evidence)
         }
-        if (mayGoOut("ACTUAL", snapshot)) prefs.budget?.takeIf { prefs.budgetAlerts && snapshot.actual > it }?.let {
+        val status = budgetStatus(snapshot, prefs.budget)
+        if (mayGoOut("ACTUAL", snapshot)) prefs.budget?.takeIf { prefs.budgetAlerts && status == "ACTUAL" }?.let {
             add("budget-actual:${snapshot.periodStart}:$it", "ACTUAL", "", snapshot.actual, true)
         }
-        if (mayGoOut("BUDGET", snapshot)) prefs.budget?.takeIf { prefs.budgetAlerts && (snapshot.budgetLower ?: snapshot.lower) != null && (snapshot.budgetLower ?: snapshot.lower)!! > it && snapshot.actual <= it }?.let {
+        if (mayGoOut("BUDGET", snapshot)) prefs.budget?.takeIf { prefs.budgetAlerts && status == "EXPECTED" }?.let {
             add("budget:${snapshot.periodStart}:$it", "BUDGET", "", snapshot.total!!, false)
         }
         if (prefs.dueAlerts && mayGoOut("DUE", snapshot)) snapshot.dues.filter { it.confirmed && it.day != null && it.day in today..(today + prefs.reminderDays) }

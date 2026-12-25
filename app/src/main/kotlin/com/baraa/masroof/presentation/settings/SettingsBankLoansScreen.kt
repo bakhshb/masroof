@@ -1,11 +1,6 @@
 
 package com.baraa.masroof.presentation.settings
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import com.baraa.masroof.presentation.common.MasroofText as Text
@@ -21,7 +16,6 @@ import com.baraa.masroof.domain.model.LoanType
 import com.baraa.masroof.domain.model.OwnershipStatus
 import com.baraa.masroof.presentation.common.OwnershipInlinePrompt
 import com.baraa.masroof.presentation.common.MasroofIcons
-import com.baraa.masroof.presentation.common.MasroofSecondaryScaffold
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,103 +50,92 @@ fun SettingsBankLoansScreen(
         )
     }
 
-    MasroofSecondaryScaffold(
-        title = stringResource(R.string.reference_manage_loans),
-        onBack = onBack,
-        backContentDescription = stringResource(R.string.settings_back),
-    ) { contentModifier ->
-        Column(
-            modifier = contentModifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(SettingsSpacing.sectionGap),
-        ) {
-            SettingsScreenHeader(
-                bank = bank,
-                hint = stringResource(R.string.settings_loans_hint),
-                onOpenBank = onOpenBank,
+    SettingsScrollScreen(stringResource(R.string.reference_manage_loans), onBack) {
+        SettingsScreenHeader(
+            bank = bank,
+            hint = stringResource(R.string.settings_loans_hint),
+            onOpenBank = onOpenBank,
+        )
+        SettingsRegistryTabs(referenceTab) { referenceTab = it }
+
+
+        if (bankLoans.isEmpty()) {
+            Text(
+                stringResource(R.string.settings_loans_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            SettingsRegistryTabs(referenceTab) { referenceTab = it }
+        }
 
-
-            if (bankLoans.isEmpty()) {
-                Text(
-                    stringResource(R.string.settings_loans_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+        if (referenceTab == "unconfirmed" && unregisteredLoans.isNotEmpty()) {
+            SettingsGroupTitle(stringResource(R.string.settings_loans_unregistered))
+            unregisteredLoans.forEach { loan ->
+                SettingsRegistryItemCard(
+                    icon = MasroofIcons.moneyMovement,
+                    accent = com.baraa.masroof.presentation.common.MasroofCardAccent.Liability,
+                    bank = loan.bank,
+                    title = loanDisplayLabel(loan),
+                    showBankLabel = false,
+                    headerAction = {
+                        SettingsDeleteOnlyMenu(loanDisplayLabel(loan), !state.updating) {
+                            deleteActions.onRequest(StopTrackingTarget.Loan(loan))
+                        }
+                    },
+                    footer = {
+                        OwnershipInlinePrompt(
+                            enabled = !state.updating,
+                            titleRes = R.string.settings_loans_unregistered,
+                            confirmRes = R.string.onboarding_is_mine_account,
+                            onConfirmOwned = { onConfirmOwned(loan) },
+                            onMarkExternal = { onMarkExternal(loan) },
+                        )
+                    },
                 )
             }
-
-            if (referenceTab == "unconfirmed" && unregisteredLoans.isNotEmpty()) {
-                SettingsGroupTitle(stringResource(R.string.settings_loans_unregistered))
-                unregisteredLoans.forEach { loan ->
-                    SettingsRegistryItemCard(
-                        icon = MasroofIcons.moneyMovement,
-                        accent = com.baraa.masroof.presentation.common.MasroofCardAccent.Liability,
-                        bank = loan.bank,
-                        title = loanDisplayLabel(loan),
-                        showBankLabel = false,
-                        headerAction = {
-                            SettingsDeleteOnlyMenu(loanDisplayLabel(loan), !state.updating) {
-                                deleteActions.onRequest(StopTrackingTarget.Loan(loan))
-                            }
-                        },
-                        footer = {
-                            OwnershipInlinePrompt(
-                                enabled = !state.updating,
-                                titleRes = R.string.settings_loans_unregistered,
-                                confirmRes = R.string.onboarding_is_mine_account,
-                                onConfirmOwned = { onConfirmOwned(loan) },
-                                onMarkExternal = { onMarkExternal(loan) },
-                            )
-                        },
-                    )
-                }
-            }
-
-            if (referenceTab == "followed" && followedLoans.isNotEmpty()) {
-
-                followedLoans.forEach { loan ->
-                    SettingsRegistryItemCard(
-                        icon = MasroofIcons.moneyMovement,
-                        accent = com.baraa.masroof.presentation.common.MasroofCardAccent.Liability,
-                        bank = loan.bank,
-                        title = loanDisplayLabel(loan),
-                        showBankLabel = false,
-                        headerAction = {
-                            SettingsRegistryMoreMenu(stringResource(R.string.settings_item_more_actions, loanDisplayLabel(loan)),
-                                !state.updating, listOf(
-                                    SettingsRowAction(stringResource(R.string.reference_stop_tracking), "registry-stop-tracking-action") {
-                                        onRequestStopTracking(loan)
-                                    },
-                                    SettingsRowAction(stringResource(R.string.registry_delete), "registry-delete-action", danger = true) {
-                                        deleteActions.onRequest(StopTrackingTarget.Loan(loan))
-                                    },
-                                ))
-                        },
-                    )
-                }
-            }
-
-            if (referenceTab == "stopped" && stoppedLoans.isNotEmpty()) {
-                stoppedLoans.forEach { loan ->
-                    SettingsRegistryItemCard(
-                        icon = MasroofIcons.moneyMovement,
-                        accent = com.baraa.masroof.presentation.common.MasroofCardAccent.Liability,
-                        bank = loan.bank,
-                        title = loanDisplayLabel(loan),
-                        showBankLabel = false,
-                        headerAction = {
-                            SettingsStoppedItemMenu(loanDisplayLabel(loan), !state.updating, { onResumeTracking(loan) },
-                                { deleteActions.onRequest(StopTrackingTarget.Loan(loan)) })
-                        },
-                    )
-                }
-            }
-
-            state.error?.let { SettingsUpdateFailedText(it) }
         }
-    }
+
+        if (referenceTab == "followed" && followedLoans.isNotEmpty()) {
+
+            followedLoans.forEach { loan ->
+                SettingsRegistryItemCard(
+                    icon = MasroofIcons.moneyMovement,
+                    accent = com.baraa.masroof.presentation.common.MasroofCardAccent.Liability,
+                    bank = loan.bank,
+                    title = loanDisplayLabel(loan),
+                    showBankLabel = false,
+                    headerAction = {
+                        SettingsRegistryMoreMenu(stringResource(R.string.settings_item_more_actions, loanDisplayLabel(loan)),
+                            !state.updating, listOf(
+                                SettingsRowAction(stringResource(R.string.reference_stop_tracking), "registry-stop-tracking-action") {
+                                    onRequestStopTracking(loan)
+                                },
+                                SettingsRowAction(stringResource(R.string.registry_delete), "registry-delete-action", danger = true) {
+                                    deleteActions.onRequest(StopTrackingTarget.Loan(loan))
+                                },
+                            ))
+                    },
+                )
+            }
+        }
+
+        if (referenceTab == "stopped" && stoppedLoans.isNotEmpty()) {
+            stoppedLoans.forEach { loan ->
+                SettingsRegistryItemCard(
+                    icon = MasroofIcons.moneyMovement,
+                    accent = com.baraa.masroof.presentation.common.MasroofCardAccent.Liability,
+                    bank = loan.bank,
+                    title = loanDisplayLabel(loan),
+                    showBankLabel = false,
+                    headerAction = {
+                        SettingsStoppedItemMenu(loanDisplayLabel(loan), !state.updating, { onResumeTracking(loan) },
+                            { deleteActions.onRequest(StopTrackingTarget.Loan(loan)) })
+                    },
+                )
+            }
+        }
+
+        state.error?.let { SettingsUpdateFailedText(it) }
+}
 }
 
 @Composable

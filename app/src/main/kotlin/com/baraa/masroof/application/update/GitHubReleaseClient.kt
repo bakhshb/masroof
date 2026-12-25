@@ -181,9 +181,7 @@ class GitHubReleaseClient(
         }
     }
 
-    internal fun buildAuthorizedRequestForTest(token: String?): Request.Builder = authorizedRequest(token)
-
-    private fun authorizedRequest(token: String?): Request.Builder {
+    internal fun authorizedRequest(token: String?): Request.Builder {
         val builder =
             Request.Builder()
                 .header("X-GitHub-Api-Version", "2022-11-28")

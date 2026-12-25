@@ -157,7 +157,7 @@ fun MasroofBottomSheet(
                         MasroofOutlinedButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.weight(1f)
                             .heightIn(min = MasroofSpacing.minimumTouchTarget).testTag("sheet-cancel"),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)) {
-                            MasroofText(stringResource(R.string.sheet_cancel))
+                            MasroofText(stringResource(R.string.settings_cancel))
                         }
                         MasroofButton(onClick = onApply, enabled = canApply && !busy,
                             colors = ButtonDefaults.buttonColors(containerColor = MasroofPalette.Primary,

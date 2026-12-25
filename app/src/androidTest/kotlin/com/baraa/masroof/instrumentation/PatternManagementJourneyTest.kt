@@ -136,7 +136,7 @@ class PatternManagementJourneyTest {
             compose.clickAr(R.string.teaching_next)
             capture("edit-fields")
             compose.clickAr(R.string.pattern_preview)
-            compose.clickAr(R.string.pattern_save)
+            compose.clickAr(R.string.settings_save)
             compose.waitUntil(10_000) { store.load().banks.single().currentPatterns.single { it.id == pattern.id }.revision == 3 }
             val versions = store.load().banks.single().patterns.filter { it.id == pattern.id }
             assertEquals(listOf(1, 2, 3), versions.map { it.revision })
@@ -162,7 +162,7 @@ class PatternManagementJourneyTest {
             compose.waitUntil(10_000) { runCatching { compose.onNodeWithText(compose.ar(R.string.teaching_next)).assertIsEnabled() }.isSuccess }
             compose.clickAr(R.string.teaching_next)
             compose.clickAr(R.string.pattern_preview)
-            compose.clickAr(R.string.pattern_save)
+            compose.clickAr(R.string.settings_save)
             compose.waitUntil(10_000) { store.load().banks.single().currentPatterns.single { it.id == pattern.id }.revision == pattern.revision + 1 }
             assertEquals(patternsBefore.map { it.id }.sorted(), store.load().banks.single().currentPatterns.map { it.id }.sorted())
         }

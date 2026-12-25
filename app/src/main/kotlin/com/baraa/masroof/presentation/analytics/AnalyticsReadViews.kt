@@ -81,14 +81,17 @@ import java.time.ZoneId
     var expanded by rememberSaveable(reason) { mutableStateOf(!collapsible) }
     var visible by rememberSaveable(reason) { mutableIntStateOf(20) }
     var retry by remember { mutableIntStateOf(0) }
-    var rows by remember { mutableStateOf<List<AnalysisEvidence>?>(null) }
+    // Reopening, or coming back from a transaction drawn over this screen, reads again; the old rows stay until it has.
+    val covered by AnalyticsNavigation.covered.collectAsState()
+    val opening = remember(ids, source, expanded, covered) { Any() }
+    var page by remember(ids, source) { mutableStateOf<EvidencePage?>(null) }
+    val rows = page?.rows
     var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(expanded, ids, source, visible, retry) {
-        if (!expanded) return@LaunchedEffect
-        rows = null; failed = false
+    LaunchedEffect(opening, visible, retry) {
+        if (!expanded || covered) return@LaunchedEffect
+        failed = false
         try {
-            val sorted = workflow.sortEvidenceIds(ids)
-            rows = sorted.take(visible).chunked(20).flatMap { workflow.evidence(it) }
+            page = evidencePage(page, opening, ids, visible, workflow::sortEvidenceIds, workflow::evidence)
         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
         catch (_: Exception) { failed = true }
     }
@@ -115,7 +118,10 @@ import java.time.ZoneId
                     }
                 }
             }
-            if (rows != null && visible < ids.size) MasroofTextButton(onClick = { visible += 20 }) { Text(stringResource(R.string.lab_analysis_more)) }
+            rows?.let { loaded ->
+                if (visible < ids.size && loaded.size >= visible) MasroofTextButton(onClick = { visible += 20 }) { Text(stringResource(R.string.lab_analysis_more)) }
+                else if (loaded.size < minOf(visible, ids.distinct().size) && !failed) CircularProgressIndicator()
+            }
         }
     }
 }
@@ -197,7 +203,7 @@ import java.time.ZoneId
 @Composable fun AnalysisEvidenceDetailFallback(loading: Boolean, onBack: () -> Unit) {
     MasroofScreenBackground {
         MasroofSecondaryScaffold(stringResource(R.string.transaction_detail_title), onBack,
-            stringResource(R.string.lab_analysis_back)) { modifier ->
+            stringResource(R.string.settings_back)) { modifier ->
             Column(modifier) {
                 if (loading) CircularProgressIndicator() else Text(stringResource(R.string.lab_analysis_transaction_missing))
             }

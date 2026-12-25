@@ -17,7 +17,6 @@
     <string name="lab_analysis_ready">Forecast ready</string>
     <string name="lab_analysis_forecast_hint">Uses your past purchase patterns and the remaining salary-period days. The total combines everything spent so far with the estimated remaining purchases and cash, plus registered commitments paid by transfer that are still due. Other future transfers and refunds are not assumed.</string>
     <string name="lab_analysis_updated">Last result: %1$s</string>
-    <string name="lab_analysis_back">Back</string>
     <string name="lab_analysis_settings">Purchase limit and alerts</string>
     <string name="lab_analysis_commitments">Commitments</string>
     <string name="lab_analysis_commitments_hint">Registered dues are confirmed. Detected payments are separate estimates, are not added to the purchase forecast, and create no commitment until you save.</string>
@@ -61,8 +60,6 @@
     <string name="lab_analysis_phone">Show analysis notifications on your phone</string>
     <string name="lab_analysis_shadow">Predicted limit notifications start after seven silent monitoring days and two fresh results at least six hours apart. In-app results are available now.</string>
     <string name="lab_analysis_permission_denied">Phone permission was denied. In-app alerts remain available.</string>
-    <string name="lab_analysis_save">Save</string>
-    <string name="lab_analysis_cancel">Cancel</string>
     <string name="lab_analysis_close">Close</string>
     <string name="lab_analysis_save_failed">Could not save. Check the source transaction and retry; duplicate commitments will not be created.</string>
     <string name="lab_analysis_current_period">Current period</string>

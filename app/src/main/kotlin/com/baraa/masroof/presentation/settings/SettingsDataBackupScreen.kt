@@ -2,11 +2,8 @@ package com.baraa.masroof.presentation.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -24,7 +21,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.baraa.masroof.R
 import com.baraa.masroof.presentation.common.MasroofIcons
-import com.baraa.masroof.presentation.common.MasroofSecondaryScaffold
 
 enum class BackupPage { Hub, Export, Restore, Tools }
 
@@ -118,7 +114,7 @@ fun SettingsDataBackupScreen(
             },
         )
     }
-    MasroofSecondaryScaffold(
+    SettingsScrollScreen(
         title = stringResource(when (page) {
             BackupPage.Hub -> R.string.settings_data_backup_section
             BackupPage.Export -> R.string.reference_export_title
@@ -126,113 +122,105 @@ fun SettingsDataBackupScreen(
             BackupPage.Tools -> R.string.settings_data_tools_title
         }),
         onBack = onBack,
-        backContentDescription = stringResource(R.string.settings_back),
-    ) { contentModifier ->
-        Column(
-            modifier = contentModifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(SettingsSpacing.sectionGap),
-        ) {
-            if (page == BackupPage.Hub) {
-                com.baraa.masroof.presentation.common.MasroofCard {
-                    com.baraa.masroof.presentation.common.MasroofReferenceNavigationRow(stringResource(R.string.reference_export_title),
-                        stringResource(R.string.settings_export_subtitle), MasroofIcons.export, { onOpenPage(BackupPage.Export) })
-                    com.baraa.masroof.presentation.common.MasroofReferenceNavigationRow(stringResource(R.string.reference_restore_title),
-                        stringResource(R.string.settings_import_subtitle), MasroofIcons.importBackup, { onOpenPage(BackupPage.Restore) })
-                }
-                com.baraa.masroof.presentation.common.MasroofCard {
-                    com.baraa.masroof.presentation.common.MasroofReferenceNavigationRow(stringResource(R.string.settings_data_tools_title),
-                        stringResource(R.string.settings_data_tools_hint), MasroofIcons.sms, { onOpenPage(BackupPage.Tools) })
-                }
-                return@Column
-            }
-            if (page == BackupPage.Tools) {
-                com.baraa.masroof.presentation.common.MasroofCard {
-                    Text(stringResource(R.string.settings_data_tools_title), style = MaterialTheme.typography.titleMedium)
-                    Column(verticalArrangement = Arrangement.spacedBy(SettingsSpacing.sectionGap)) {
-                        com.baraa.masroof.presentation.common.MasroofGuidanceLabel(stringResource(R.string.settings_reparse_title),
-                            stringResource(R.string.settings_reparse_stored_hint) + "\n\n" + stringResource(R.string.settings_reparse_stored_example))
-                        com.baraa.masroof.presentation.common.MasroofOutlinedButton(onReparseStored, Modifier.fillMaxWidth(), enabled = !state.reparsingStored && !state.importingSms) {
-                            Text(stringResource(R.string.settings_reparse_title))
-                        }
-                        com.baraa.masroof.presentation.common.MasroofOutlinedButton(onRequestFxRateCorrection, Modifier.fillMaxWidth(),
-                            enabled = state.fxRateCorrectionUpdatable > 0 && !state.fxRateCorrectionRunning && !state.reparsingStored && !state.importingSms) {
-                            Text(stringResource(R.string.settings_fx_rate_correction_title))
-                        }
-                    }
-                }
-            }
-            if (page == BackupPage.Export) {
+    ) {
+        if (page == BackupPage.Hub) {
             com.baraa.masroof.presentation.common.MasroofCard {
-                Text(stringResource(R.string.reference_export_title), style = MaterialTheme.typography.titleMedium)
-            OutlinedTextField(
-                value = state.exportPassphrase,
-                onValueChange = onExportPassphraseChange,
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text(stringResource(R.string.settings_export_passphrase_label)) },
-                trailingIcon = {
-                    com.baraa.masroof.presentation.common.MasroofGuidanceButton(title = stringResource(R.string.settings_export_passphrase_label), message = stringResource(R.string.settings_export_passphrase_hint))
-                },
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                singleLine = true,
-                enabled = !state.exportingBackup && !state.importingBackup,
-            )
-
-            OutlinedTextField(value = exportConfirmation, onValueChange = { exportConfirmation = it },
-                modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.reference_confirm_password)) },
-                visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), singleLine = true)
-            com.baraa.masroof.presentation.common.MasroofButton(
-                onClick = { onRequestExport(); exportConfirmation = "" }, modifier = Modifier.fillMaxWidth(),
-                enabled = !state.exportingBackup && !state.importingBackup && !state.reparsingStored &&
-                    state.exportPassphrase.isNotEmpty() && state.exportPassphrase == exportConfirmation) {
-                Text(stringResource(R.string.reference_choose_save_location))
+                com.baraa.masroof.presentation.common.MasroofReferenceNavigationRow(stringResource(R.string.reference_export_title),
+                    stringResource(R.string.settings_export_subtitle), MasroofIcons.export, { onOpenPage(BackupPage.Export) })
+                com.baraa.masroof.presentation.common.MasroofReferenceNavigationRow(stringResource(R.string.reference_restore_title),
+                    stringResource(R.string.settings_import_subtitle), MasroofIcons.importBackup, { onOpenPage(BackupPage.Restore) })
             }
-
+            com.baraa.masroof.presentation.common.MasroofCard {
+                com.baraa.masroof.presentation.common.MasroofReferenceNavigationRow(stringResource(R.string.settings_data_tools_title),
+                    stringResource(R.string.settings_data_tools_hint), MasroofIcons.sms, { onOpenPage(BackupPage.Tools) })
             }
-            }
-            if (page == BackupPage.Restore) {
-                Text(stringResource(R.string.reference_restore_steps), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                com.baraa.masroof.presentation.common.MasroofCard {
-                    Text(stringResource(R.string.reference_restore_title), style = MaterialTheme.typography.titleMedium)
-                    when {
-                        state.backupVerified -> {
-                            com.baraa.masroof.presentation.common.MasroofBadge(stringResource(R.string.reference_verified_backup),
-                                com.baraa.masroof.presentation.common.MasroofCardAccent.Inflow)
-                            com.baraa.masroof.presentation.common.MasroofButton({ showRestoreConfirm = true }, Modifier.fillMaxWidth()) {
-                                Text(stringResource(R.string.reference_continue_restore))
-                            }
-                        }
-                        state.awaitingImportPassword -> {
-                            OutlinedTextField(state.importPassphrase, onImportPassphraseChange, Modifier.fillMaxWidth(),
-                                label = { Text(stringResource(R.string.settings_import_passphrase_label)) },
-                                visualTransformation = PasswordVisualTransformation(), singleLine = true,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-                            com.baraa.masroof.presentation.common.MasroofButton(onVerifyPendingImport, Modifier.fillMaxWidth(),
-                                enabled = state.importPassphrase.isNotEmpty() && !state.importingBackup) {
-                                Text(stringResource(R.string.reference_verify_backup))
-                            }
-                        }
-                        else -> com.baraa.masroof.presentation.common.MasroofButton(onRequestImport, Modifier.fillMaxWidth(),
-                            enabled = !state.importingBackup) { Text(stringResource(R.string.reference_choose_backup)) }
+            return@SettingsScrollScreen
+        }
+        if (page == BackupPage.Tools) {
+            com.baraa.masroof.presentation.common.MasroofCard {
+                Text(stringResource(R.string.settings_data_tools_title), style = MaterialTheme.typography.titleMedium)
+                Column(verticalArrangement = Arrangement.spacedBy(SettingsSpacing.sectionGap)) {
+                    com.baraa.masroof.presentation.common.MasroofGuidanceLabel(stringResource(R.string.settings_reparse_title),
+                        stringResource(R.string.settings_reparse_stored_hint) + "\n\n" + stringResource(R.string.settings_reparse_stored_example))
+                    com.baraa.masroof.presentation.common.MasroofOutlinedButton(onReparseStored, Modifier.fillMaxWidth(), enabled = !state.reparsingStored && !state.importingSms) {
+                        Text(stringResource(R.string.settings_reparse_title))
                     }
-                    if (state.awaitingImportPassword || state.backupVerified) {
-                        TextButton(onClick = { onCancelPendingImport(); onRequestImport() }, enabled = !state.importingBackup) {
-                            Text(stringResource(R.string.reference_choose_another_backup))
-                        }
+                    com.baraa.masroof.presentation.common.MasroofOutlinedButton(onRequestFxRateCorrection, Modifier.fillMaxWidth(),
+                        enabled = state.fxRateCorrectionUpdatable > 0 && !state.fxRateCorrectionRunning && !state.reparsingStored && !state.importingSms) {
+                        Text(stringResource(R.string.settings_fx_rate_correction_title))
                     }
-                }
-            }
-            if (state.exportingBackup || state.importingBackup) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    CircularProgressIndicator()
                 }
             }
         }
-    }
+        if (page == BackupPage.Export) {
+        com.baraa.masroof.presentation.common.MasroofCard {
+            Text(stringResource(R.string.reference_export_title), style = MaterialTheme.typography.titleMedium)
+        OutlinedTextField(
+            value = state.exportPassphrase,
+            onValueChange = onExportPassphraseChange,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text(stringResource(R.string.settings_export_passphrase_label)) },
+            trailingIcon = {
+                com.baraa.masroof.presentation.common.MasroofGuidanceButton(title = stringResource(R.string.settings_export_passphrase_label), message = stringResource(R.string.settings_export_passphrase_hint))
+            },
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            singleLine = true,
+            enabled = !state.exportingBackup && !state.importingBackup,
+        )
+
+        OutlinedTextField(value = exportConfirmation, onValueChange = { exportConfirmation = it },
+            modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.reference_confirm_password)) },
+            visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), singleLine = true)
+        com.baraa.masroof.presentation.common.MasroofButton(
+            onClick = { onRequestExport(); exportConfirmation = "" }, modifier = Modifier.fillMaxWidth(),
+            enabled = !state.exportingBackup && !state.importingBackup && !state.reparsingStored &&
+                state.exportPassphrase.isNotEmpty() && state.exportPassphrase == exportConfirmation) {
+            Text(stringResource(R.string.reference_choose_save_location))
+        }
+
+        }
+        }
+        if (page == BackupPage.Restore) {
+            Text(stringResource(R.string.reference_restore_steps), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            com.baraa.masroof.presentation.common.MasroofCard {
+                Text(stringResource(R.string.reference_restore_title), style = MaterialTheme.typography.titleMedium)
+                when {
+                    state.backupVerified -> {
+                        com.baraa.masroof.presentation.common.MasroofBadge(stringResource(R.string.reference_verified_backup),
+                            com.baraa.masroof.presentation.common.MasroofCardAccent.Inflow)
+                        com.baraa.masroof.presentation.common.MasroofButton({ showRestoreConfirm = true }, Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.reference_continue_restore))
+                        }
+                    }
+                    state.awaitingImportPassword -> {
+                        OutlinedTextField(state.importPassphrase, onImportPassphraseChange, Modifier.fillMaxWidth(),
+                            label = { Text(stringResource(R.string.settings_import_passphrase_label)) },
+                            visualTransformation = PasswordVisualTransformation(), singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+                        com.baraa.masroof.presentation.common.MasroofButton(onVerifyPendingImport, Modifier.fillMaxWidth(),
+                            enabled = state.importPassphrase.isNotEmpty() && !state.importingBackup) {
+                            Text(stringResource(R.string.reference_verify_backup))
+                        }
+                    }
+                    else -> com.baraa.masroof.presentation.common.MasroofButton(onRequestImport, Modifier.fillMaxWidth(),
+                        enabled = !state.importingBackup) { Text(stringResource(R.string.reference_choose_backup)) }
+                }
+                if (state.awaitingImportPassword || state.backupVerified) {
+                    TextButton(onClick = { onCancelPendingImport(); onRequestImport() }, enabled = !state.importingBackup) {
+                        Text(stringResource(R.string.reference_choose_another_backup))
+                    }
+                }
+            }
+        }
+        if (state.exportingBackup || state.importingBackup) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                CircularProgressIndicator()
+            }
+        }
+}
 }

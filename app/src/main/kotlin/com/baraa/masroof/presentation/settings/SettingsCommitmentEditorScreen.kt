@@ -77,7 +77,7 @@ fun SettingsCommitmentEditorScreen(
                         onDelete()
                     },
                 ) {
-                    Text(stringResource(R.string.settings_commitment_delete))
+                    Text(stringResource(R.string.registry_delete))
                 }
             },
             dismissButton = {

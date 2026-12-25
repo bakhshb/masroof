@@ -169,7 +169,7 @@ class ReplicaSetupJourneyTest {
                 hasContentDescription(text(R.string.notification_center_title))).performClick()
             compose.onNodeWithText(text(R.string.lab_analysis_settings)).performScrollTo().performClick()
             compose.onNodeWithText(text(R.string.lab_analysis_budget_section)).assertIsDisplayed()
-            compose.onNodeWithText(text(R.string.lab_analysis_cancel)).performScrollTo().performClick()
+            compose.onNodeWithText(text(R.string.settings_cancel)).performScrollTo().performClick()
             compose.onAllNodesWithText(text(R.string.notification_center_title)).onFirst().assertIsDisplayed()
             compose.onNodeWithTag("lab-analysis-budget").assertDoesNotExist()
             screenshot("03d-unified-center-after-settings-cancel")

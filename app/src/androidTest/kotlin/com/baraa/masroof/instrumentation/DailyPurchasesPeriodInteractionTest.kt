@@ -94,7 +94,7 @@ class DailyPurchasesPeriodInteractionTest {
             pressDeviceBack(compose)
             compose.onNodeWithTag("purchases-home").assertIsDisplayed()
             compose.runOnIdle { commitments.value = true }
-            compose.onNodeWithContentDescription(context.getString(R.string.dashboard_flow_detail_back)).performClick()
+            compose.onNodeWithContentDescription(context.getString(R.string.settings_back)).performClick()
             compose.onNodeWithTag("purchases-home").assertIsDisplayed()
         }
         compose.runOnIdle { assertEquals(4, previous); assertEquals(4, next); assertEquals(4, customizations) }

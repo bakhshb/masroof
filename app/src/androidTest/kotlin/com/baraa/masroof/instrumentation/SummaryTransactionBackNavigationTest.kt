@@ -100,7 +100,7 @@ class SummaryTransactionBackNavigationTest {
                 compose.waitUntil(10_000) { compose.activity.hasWindowFocus() }
                 pressDeviceBack(compose)
             } else {
-                compose.onNodeWithContentDescription(text(R.string.review_back)).performClick()
+                compose.onNodeWithContentDescription(text(R.string.settings_back)).performClick()
             }
             compose.waitUntil(10_000) { compose.onNode(detailHeading).isDisplayed() }
             compose.onNode(detailHeading).assertIsDisplayed()

@@ -2,12 +2,7 @@
 package com.baraa.masroof.presentation.settings
 
 import com.baraa.masroof.ui.theme.MasroofSpacing
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import com.baraa.masroof.presentation.common.MasroofText as Text
@@ -24,7 +19,6 @@ import com.baraa.masroof.domain.model.AccountType
 import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.presentation.common.OwnershipInlinePrompt
 import com.baraa.masroof.presentation.common.MasroofIcons
-import com.baraa.masroof.presentation.common.MasroofSecondaryScaffold
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,100 +72,89 @@ fun SettingsBankAccountsScreen(
         onSelect = onSelectAccountType,
     )
 
-    MasroofSecondaryScaffold(
-        title = stringResource(R.string.reference_manage_accounts),
-        onBack = onBack,
-        backContentDescription = stringResource(R.string.settings_back),
-    ) { contentModifier ->
-        Column(
-            modifier = contentModifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(SettingsSpacing.sectionGap),
-        ) {
-            onAddManual?.let { action -> com.baraa.masroof.presentation.common.MasroofOutlinedButton(action,
-                enabled = !state.updating, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.settings_add_account_manual))
-            } }
-            SettingsScreenHeader(
-                bank = bank,
-                hint = stringResource(R.string.settings_accounts_hint),
-                onOpenBank = onOpenBank,
+    SettingsScrollScreen(stringResource(R.string.reference_manage_accounts), onBack) {
+        onAddManual?.let { action -> com.baraa.masroof.presentation.common.MasroofOutlinedButton(action,
+            enabled = !state.updating, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.settings_add_account_manual))
+        } }
+        SettingsScreenHeader(
+            bank = bank,
+            hint = stringResource(R.string.settings_accounts_hint),
+            onOpenBank = onOpenBank,
+        )
+        SettingsRegistryTabs(referenceTab) { referenceTab = it }
+
+
+        if (followedAccounts.isEmpty() && unregisteredAccounts.isEmpty() && stoppedAccounts.isEmpty()) {
+            Text(
+                stringResource(R.string.settings_accounts_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            SettingsRegistryTabs(referenceTab) { referenceTab = it }
+        }
 
-
-            if (followedAccounts.isEmpty() && unregisteredAccounts.isEmpty() && stoppedAccounts.isEmpty()) {
-                Text(
-                    stringResource(R.string.settings_accounts_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+        if (referenceTab == "unconfirmed" && unregisteredAccounts.isNotEmpty()) {
+            SettingsGroupTitle(stringResource(R.string.settings_accounts_unregistered))
+            unregisteredAccounts.forEach { account ->
+                SettingsRegistryItemCard(
+                    icon = MasroofIcons.moneyMovement,
+                    bank = account.bank,
+                    title = registryLabel(account),
+                    showBankLabel = false,
+                    headerAction = {
+                        SettingsDeleteOnlyMenu(registryLabel(account), !state.updating) {
+                            deleteActions.onRequest(StopTrackingTarget.Account(account))
+                        }
+                    },
+                    footer = {
+                        OwnershipInlinePrompt(
+                            titleRes = R.string.settings_accounts_unregistered,
+                            confirmRes = R.string.onboarding_is_mine_account,
+                            enabled = !state.updating,
+                            onConfirmOwned = { onConfirmOwned(account) },
+                            onMarkExternal = { onMarkExternal(account) },
+                        )
+                    },
                 )
             }
-
-            if (referenceTab == "unconfirmed" && unregisteredAccounts.isNotEmpty()) {
-                SettingsGroupTitle(stringResource(R.string.settings_accounts_unregistered))
-                unregisteredAccounts.forEach { account ->
-                    SettingsRegistryItemCard(
-                        icon = MasroofIcons.moneyMovement,
-                        bank = account.bank,
-                        title = registryLabel(account),
-                        showBankLabel = false,
-                        headerAction = {
-                            SettingsDeleteOnlyMenu(registryLabel(account), !state.updating) {
-                                deleteActions.onRequest(StopTrackingTarget.Account(account))
-                            }
-                        },
-                        footer = {
-                            OwnershipInlinePrompt(
-                                titleRes = R.string.settings_accounts_unregistered,
-                                confirmRes = R.string.onboarding_is_mine_account,
-                                enabled = !state.updating,
-                                onConfirmOwned = { onConfirmOwned(account) },
-                                onMarkExternal = { onMarkExternal(account) },
-                            )
-                        },
-                    )
-                }
-            }
-
-            if (referenceTab == "followed" && followedAccounts.isNotEmpty()) {
-
-                val rows = bankTree?.let { tree ->
-                    tree.currentAccountNodes.map { it.account to it.debitCards } +
-                        (tree.savingsAccounts + tree.walletAccounts).map { it to emptyList() }
-                } ?: followedAccounts.map { it to emptyList() }
-                rows.forEach { (account, debitCards) ->
-                    SettingsRegistryAccountRow(
-                        account = account,
-                        debitCards = debitCards,
-                        updating = state.updating,
-                        onRequestStopTracking = onRequestStopTracking,
-                        onRenameAccount = onRenameAccount,
-                        onPickAccountType = onPickAccountType,
-                        onRequestDelete = { deleteActions.onRequest(StopTrackingTarget.Account(it)) },
-                    )
-                }
-            }
-
-            if (referenceTab == "stopped" && stoppedAccounts.isNotEmpty()) {
-                stoppedAccounts.forEach { account ->
-                    SettingsRegistryItemCard(
-                        icon = MasroofIcons.moneyMovement,
-                        bank = account.bank,
-                        title = registryLabel(account),
-                        showBankLabel = false,
-                        headerAction = {
-                            SettingsStoppedItemMenu(registryLabel(account), !state.updating, { onResumeTracking(account) },
-                                { deleteActions.onRequest(StopTrackingTarget.Account(account)) })
-                        },
-                    )
-                }
-            }
-
-            state.error?.let { SettingsUpdateFailedText(it) }
         }
-    }
+
+        if (referenceTab == "followed" && followedAccounts.isNotEmpty()) {
+
+            val rows = bankTree?.let { tree ->
+                tree.currentAccountNodes.map { it.account to it.debitCards } +
+                    (tree.savingsAccounts + tree.walletAccounts).map { it to emptyList() }
+            } ?: followedAccounts.map { it to emptyList() }
+            rows.forEach { (account, debitCards) ->
+                SettingsRegistryAccountRow(
+                    account = account,
+                    debitCards = debitCards,
+                    updating = state.updating,
+                    onRequestStopTracking = onRequestStopTracking,
+                    onRenameAccount = onRenameAccount,
+                    onPickAccountType = onPickAccountType,
+                    onRequestDelete = { deleteActions.onRequest(StopTrackingTarget.Account(it)) },
+                )
+            }
+        }
+
+        if (referenceTab == "stopped" && stoppedAccounts.isNotEmpty()) {
+            stoppedAccounts.forEach { account ->
+                SettingsRegistryItemCard(
+                    icon = MasroofIcons.moneyMovement,
+                    bank = account.bank,
+                    title = registryLabel(account),
+                    showBankLabel = false,
+                    headerAction = {
+                        SettingsStoppedItemMenu(registryLabel(account), !state.updating, { onResumeTracking(account) },
+                            { deleteActions.onRequest(StopTrackingTarget.Account(account)) })
+                    },
+                )
+            }
+        }
+
+        state.error?.let { SettingsUpdateFailedText(it) }
+}
 }
 
 @Composable

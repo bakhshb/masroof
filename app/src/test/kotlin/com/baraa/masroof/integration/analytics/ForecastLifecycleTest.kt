@@ -102,16 +102,7 @@ class ForecastLifecycleTest {
         val workflow=AnalyticsWorkflow(c,context,clock)
         val sidecar=AnalyticsDatabase.open(context)
         val first=origin.minusDays(300)
-        suspend fun seed(from: LocalDate,through: LocalDate) = c.storage.database.withTransaction {
-            var day=from
-            while(!day.isAfter(through)) {
-                val index=day.toEpochDay()-first.toEpochDay()
-                val amount=java.math.BigDecimal.valueOf(1000+index*50,2).toPlainString()
-                c.storage.database.financialTransactionDao().insertTransactionIfAbsent(FinancialTransactionEntity("trend:$day","EXPENSE",amount,"SAR",
-                    day.atTime(10,0).atZone(zone).toInstant().toEpochMilli(),"card:BANK_ALJAZIRA:1234",null,"Test",null,null))
-                day=day.plusDays(1)
-            }
-        }
+        suspend fun seed(from: LocalDate,through: LocalDate) = seedDaily(c,first,from,through)
         // An open gap makes the analysis schedule an inbox re-read from the gap's first day; let the attempt end, so
         // its import gate cannot skip the next refresh.
         suspend fun awaitGapRescan(gap: LocalDate) {
@@ -228,5 +219,106 @@ class ForecastLifecycleTest {
             assertNull(sidecar.analytics().comparisons().single().actual)
             awaitGapRescan(lost)
         } finally { workflow.close();sidecar.close();c.close();androidx.work.testing.WorkManagerTestInitHelper.closeWorkDatabase();context.getDatabasePath("masroof.db").parentFile?.deleteRecursively() }
+    }
+
+    @Test fun theSettingsFormWaitsForTheStoredBudget() = runOffMainThread {
+        withDailyPurchases(purchaseDays = 1, importedDays = 1) {
+            workflow.updatePreferences(com.baraa.masroof.data.analytics.AnalysisPreferencesRow(budget = 500_000))
+            assertFalse(workflow.state.value.preferencesLoaded)
+            workflow.refresh()
+            assertTrue(workflow.state.value.preferencesLoaded)
+            assertEquals(500_000L, workflow.state.value.preferences.budget)
+        }
+    }
+
+    @Test fun coverageStartsAtHisFirstTransactionNotAtTheImportDateHeAskedFor() = runOffMainThread {
+        withDailyPurchases(purchaseDays = 75, importedDays = 300) {
+            workflow.refresh()
+            val quality = workflow.state.value.snapshot!!.quality
+            assertEquals(76, quality.coveredDays)
+            assertEquals(origin.minusDays(75).toEpochDay(), quality.historyFrom)
+        }
+    }
+
+    @Test fun theSavedPairIncludesTheKnownTransferTheShownTotalIncludes() = runOffMainThread {
+        withDailyPurchases(purchaseDays = 300, importedDays = 300) {
+            val due = origin.plusDays(11)
+            for (month in 3L downTo 1L) c.storage.database.financialTransactionDao().insertTransactionIfAbsent(
+                FinancialTransactionEntity("rent:$month","EXTERNAL_TRANSFER_OUT","2500.00","SAR",
+                    due.minusMonths(month).atTime(9,0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),"account:BANK_ALJAZIRA:9999",null,null,"Landlord",null))
+            workflow.refresh()
+            val without = sidecar.analytics().comparisons().single()
+            assertEquals(com.baraa.masroof.application.commitment.CommitmentCreationResult.Success,
+                c.dashboard.dashboardCommitmentsWorkflow.createFromTransaction("rent:1"))
+            sidecar.analytics().clearComparisons()
+            workflow.refresh()
+            val shown = workflow.state.value.snapshot!!
+            val rent = shown.dues.filter { it.name == "Landlord" && it.confirmed }.sumOf { it.amount }
+            assertTrue(rent >= 250_000)
+            val pair = sidecar.analytics().comparisons().single()
+            assertEquals(shown.total, pair.personalTotal)
+            assertEquals(without.baselineTotal + rent, pair.baselineTotal)
+        }
+    }
+
+    @Test fun aComparisonOlderThanTheReadWindowKeepsItsActual() = runOffMainThread {
+        withDailyPurchases(purchaseDays = 75, importedDays = 76) {
+            val old = FinancialPeriodPolicy.periodContaining(origin.minusMonths(14))
+            val start = old.startDate.toEpochDay()
+            sidecar.analytics().comparison(com.baraa.masroof.data.analytics.ForecastComparisonRow("old", start, old.endDateExclusive.toEpochDay(), 1,
+                "a".repeat(64), com.baraa.masroof.analytics.AnalyticsVersion.MODEL, ForecastPerformancePolicy.VERSION, 100, 200,
+                actual = 150, actualSourceHash = "b".repeat(64), evaluatedAt = 1, originDay = start + 7))
+            workflow.refresh()
+            assertEquals(150L, sidecar.analytics().comparisons().single().actual)
+        }
+    }
+
+    @Test fun withoutAPersonalModelAnUnchangedRefreshStoresNothingNew() = runOffMainThread {
+        withDailyPurchases(purchaseDays = 75, importedDays = 76) {
+            workflow.refresh()
+            assertTrue(sidecar.analytics().comparisons().isEmpty())
+            // A second instance, as on the next app start, a minute later.
+            val next = AnalyticsWorkflow(c, context, Clock.offset(clock, Duration.ofMinutes(1)))
+            try { next.refresh() } finally { next.close() }
+            assertEquals(1, sidecar.analytics().snapshots().size)
+        }
+    }
+
+    @Test fun evidenceIdsAreOrderedNewestFirstWithUnknownOnesLast() = runOffMainThread {
+        withDailyPurchases(purchaseDays = 3, importedDays = 3) {
+            val today = "trend:$origin"; val before = "trend:${origin.minusDays(1)}"
+            assertEquals(listOf(today, before, "missing"), workflow.sortEvidenceIds(listOf(before, "missing", today, before)))
+            assertEquals(listOf(before, today), workflow.evidence(listOf(before, today)).map { it.id })
+        }
+    }
+
+    private class DailyWorld(val c: AppContainer, val context: com.baraa.masroof.testsupport.TestStorageContext,
+        val workflow: AnalyticsWorkflow, val sidecar: AnalyticsDatabase, val origin: LocalDate, val clock: Clock)
+    /** Nine days into this salary period, one purchase a day for [purchaseDays] days, an import asked [importedDays] back. */
+    private suspend fun withDailyPurchases(purchaseDays: Long, importedDays: Long, block: suspend DailyWorld.() -> Unit) {
+        shadowOf(ApplicationProvider.getApplicationContext<Application>()).grantPermissions(Manifest.permission.READ_SMS)
+        val context=uniqueStorageContext("analysis-daily")
+        val c=startedContainer(context)
+        val zone=ZoneId.systemDefault()
+        val origin=FinancialPeriodPolicy.periodContaining(LocalDate.now(zone)).startDate.plusDays(9)
+        val clock=MovingClock(origin,zone)
+        val workflow=AnalyticsWorkflow(c,context,clock)
+        val sidecar=AnalyticsDatabase.open(context)
+        try {
+            importedWithOwnedCard(c, origin.minusDays(importedDays))
+            seedDaily(c, origin.minusDays(purchaseDays), origin.minusDays(purchaseDays), origin)
+            DailyWorld(c,context,workflow,sidecar,origin,clock).block()
+        } finally { workflow.close();sidecar.close();c.close();androidx.work.testing.WorkManagerTestInitHelper.closeWorkDatabase();context.getDatabasePath("masroof.db").parentFile?.deleteRecursively() }
+    }
+    /** A purchase on each day of [from]..[through], a little larger each day since [first]. */
+    private suspend fun seedDaily(c: AppContainer, first: LocalDate, from: LocalDate, through: LocalDate) = c.storage.database.withTransaction {
+        var day=from
+        while(!day.isAfter(through)) {
+            val index=day.toEpochDay()-first.toEpochDay()
+            val amount=java.math.BigDecimal.valueOf(1000+index*50,2).toPlainString()
+            c.storage.database.financialTransactionDao().insertTransactionIfAbsent(FinancialTransactionEntity("trend:$day","EXPENSE",amount,"SAR",
+                day.atTime(10,0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),"card:BANK_ALJAZIRA:1234",null,"Test",null,null))
+            day=day.plusDays(1)
+        }
     }
 }

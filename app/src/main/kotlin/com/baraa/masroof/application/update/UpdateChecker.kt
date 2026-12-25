@@ -6,16 +6,16 @@ class UpdateChecker(
     fun isUpdateAvailable(manifest: UpdateManifest): Boolean =
         manifest.versionCode > installedVersionCode
 
-    fun evaluate(manifest: UpdateManifest): UpdateAvailability =
+    fun evaluate(manifest: UpdateManifest): UpdateCheckResult =
         if (isUpdateAvailable(manifest)) {
-            UpdateAvailability.Available(manifest)
+            UpdateCheckResult.UpdateAvailable(manifest)
         } else {
-            UpdateAvailability.UpToDate
+            UpdateCheckResult.UpToDate
         }
 }
 
-sealed interface UpdateAvailability {
-    data object UpToDate : UpdateAvailability
+sealed interface UpdateCheckResult {
+    data object UpToDate : UpdateCheckResult
 
-    data class Available(val manifest: UpdateManifest) : UpdateAvailability
+    data class UpdateAvailable(val manifest: UpdateManifest) : UpdateCheckResult
 }

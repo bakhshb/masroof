@@ -13,7 +13,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import com.baraa.masroof.BuildConfig
 import com.baraa.masroof.presentation.common.MasroofText as Text
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -117,9 +116,7 @@ fun SettingsRoute(
     }
 
 
-    CompositionLocalProvider(LocalSettingsBankNames provides state.bankCatalog?.banks.orEmpty().mapNotNull { bank ->
-        bank.displayName?.let { bank.bankId to it }
-    }.toMap()) {
+    ProvideSettingsBankNames(state.bankCatalog) {
     when (val current = destination) {
         SettingsDestination.Hub -> SettingsHubScreen(
             state = state,
@@ -454,8 +451,7 @@ private fun SettingsBankHubLoadingScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (failed) {
-                Text(stringResource(R.string.settings_update_failed), color = MaterialTheme.colorScheme.error)
-                com.baraa.masroof.presentation.common.MasroofOutlinedButton(onRetry) { Text(stringResource(R.string.dashboard_retry)) }
+                SettingsLoadFailed(onRetry)
             } else CircularProgressIndicator()
         }
     }
