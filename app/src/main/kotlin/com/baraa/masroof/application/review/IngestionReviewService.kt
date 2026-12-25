@@ -11,7 +11,8 @@ import com.baraa.masroof.sms.time.InstantClock
  * into a ParsedEvent (an ambiguous or suspected bank route, or a processing
  * failure after RawSms persistence). Older rows may hold other reasons.
  *
- * Keyed by rawSmsId like every other review; RESOLVED rows are never reopened.
+ * Keyed by rawSmsId like every other review; a RESOLVED row is reopened only for a restored
+ * message with no transaction ([ReviewRepository.upsertRequired]).
  * Never parses text or assembles transactions. Reconciliation only
  * auto-resolves these rows once later evidence (e.g. a successful reparse)
  * settles the same RawSms.

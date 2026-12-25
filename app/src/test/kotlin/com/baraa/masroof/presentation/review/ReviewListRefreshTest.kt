@@ -374,6 +374,7 @@ class ReviewListRefreshTest {
                 reviewQueueUpdater = updater,
                 appLogService = NoOpAppLog,
                 processingRecovery = noOpProcessingRecovery(),
+                chooseReviewType = workflow::resolveAsFinancialType,
             ),
             reparseStoredSms = {},
             appLocaleRepository = com.baraa.masroof.testsupport.FakeAppLocaleRepository("en"),

@@ -5,6 +5,7 @@ import com.baraa.masroof.application.logging.AppLogCategories
 import com.baraa.masroof.application.logging.AppLogFormatting
 import com.baraa.masroof.application.logging.AppLog
 import com.baraa.masroof.application.review.ReviewQueueUpdater
+import com.baraa.masroof.application.review.ReviewWorkflowResult
 import kotlinx.coroutines.CancellationException
 import com.baraa.masroof.domain.model.FinancialTransaction
 import com.baraa.masroof.domain.model.FinancialTransactionType
@@ -23,7 +24,7 @@ sealed interface RestoreResult {
 
     data class Rejected(val reason: String) : RestoreResult
 
-    /** Restored as financial but not posted yet: it posts once processing finishes, or its other leg or an ownership answer arrives. */
+    /** Restored as financial but not posted yet: it is back in the review list until a later pass or the user posts it. */
     data object AwaitingReview : RestoreResult
 
     /** Restored and posted, but the chosen type could not be applied; the user can change it on the transaction. */
@@ -43,6 +44,8 @@ class TransactionRestoreService(
     private val appLogService: AppLog,
     private val reviewQueueUpdater: ReviewQueueUpdater,
     private val processingRecovery: ProcessingRecovery,
+    /** The review screen's own type choice, [com.baraa.masroof.application.review.ReviewWorkflowService.resolveAsFinancialType]. */
+    private val chooseReviewType: suspend (reviewId: String, type: FinancialTransactionType) -> ReviewWorkflowResult,
 ) {
     suspend fun restore(
         rawSmsId: String,
@@ -71,8 +74,10 @@ class TransactionRestoreService(
         if (completeReport == null) retainRetry(rawSmsId, report?.summary?.failed ?: 1, ReconciliationCompletionPolicy.STAGE_RECONCILIATION)
         val tx = financialTransactionRepository.findByRawSmsId(rawSmsId)
         if (tx == null) {
-            // Retrying, pending match and needs-review are not failures: a later pass posts it.
-            if (completeReport == null || completeReport.reviewCandidates.any { it.rawSmsId == rawSmsId }) return RestoreResult.AwaitingReview
+            // Retrying, pending match and needs-review are not failures: it waits in review.
+            if (completeReport == null || completeReport.reviewCandidates.any { it.rawSmsId == rawSmsId }) {
+                return waitInReview(review, report, newType)
+            }
             val rollbackReason = rollbackToIgnored(review.id, rawSmsId)
             return RestoreResult.Rejected(rollbackReason ?: "reconcile_failed")
         }
@@ -101,6 +106,26 @@ class TransactionRestoreService(
                 RestoreResult.TypeNotChanged(tx)
             }
         }
+    }
+
+    /** Puts the unposted message back in the review list, then posts it with [newType] if that choice can. */
+    private suspend fun waitInReview(review: ReviewItem, report: ReconciliationReport?, newType: FinancialTransactionType?): RestoreResult {
+        try {
+            report?.let { reviewQueueUpdater.applyReport(it) }
+            // A pass that failed names no reason for it: it waits with the ones it had until the retry.
+            if (report?.reviewCandidates.orEmpty().none { it.rawSmsId == review.rawSmsId }) {
+                reviewRepository.upsertRequired(review.rawSmsId, review.kind, review.reasons, clock.now())
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            retainRetry(review.rawSmsId, failureCount = 1, stage = ReconciliationCompletionPolicy.STAGE_REVIEW_UPDATE)
+            throw e
+        }
+        val chosen = newType?.let { chooseReviewType(review.id, it) } as? ReviewWorkflowResult.Success
+        val posted = chosen?.transaction ?: return RestoreResult.AwaitingReview
+        logRestore(review.rawSmsId, posted.id, newType)
+        return RestoreResult.Success(posted)
     }
 
     private suspend fun retainRetry(rawSmsId: String, failureCount: Int, stage: String) {

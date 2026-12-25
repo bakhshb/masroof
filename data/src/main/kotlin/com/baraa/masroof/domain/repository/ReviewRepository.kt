@@ -33,7 +33,8 @@ interface ReviewRepository {
 
     /**
      * Create or refresh a REQUIRED review for [rawSmsId].
-     * Preserves [ReviewItem.createdAt] when the row already exists.
+     * Preserves [ReviewItem.createdAt] when the row already exists. A resolved row stays resolved, except
+     * the row of a message the user restored that no transaction links: it is REQUIRED again.
      */
     suspend fun upsertRequired(
         rawSmsId: String,

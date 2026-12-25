@@ -77,6 +77,7 @@ internal object SettingsViewModelTestSupport {
             reviewQueueUpdater = reviewQueueUpdater,
             appLogService = NoOpAppLog,
             processingRecovery = noOpProcessingRecovery(),
+            chooseReviewType = { _, _ -> error("no type is chosen in review here") },
         )
     }
 

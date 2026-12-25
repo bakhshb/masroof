@@ -176,6 +176,7 @@ class RestoredMessageReviewTest : ReconciliationTestFixture() {
         reviewQueueUpdater = wiring.updater,
         processingRecovery = ProcessingRecovery(retries, reviews, wiring.decisions, IngestionReviewService(reviews, clock), clock,
             NoOpHistoricalBatchRecoveryScheduler),
+        chooseReviewType = wiring.workflow::resolveAsFinancialType,
     )
 
     private fun recovery() = HistoricalDerivedRecovery(

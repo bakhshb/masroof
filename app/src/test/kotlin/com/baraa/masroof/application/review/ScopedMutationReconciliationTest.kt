@@ -111,6 +111,7 @@ class ScopedMutationReconciliationTest {
             reviewQueueUpdater = wiring.updater,
             appLogService = NoOpAppLog,
             processingRecovery = noOpProcessingRecovery(),
+            chooseReviewType = workflow::resolveAsFinancialType,
         )
     }
 

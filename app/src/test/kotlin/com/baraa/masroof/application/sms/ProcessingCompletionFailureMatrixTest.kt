@@ -301,12 +301,14 @@ class ProcessingCompletionFailureMatrixTest {
                 historicalRecoveryScheduler = com.baraa.masroof.testsupport.NoOpHistoricalBatchRecoveryScheduler,
             ),
             appLogService = NoOpAppLog,
+            chooseReviewType = { _, _ -> error("no type is chosen in review here") },
         )
 
         val result = restore.restore(raw.id)
 
         assertEquals(com.baraa.masroof.application.transaction.RestoreResult.AwaitingReview, result)
-        assertEquals(ReviewResolutionKind.USER_FINANCIAL_TYPE, resolutionOf(raw.id))
+        assertTrue(com.baraa.masroof.data.repository.RoomUserDecisionRepository(harness.db).effectiveFor(raw.id).confirmsFinancial)
+        assertEquals(listOf(raw.id), harness.reviewRepo.listRequired().map { it.rawSmsId })
         assertNull(harness.ftRepo.findByRawSmsId(raw.id))
         assertEquals(
             listOf(raw.id),

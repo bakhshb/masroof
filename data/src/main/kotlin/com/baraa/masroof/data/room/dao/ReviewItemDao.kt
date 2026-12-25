@@ -91,19 +91,30 @@ interface ReviewItemDao {
         resolvedTransactionId: String?,
     ): Int
 
+    /** The user restored this message (its latest outcome decision) and no transaction links it. */
+    @Query(
+        "SELECT COALESCE((" + LATEST_OUTCOME_KIND_SQL + "(d.rawSmsId = :rawSmsId OR d.pairedRawSmsId = :rawSmsId)" +
+            " ORDER BY d.sequence DESC LIMIT 1), '') = 'RESTORE'" +
+            " AND NOT EXISTS (SELECT 1 FROM financial_transaction_raw_sms_link l WHERE l.rawSmsId = :rawSmsId)",
+    )
+    suspend fun isRestoredUnposted(rawSmsId: String): Boolean
+
     @Transaction
     suspend fun upsertRequired(entity: ReviewItemEntity): ReviewItemEntity {
         val inserted = insertIfAbsent(entity)
         if (inserted != -1L) {
             return entity
         }
-        val existing = findByRawSmsId(entity.rawSmsId)
+        val stored = findByRawSmsId(entity.rawSmsId)
             ?: getById(entity.id)
             ?: return entity
 
-        // Durable history: never reopen RESOLVED rows from queue refresh.
-        if (existing.status == "RESOLVED") {
-            return existing
+        // Durable history: a RESOLVED row stays, except a restored message nothing was posted for. No list would show it.
+        val existing = when {
+            stored.status != "RESOLVED" -> stored
+            isRestoredUnposted(stored.rawSmsId) ->
+                stored.copy(resolvedAtEpochMillis = null, resolutionKind = null, resolvedTransactionId = null)
+            else -> return stored
         }
 
         if (existing.status == entity.status &&
