@@ -14,6 +14,7 @@ import com.baraa.masroof.domain.model.MessageFamily
 import com.baraa.masroof.domain.model.ProcessingRetryMode
 import com.baraa.masroof.domain.model.ReviewKind
 import com.baraa.masroof.domain.model.ReviewResolutionKind
+import com.baraa.masroof.domain.repository.FinancialTransactionRepository
 import com.baraa.masroof.sms.time.InstantClock
 import com.baraa.masroof.testsupport.NoOpAppLog
 import com.baraa.masroof.testsupport.NoOpHistoricalBatchRecoveryScheduler
@@ -77,6 +78,25 @@ class DecisionDuringPostingTest : ReconciliationTestFixture() {
         assertEquals(FinancialTransactionType.EXPENSE, ftRepo.listAll().single().type)
         val closed = reviews.findByRawSmsId(SMS)
         assertEquals(ReviewResolutionKind.USER_FINANCIAL_TYPE to null, closed?.resolutionKind to closed?.resolvedTransactionId)
+    }
+
+    @Test
+    fun aDismissalThatFindsTheMessagePostedMeanwhile_isRefused() = runBlocking {
+        persistEvent(SMS, event("pe-1", SMS, MessageFamily.PURCHASE, money("50.00"), merchant = "SHOP"))
+        reviews.upsertRequired(SMS, ReviewKind.NEEDS_REVIEW, listOf("needs_review"), clock.now())
+        var posting: (suspend () -> Unit)? = { guarded.reconcileAffectedRawSmsIds(listOf(SMS)) }
+        // The pass commits right after the dismissal read that nothing is posted.
+        val racing = RoomReviewWiring(db, clock, ledger = object : FinancialTransactionRepository by ftRepo {
+            override suspend fun isRawSmsLinked(rawSmsId: String): Boolean =
+                ftRepo.isRawSmsLinked(rawSmsId).also { posting?.also { posting = null }?.invoke() }
+        })
+
+        val dismissed = racing.workflow.resolveAsNonFinancial(ReviewIdFactory.fromRawSmsId(SMS))
+
+        assertTrue(dismissed.toString(), dismissed is ReviewWorkflowResult.Rejected)
+        assertEquals(1, ftRepo.listAll().size)
+        assertTrue(reviews.listIgnored().isEmpty())
+        assertEquals(null, wiring.decisions.effectiveFor(SMS).outcome)
     }
 
     private fun processingRecovery() = ProcessingRecovery(retries, reviews,

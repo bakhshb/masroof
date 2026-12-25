@@ -70,6 +70,7 @@ class RestoredMessageReviewTest : ReconciliationTestFixture() {
         assertEquals(RestoreResult.AwaitingReview, restore().restore(SMS))
         assertWaitsAsUnread()
         assertEquals(UserDecisionKind.RESTORE, wiring.decisions.effectiveFor(SMS).outcome?.kind)
+        assertTrue(retries.listRetryableRawSmsIds().isEmpty())
         wiring.workflow.refreshReviewQueue()
         assertWaitsAsUnread()
 
@@ -95,8 +96,7 @@ class RestoredMessageReviewTest : ReconciliationTestFixture() {
     fun aRestoredMessage_closesWhenALaterPassPostsIt() = runBlocking {
         ignoreUnreadMessage()
         restore().restore(SMS)
-        // A new pattern reads the same message.
-        parsedRepo.save(event("pe-1", SMS, MessageFamily.PURCHASE, money("250.00"), source = mine, merchant = "SHOP"), ParsedEventDetails())
+        saveReadable()
 
         wiring.workflow.refreshReviewQueue()
 
@@ -133,7 +133,7 @@ class RestoredMessageReviewTest : ReconciliationTestFixture() {
     }
 
     @Test
-    fun aRestoreCancelledDuringItsPass_leavesTheMessageInReview() = runBlocking {
+    fun aRestoreCancelledDuringItsPass_leavesTheMessageInReview_andTheRecoveryPassFinishesIt() = runBlocking {
         ignoreUnreadMessage()
         val restoring = launch(start = CoroutineStart.LAZY) { restore().restore(SMS) }
         duringPass = {
@@ -146,6 +146,11 @@ class RestoredMessageReviewTest : ReconciliationTestFixture() {
         assertTrue(restoring.isCancelled)
         assertEquals(UserDecisionKind.RESTORE, wiring.decisions.effectiveFor(SMS).outcome?.kind)
         assertWaitsAsUnread()
+        duringPass = {}
+        saveReadable()
+        recovery().recoverPending()
+        assertClosedByItsTransaction(FinancialTransactionType.EXPENSE)
+        assertTrue(retries.listRetryableRawSmsIds().isEmpty())
     }
 
     @Test
@@ -192,6 +197,11 @@ class RestoredMessageReviewTest : ReconciliationTestFixture() {
         persistEvent(SMS, event("pe-1", SMS, MessageFamily.UNKNOWN, amount?.let(::money), source = mine, status = ParseStatus.UNSUPPORTED))
         wiring.workflow.refreshReviewQueue()
         assertTrue(wiring.workflow.resolveAsNonFinancial(reviewId) is ReviewWorkflowResult.Success)
+    }
+
+    /** A new pattern reads the same message. */
+    private suspend fun saveReadable() {
+        parsedRepo.save(event("pe-1", SMS, MessageFamily.PURCHASE, money("250.00"), source = mine, merchant = "SHOP"), ParsedEventDetails())
     }
 
     private suspend fun assertWaitsAsUnread() {
