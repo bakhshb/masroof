@@ -8,6 +8,8 @@ import com.baraa.masroof.application.transaction.ReconciliationCompletionPolicy
 import com.baraa.masroof.application.transaction.ReconciliationIncompleteException
 import com.baraa.masroof.application.transaction.ReconciliationReport
 import com.baraa.masroof.application.transaction.TransactionReconciliationService
+import com.baraa.masroof.application.transaction.confirmRepaidLoan
+import com.baraa.masroof.application.transaction.loanRepaymentEndpoints
 import com.baraa.masroof.application.transaction.manualEndpoints
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -470,11 +472,8 @@ class ReviewWorkflowService(
             FinancialTransactionType.EXTERNAL_TRANSFER_IN,
             FinancialTransactionType.SELF_TRANSFER -> sourceAccountId to destAccountId
 
-            FinancialTransactionType.LOAN_REPAYMENT -> {
-                val loanType = record.details.loanType
-                    ?: return ReviewWorkflowResult.Rejected("loan_type_missing")
-                sourceAccountId to FinancialContainerIdFactory.loanId(event.bank, loanType)
-            }
+            FinancialTransactionType.LOAN_REPAYMENT ->
+                loanRepaymentEndpoints(record, ownershipResolver) { return ReviewWorkflowResult.Rejected(it) }
 
             FinancialTransactionType.ADJUSTMENT ->
                 sourceAccountId to destAccountId
@@ -485,9 +484,8 @@ class ReviewWorkflowService(
 
         return saveSingle(review, record, raw.receivedAt, type, sourceId, destId,
             ReviewResolutionKind.USER_FINANCIAL_TYPE, "Resolved as ${type.name.lowercase()}").also { result ->
-            // Ownership follows a saved repayment only; a rejected write must not confirm the loan.
             if (result is ReviewWorkflowResult.Success && type == FinancialTransactionType.LOAN_REPAYMENT) {
-                record.details.loanType?.let { ownershipConfirmationService.confirmLoanOwnedIfUnknown(LoanReference(event.bank, it)) }
+                ownershipConfirmationService.confirmRepaidLoan(record, appLogService, AppLogCategories.REVIEW)
             }
         }
     }

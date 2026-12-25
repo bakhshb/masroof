@@ -7,6 +7,7 @@ import com.baraa.masroof.application.review.ReviewWorkflowResult
 import com.baraa.masroof.core.money.Currency
 import com.baraa.masroof.core.money.Money
 import com.baraa.masroof.data.repository.RoomFinancialTransactionRepository
+import com.baraa.masroof.data.repository.RoomLoanRegistryRepository
 import com.baraa.masroof.data.repository.RoomParsedEventRepository
 import com.baraa.masroof.data.repository.RoomRawSmsRepository
 import com.baraa.masroof.data.repository.RoomReviewRepository
@@ -18,9 +19,13 @@ import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.domain.model.CardReference
 import com.baraa.masroof.domain.model.FinancialTransaction
 import com.baraa.masroof.domain.model.FinancialTransactionType
+import com.baraa.masroof.domain.model.LoanReference
+import com.baraa.masroof.domain.model.LoanType
 import com.baraa.masroof.domain.model.MessageFamily
+import com.baraa.masroof.domain.model.OwnershipStatus
 import com.baraa.masroof.domain.model.RawSms
 import com.baraa.masroof.domain.model.ReviewKind
+import com.baraa.masroof.domain.repository.LoanRegistryRepository
 import com.baraa.masroof.parsing.model.ParsedEventDetails
 import com.baraa.masroof.sms.hash.SmsBodyHasher
 import com.baraa.masroof.sms.time.InstantClock
@@ -78,6 +83,37 @@ class ManualTransactionTypeTest {
         for ((type, movement) in expected) {
             assertEquals("$type", movement to movement, chosenOnBothScreens(type, source, destination, card))
         }
+    }
+
+    /** Refused on both screens, so nothing is posted and the loan is not marked his. */
+    @Test
+    fun aLoanRepaymentNeedsAnAccountOfHisToTakeTheMoneyFrom() = runBlocking {
+        val loan = LoanReference(Bank.BANK_ALJAZIRA, LoanType.PERSONAL)
+        val details = ParsedEventDetails(loanType = LoanType.PERSONAL)
+        wiring.confirmation.confirmAccountOwned(destination)
+
+        assertEquals("missing_source" to "missing_source",
+            chosenOnBothScreens(FinancialTransactionType.LOAN_REPAYMENT, details = details))
+        assertEquals("source_not_owned" to "source_not_owned",
+            chosenOnBothScreens(FinancialTransactionType.LOAN_REPAYMENT, source, details = details))
+        assertEquals(OwnershipStatus.UNKNOWN, wiring.resolver.resolveLoan(loan))
+
+        val movement = "account:BANK_ALJAZIRA:3002 > loan:BANK_ALJAZIRA:PERSONAL"
+        assertEquals(movement to movement,
+            chosenOnBothScreens(FinancialTransactionType.LOAN_REPAYMENT, destination, details = details))
+        assertEquals(OwnershipStatus.OWNED, wiring.resolver.resolveLoan(loan))
+    }
+
+    @Test
+    fun aSavedLoanRepaymentIsNotReportedAsFailedWhenMarkingTheLoanFails() = runBlocking {
+        val stored = RoomLoanRegistryRepository.from(db)
+        wiring = RoomReviewWiring(db, InstantClock { at }, loans = object : LoanRegistryRepository by stored {
+            override suspend fun setOwnership(reference: LoanReference, status: OwnershipStatus) = error("registry unavailable")
+        })
+        wiring.confirmation.confirmAccountOwned(source)
+        val movement = "account:BANK_ALJAZIRA:3001 > loan:BANK_ALJAZIRA:PERSONAL"
+        assertEquals(movement to movement, chosenOnBothScreens(FinancialTransactionType.LOAN_REPAYMENT, source,
+            details = ParsedEventDetails(loanType = LoanType.PERSONAL)))
     }
 
     /** What each screen stored for [type] (review, then the transaction screen), or the reason it refused. */
