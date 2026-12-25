@@ -42,7 +42,7 @@ object DashboardSpendingTrendsBuilder {
             val key = CardTransactionInvolvementResolver.cardKey(card.bank.id, card.last4)
             val container = FinancialContainerIdFactory.cardId(card.bank, card.last4)
             creditKeys.add(key)
-            if (container in debitCardScope.ownedCreditCardContainerIds) provenCreditKeys.add(key)
+            if (key in debitCardScope.ownedCreditCardKeys) provenCreditKeys.add(key)
             cardRows[key] = transactions.filter { transaction ->
                 key in cards.transactionCardInvolvement[transaction.id].orEmpty() ||
                     transaction.sourceContainerId == container || transaction.destinationContainerId == container

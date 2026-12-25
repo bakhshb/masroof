@@ -84,9 +84,8 @@ object AccountFlowClassifier {
         val records = linkedRecords(tx, context)
         if (records.any { it.details.isCreditCardSms() }) return true
         if (records.any { it.details.isDebitCardSms() }) return false
-        val cards = records.map { record -> record.event.cardRef?.let(FinancialContainerIdFactory::cardId) } +
-            tx.sourceContainerId + tx.destinationContainerId
-        return cards.any { it in scope.cards.ownedCreditCardContainerIds }
+        return CardTransactionInvolvementResolver.cardKeys(tx, context.parsedRecordsById)
+            .any { it in scope.cards.ownedCreditCardKeys }
     }
 
     private fun assignmentsByType(

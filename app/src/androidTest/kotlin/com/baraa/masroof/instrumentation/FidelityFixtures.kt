@@ -71,7 +71,7 @@ internal object FidelityFixtures {
         val accountContext = DashboardProjectionContext(period, period.endDateExclusive.atStartOfDay(zone).toInstant(),
             LocalDate.parse("2026-10-10"), DashboardEvidence.EMPTY, transactions, emptyMap(), 0, registryAccounts,
             setOf(account("3001"), account("5002")), emptyList(), emptyList(),
-            DebitCardScopeFacts(setOf(card("4421")), mapOf(card("4421") to account("3001")), setOf(card("7271"), card("8842"))), java.util.Locale.ENGLISH, zone, Currency.SAR)
+            DebitCardScopeFacts(setOf(card("4421")), mapOf(card("4421") to account("3001")), setOf("${bank.id}:7271", "${bank.id}:8842")), java.util.Locale.ENGLISH, zone, Currency.SAR)
         val snapshot = CreditCardBalanceSnapshot(money("5000"),money("2200"),LocalDate.parse("2026-10-15"),
             Instant.parse("2026-10-02T07:00:00Z"),Instant.parse("2026-10-02T07:00:00Z"))
         val primary = CreditCardDashboardRow(bank,"7271",signed("800"),signed("800"),"2 أكتوبر — 1 نوفمبر",snapshot)

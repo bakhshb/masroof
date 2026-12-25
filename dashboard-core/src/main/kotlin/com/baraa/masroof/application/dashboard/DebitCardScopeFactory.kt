@@ -9,8 +9,8 @@ import com.baraa.masroof.parsing.repository.ParsedEventRecord
 data class DebitCardScopeFacts(
     val ownedDebitCardContainerIds: Set<String> = emptySet(),
     val debitCardLinkedAccountIds: Map<String, String> = emptyMap(),
-    /** Owned cards proven credit: they type a card message that does not name its type. */
-    val ownedCreditCardContainerIds: Set<String> = emptySet(),
+    /** Card keys of owned cards proven credit: they type a card message that does not name its type. */
+    val ownedCreditCardKeys: Set<String> = emptySet(),
 )
 
 object DebitCardScopeFactory {
@@ -34,7 +34,7 @@ object DebitCardScopeFactory {
         return DebitCardScopeFacts(
             ownedDebitCardContainerIds = ownedDebitCardContainerIds,
             debitCardLinkedAccountIds = debitCardLinkedAccountIds,
-            ownedCreditCardContainerIds = ownedCredit.mapTo(mutableSetOf()) { FinancialContainerIdFactory.cardId(it.bank, it.last4) },
+            ownedCreditCardKeys = ownedCredit.mapTo(mutableSetOf()) { CardTransactionInvolvementResolver.cardKey(it.bank.id, it.last4) },
         )
     }
 
