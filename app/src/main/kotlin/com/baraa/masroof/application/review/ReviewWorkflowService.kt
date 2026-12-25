@@ -469,7 +469,9 @@ class ReviewWorkflowService(
         val now = clock.now()
         val decision = UserDecision(review.rawSmsId, UserDecisionKind.NON_FINANCIAL, now)
         val marked = userDecisionRepository.recordWith(decision, { reviewRepository.getById(review.id) }) {
-            reviewRepository.markResolved(
+            // Read again inside the write: a pass may have posted it since the check above.
+            if (financialTransactionRepository.isRawSmsLinked(review.rawSmsId)) null
+            else reviewRepository.markResolved(
                 id = review.id,
                 resolutionKind = ReviewResolutionKind.USER_NON_FINANCIAL,
                 resolvedAt = now,

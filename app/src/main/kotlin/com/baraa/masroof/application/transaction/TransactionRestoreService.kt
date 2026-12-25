@@ -60,14 +60,15 @@ class TransactionRestoreService(
             return RestoreResult.Rejected("not_ignored")
         }
 
-        // From here on the message is in the review list until a transaction links it, whatever stops this pass.
+        // From here on the message is in the review list until a transaction links it, and recovery finishes a cut pass.
         recordOutcome(review.id, rawSmsId, UserDecisionKind.RESTORE) { now ->
-            reviewRepository.reopenIgnored(rawSmsId, now)
+            reviewRepository.reopenIgnored(rawSmsId, now).also { if (it) processingRecovery.markPending(rawSmsId) }
         } ?: return RestoreResult.Rejected("review_clear_failed")
 
         val report = try {
             reconciliation.reconcileAffectedRawSmsIds(listOf(rawSmsId))
         } catch (e: CancellationException) {
+            processingRecovery.scheduleBatchRecovery()
             throw e
         } catch (_: Exception) {
             null
@@ -85,7 +86,9 @@ class TransactionRestoreService(
             // His restore, not the pass, closes the review of the row it posted.
             if (tx != null) reviewRepository.markResolved(review.id, ReviewResolutionKind.USER_FINANCIAL_TYPE, clock.now(), null)
             report?.let { reviewQueueUpdater.applyReport(it) }
+            if (completeReport != null) processingRecovery.clear(listOf(rawSmsId))
         } catch (e: CancellationException) {
+            processingRecovery.scheduleBatchRecovery()
             throw e
         } catch (_: Exception) {
             // The message is posted or in review; only the queue refresh retries. A type change below saves its own user decision.
@@ -136,7 +139,8 @@ class TransactionRestoreService(
             return "rollback_delete_failed"
         }
         recordOutcome(reviewId, rawSmsId, UserDecisionKind.RESTORE_REVERTED) { now ->
-            reviewRepository.markResolved(reviewId, ReviewResolutionKind.USER_NON_FINANCIAL, now, null) != null
+            (reviewRepository.markResolved(reviewId, ReviewResolutionKind.USER_NON_FINANCIAL, now, null) != null)
+                .also { if (it) processingRecovery.clear(listOf(rawSmsId)) }
         } ?: return "rollback_review_failed"
         return null
     }

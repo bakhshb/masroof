@@ -56,6 +56,10 @@ class ProcessingRecovery(
         scheduleBatchRecovery()
     }
 
+    /** The `HISTORICAL_BATCH` row alone, for a write transaction whose own caller runs the pass; [clear] follows it. */
+    suspend fun markPending(rawSmsId: String) =
+        processingRetryRepository.markRequired(rawSmsId, clock.now(), ProcessingRetryMode.HISTORICAL_BATCH)
+
     /**
      * Enqueues the one recovery pass for rows already saved, by [retryLater] or by a parse transaction.
      * Never throws: callers run it in a `finally`, where it would hide the failure that stopped them.
