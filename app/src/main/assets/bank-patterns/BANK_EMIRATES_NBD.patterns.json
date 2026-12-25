@@ -465,12 +465,6 @@
                     "Local",
                     "SARIE"
                   ],
-                  "income.salary": [
-                    "ايداع رواتب",
-                    "إيداع راتب",
-                    "راتب",
-                    "salary"
-                  ],
                   "network.destinationBankRole": [
                     "عبر",
                     "بنك",
