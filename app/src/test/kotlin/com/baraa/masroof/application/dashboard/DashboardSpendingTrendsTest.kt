@@ -304,7 +304,7 @@ class DashboardSpendingTrendsTest {
         val raws = records.associate { it.event.rawSmsId to RawSms(it.event.rawSmsId, "Synthetic", "", it.event.occurredAt!!, null, it.event.id) }
         val input = context(emptyList(), rows).copy(evidence = DashboardEvidence(records, raws), cardRegistry = listOf(labelled, unlabelled),
             debitCardScope = DebitCardScopeFactory.fromRegistry(listOf(labelled, unlabelled), records))
-        val overview = CreditCardOverviewBuilder.build(period, rows, records, raws, input.zoneId, registryCards = input.cardRegistry)
+        val overview = CreditCardOverviewBuilder.build(period, rows, records, raws, input.zoneId, input.today, registryCards = input.cardRegistry)
         val cards = CardsDashboardSection(CreditFacilityOverviewBuilder.build(overview, input.cardRegistry, parsedRecords = records),
             CardTransactionInvolvementResolver.buildIndex(rows, records), emptyMap())
 
@@ -314,6 +314,30 @@ class DashboardSpendingTrendsTest {
         val numbers = cards.creditFacilities.facilities.flatMap { it.allCards }
         assertEquals(charts, numbers.associate { "${it.bank.id}:${it.last4}" to it.salaryPeriodSpendingNet.amount.toPlainString() })
         assertEquals(charts, numbers.associate { "${it.bank.id}:${it.last4}" to it.statementSpendingNet.amount.toPlainString() })
+    }
+
+    @Test
+    fun aCardsSalaryPeriodNumberStopsAtTodayLikeItsChart() {
+        val card = CardRegistryEntry.forTest(bank, "2222", cardType = CardType.CREDIT)
+        val now = transaction("now", "100", FinancialContainerIdFactory.cardId(bank, "2222"))
+        val later = now.copy(id = "later", amount = Money.of("40", Currency.SAR), occurredAt = now.occurredAt.plus(java.time.Duration.ofDays(2)))
+        val base = context(emptyList(), listOf(now, later)).copy(cardRegistry = listOf(card), debitCardScope = DebitCardScopeFactory.fromRegistry(listOf(card)))
+
+        /** The card's chart, its salary-period number, its facility's, and its statement-period number. */
+        fun figures(today: LocalDate): List<String> {
+            val input = base.copy(today = today)
+            val overview = CreditCardOverviewBuilder.build(period, input.transactions, emptyList(), emptyMap(), input.zoneId, input.today,
+                registryCards = input.cardRegistry)
+            val cards = CardsDashboardSection(CreditFacilityOverviewBuilder.build(overview, input.cardRegistry),
+                CardTransactionInvolvementResolver.buildIndex(input.transactions, emptyList()), emptyMap())
+            val chart = DashboardSpendingTrendsBuilder.build(input, AccountsDashboardProjection.build(input), cards).byCard.values.single()
+            val facility = cards.creditFacilities.facilities.single()
+            return listOf(chart.totalSpending, facility.primary.salaryPeriodSpendingNet, facility.facilitySalaryPeriodSpending,
+                facility.primary.statementSpendingNet).map { it.amount.toPlainString() }
+        }
+        assertEquals(listOf("140.00", "140.00", "140.00", "140.00"), figures(date.plusDays(2)))
+        assertEquals(listOf("100.00", "100.00", "100.00", "140.00"), figures(date.plusDays(1)))
+        assertEquals(listOf("0.00", "0.00", "0.00", "140.00"), figures(period.startDate.minusDays(1)))
     }
 
     @Test
@@ -335,7 +359,7 @@ class DashboardSpendingTrendsTest {
             val input = context(listOf(AccountRegistryEntry.forTest(bank, "1111")), listOf(purchase)).copy(
                 evidence = DashboardEvidence(records, raws), cardRegistry = listOf(card),
                 debitCardScope = DebitCardScopeFactory.fromRegistry(listOf(card), records))
-            val overview = CreditCardOverviewBuilder.build(period, input.transactions, records, raws, input.zoneId, registryCards = listOf(card))
+            val overview = CreditCardOverviewBuilder.build(period, input.transactions, records, raws, input.zoneId, input.today, registryCards = listOf(card))
             val cards = CardsDashboardSection(CreditFacilityOverviewBuilder.build(overview, listOf(card), parsedRecords = records),
                 CardTransactionInvolvementResolver.buildIndex(input.transactions, records), emptyMap())
             val accounts = AccountsDashboardProjection.build(input)
