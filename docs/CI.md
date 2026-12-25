@@ -70,4 +70,4 @@ Device tests run the debug build, so a release-only fault needs this manual smok
 2. Finish onboarding with one bank, then send a purchase message: `adb emu sms send AlJazira "<body with \n between lines>"`. The row must appear under Transactions and in the dashboard total.
 3. Settings → data and backup: create an encrypted backup. Then `adb shell pm clear com.baraa.masroof`, open the app, restore that file from the welcome step. The row must be back.
 
-Last run: 2026-11-13, API 36 emulator, passed.
+Last run: 2026-12-25, API 37.0 emulator, passed.
