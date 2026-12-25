@@ -381,12 +381,16 @@ internal fun ReviewDetailScreen(
         onBack = onBack,
         backContentDescription = stringResource(R.string.settings_back),
     ) { contentModifier ->
+        val scroll = rememberScrollState()
+        LaunchedEffect(message) { if (message != null) scroll.animateScrollTo(0) }
         Column(
             modifier = contentModifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(scroll),
             verticalArrangement = Arrangement.spacedBy(MasroofSpacing.sectionGap),
         ) {
+            // Above the values it speaks of, which the action may have changed.
+            message?.let { ReviewMessageRow(it) }
             if (unfamiliar) {
                 Text(stringResource(R.string.teaching_review_title), style = MaterialTheme.typography.titleLarge)
                 Text(stringResource(R.string.teaching_review_pending), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -579,7 +583,6 @@ internal fun ReviewDetailScreen(
                 }
             }
 
-            message?.let { ReviewMessageRow(it) }
             if (error == ReviewError.ACTION_FAILED) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
