@@ -132,7 +132,7 @@ Approval requires a genuine four-digit canonical account; accounts known only by
 partial identifiers need an explicit identity design across core and consumers.
 Each approved template currently selects one account per role. Wider alias and
 card/statement-role authoring still needs coverage. Signed APK upgrade, process-death
-recovery, complete restore/rollback rehearsal and PR/main CI remain release gates.
+recovery, complete restore/rollback rehearsal and main CI remain release gates.
 No user phone has been changed.
 
 The protection transaction covers evidence checks and parse/store only. Live

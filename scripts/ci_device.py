@@ -115,7 +115,7 @@ def bundle():
     if len({paths[key]['certificate'] for key in ['app', 'tests']}) != 1:
         raise ValueError('Application and tests must share the same test signing certificate')
     sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
-    manifest = dict(version=1, testedSha=sha, sourceSha=os.environ.get('PR_HEAD_SHA', sha), config=config,
+    manifest = dict(version=1, testedSha=sha, config=config,
                     suites=suites, shards=partition(suites['primary'], config['shards'], weights), apks=paths)
     print('Estimated case seconds per shard:', [round(sum(weights.get(c, 10) for c in g)) for g in manifest['shards']])
     (BUNDLE / 'manifest.json').write_text(json.dumps(manifest, indent=2)+'\n')
@@ -190,16 +190,30 @@ def adb(*args, check=True, timeout=30):
         raise
 
 
+def cpu_ticks():
+    fields = adb('shell', 'cat', '/proc/stat', check=False).stdout.split('\n', 1)[0].split()[1:]
+    ticks = [int(f) for f in fields]
+    return sum(ticks), ticks[3]  # all, idle; waiting for the disk is still boot work
+
+
 def settle(limit=180, busy=0.5):
     # A fresh image keeps running boot work after sys.boot_completed; an app started under that CPU
     # load can miss Android's startup deadline ("failed to complete startup" ANR) before any test runs.
+    # The load average remembers the boot for minutes after it ends, so two quiet readings of the
+    # processors in a row also count as settled.
     deadline = time.monotonic() + limit
     adb('shell', 'am', 'wait-for-broadcast-idle', check=False, timeout=limit)
+    load = adb('shell', 'cat', '/proc/loadavg', check=False).stdout.split()
     cpus = int(adb('shell', 'nproc', check=False).stdout.strip() or 1)
-    while time.monotonic() < deadline:
-        load = adb('shell', 'cat', '/proc/loadavg', check=False).stdout.split()
-        if not load or float(load[0]) / cpus < busy: return
+    if not load or float(load[0]) / cpus < busy: return
+    total, idle = cpu_ticks()
+    quiet = 0
+    while quiet < 2 and time.monotonic() < deadline:
         time.sleep(5)
+        previous_total, previous_idle = total, idle
+        total, idle = cpu_ticks()
+        used = 1 - (idle - previous_idle) / max(total - previous_total, 1)
+        quiet = quiet + 1 if used < busy else 0
 
 
 def collect(directory):

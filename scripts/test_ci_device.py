@@ -53,6 +53,14 @@ class DeviceProtocolTest(unittest.TestCase):
         self.assertIn('Require complete CI', gate)
         self.assertIn('Require statement reconciliation screenshots', gate)
 
+    def test_pull_requests_run_the_quick_jobs_and_main_runs_every_job(self):
+        jobs = (device.ROOT / '.github/workflows/ci.yml').read_text().split('\njobs:\n', 1)[1]
+        names = device.re.findall(r'^  ([\w-]+):$', jobs, device.re.M)
+        only_main = {name for name in names
+                     if device.re.search(r"^    if: .*github\.event_name == 'push'$",
+                                         device.re.split(r'^  [\w-]+:$', jobs, flags=device.re.M)[names.index(name) + 1], device.re.M)}
+        self.assertEqual({'build-test-apks', 'emulator-app', 'emulator-recovery', 'emulator-lifecycle', 'emulator-smoke'}, only_main)
+
     def test_workflows_use_only_the_java_21_preinstalled_on_runners(self):
         for name, jobs in [('ci.yml', 5), ('release.yml', 1)]:
             workflow = (device.ROOT / '.github/workflows' / name).read_text()
@@ -257,19 +265,25 @@ if any('am instrument' in arg for arg in sys.argv): print('OK (1 test)')
 
     def test_settle_waits_for_boot_load_and_never_blocks_forever(self):
         from types import SimpleNamespace
-        readings = iter(['3.60 2.00 1.00 2/900 77', '1.20 2.00 1.00 1/900 77'])
-        def adb(*args, **_):
-            out = {'/proc/loadavg': lambda: next(readings), 'nproc': lambda: '4'}.get(args[-1], lambda: '')
-            return SimpleNamespace(stdout=out())
-        with patch.object(device, 'adb', side_effect=adb) as calls, patch.object(device.time, 'sleep') as sleep:
-            device.settle()
-        self.assertEqual(('shell', 'am', 'wait-for-broadcast-idle'), calls.call_args_list[0].args)
-        self.assertEqual(1, sleep.call_count)
-        busy = lambda *args, **_: SimpleNamespace(stdout='4' if args[-1] == 'nproc' else '9.00 9.00 9.00 4/900 77')
-        clock = iter(range(0, 1000, 100))
-        with patch.object(device, 'adb', side_effect=busy), patch.object(device.time, 'sleep'), \
-                patch.object(device.time, 'monotonic', side_effect=lambda: next(clock)):
-            device.settle(limit=250)  # returns at the deadline instead of failing the job
+        def device_with(load, stats):
+            stats = iter(stats)
+            out = {'/proc/loadavg': lambda: load, 'nproc': lambda: '4', '/proc/stat': lambda: next(stats)}
+            return lambda *args, **_: SimpleNamespace(stdout=out.get(args[-1], lambda: '')())
+        def settle(load, stats, **limit):
+            clock = iter(range(0, 1000, 10))
+            with patch.object(device, 'adb', side_effect=device_with(load, stats)) as calls, \
+                    patch.object(device.time, 'sleep') as sleep, \
+                    patch.object(device.time, 'monotonic', side_effect=lambda: next(clock)):
+                device.settle(**limit)
+            self.assertEqual(('shell', 'am', 'wait-for-broadcast-idle'), calls.call_args_list[0].args)
+            return sleep.call_count
+        # cpu user nice system idle: each reading adds 100 ticks, so the idle step is the idle percentage.
+        cpu = lambda *idle: [f'cpu {100*n - sum(idle[:n])} 0 0 {sum(idle[:n])} 0 0 0 0\ncpu0 1 1 1 1' for n in range(len(idle) + 1)]
+        self.assertEqual(0, settle('1.20 2.00 1.00 1/900 77', []))
+        # The load average still remembers the boot, but the processors have been quiet twice in a row.
+        self.assertEqual(5, settle('9.00 9.00 9.00 4/900 77', cpu(10, 90, 20, 90, 90)))
+        busy = cpu(*[5] * 60)
+        self.assertLess(settle('9.00 9.00 9.00 4/900 77', busy, limit=100), 12)  # the deadline, not a failed job
 
 
 if __name__ == '__main__': unittest.main()

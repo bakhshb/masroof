@@ -20,12 +20,13 @@ The orchestrator owns the project (owner, 2026-11-13): it reads the code, decide
 2. Implement with its tests, and run them: `./gradlew testDebugUnitTest :bank-engine:test :finance-core:test :ml-assist:test :ledger:test :dashboard-core:test detekt`, unless the task narrows or widens it.
 3. Simplify the code and its tests once, and rerun the tests.
 4. Review for bugs, fix, rerun the tests; repeat until the review finds no real bug. Owner decisions are reported, not looped on.
+5. On the final commit, before the pull request is opened: every test passes here, the device tests too (`python3 scripts/local_device_tests.py run`, then `report` after the push; `docs/CI.md`). Put small changes together in one pull request, so the run happens once.
 
 Finish the whole change, up to an open, reviewed pull request with CI green, before you stop. Don't offer to continue: continue. Never merge on your own: the merge waits for the owner's word (owner, 2026-11-28). Stop only for an ask-first item in this file.
 
 Steps 3 and 4 use `/simplify` and `/code-review` for a large or high-risk change; for a small one, simplify and review directly.
 
-Delivery: each change is built in its own git worktree from the latest `main` and goes to `main` as one pull request (no rebases). It deletes the code, tests, imports, fixtures and string resources it makes obsolete, and updates `AGENTS.md`, `CLAUDE.md` and `docs/` when a rule or module changes. At the end of the PR: one review of the whole PR, then CI green including device tests; the orchestrator stops there, leaves the PR open and reports, with a short recap in plain words for someone who saw none of the work: what changed, what was asked or left open. The merge happens only when the owner says so.
+Delivery: each change is built in its own git worktree from the latest `main` and goes to `main` as one pull request (no rebases). It deletes the code, tests, imports, fixtures and string resources it makes obsolete, and updates `AGENTS.md`, `CLAUDE.md` and `docs/` when a rule or module changes. At the end of the PR: one review of the whole PR, then CI and the `device-tests` status green; the orchestrator stops there, leaves the PR open and reports, with a short recap in plain words for someone who saw none of the work: what changed, what was asked or left open. The merge happens only when the owner says so.
 
 ### Agents
 Agents are used only where splitting the work really helps, and their cost counts. By default the orchestrator does small and medium changes, review fixes and CI fixes itself; hand one to an agent only when splitting saves real time or cost.
@@ -44,7 +45,7 @@ Patterns ship in the app (`app/src/main/assets/bank-patterns/`); ask the owner b
 - The release build shrinks with R8 but keeps names (`-dontobfuscate`): stored worker class names and logged exception names depend on them. A change to R8 rules needs the manual release smoke in `docs/CI.md`.
 - One intake and one app: ask the owner before adding a Lab UI, replica app, parallel intake or `lab`/`beta` source paths. Engine/model refreshes never reparse posted evidence or override human decisions.
 - Never log SMS bodies, account numbers or secrets. Logs carry stage, failure count, masked id and retry state.
-- PRs target `main`. Full tests run in PR/main CI only; `release.yml` only verifies that evidence and builds the APK (`docs/RELEASE.md`), so ask before adding `testDebugUnitTest` or other tests to it.
+- PRs target `main`. The device jobs run in main CI only, after the merge; `release.yml` only verifies that evidence and builds the APK (`docs/RELEASE.md`), so ask before adding `testDebugUnitTest` or other tests to it.
 
 ## Layers
 - `presentation` → `application` → `domain` / `parsing` / `data` / `sms` / `bank`; dependencies point inward. `PackageDependencyRulesTest` enforces it: fix the import first; if a new package really needs a rule change, ask the owner and give the reason. The Gradle module graph (the `project(...)` dependencies) is what forbids a module from using another's packages (a pure module cannot use `android.*` or `:app`, `:ui-kit` sees no project, no cycles); source-reading tests cover what Gradle cannot: packages inside one module, which visible packages a module may use, and the pinned graph in `ModuleBoundaryTest`.
