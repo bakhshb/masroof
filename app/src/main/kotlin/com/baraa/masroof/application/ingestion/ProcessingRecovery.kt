@@ -54,6 +54,11 @@ class ProcessingRecovery(
         val affected = ids.filterNot { decisions.getValue(it).isNonFinancial }
         if (affected.isEmpty()) return
         processingRetryRepository.markRequired(affected, clock.now(), ProcessingRetryMode.HISTORICAL_BATCH)
+        scheduleBatchRecovery()
+    }
+
+    /** Enqueues the one recovery pass for rows already saved, by [retryLater] or by a parse transaction. */
+    fun scheduleBatchRecovery() {
         try {
             historicalRecoveryScheduler.schedule()
         } catch (e: CancellationException) {

@@ -20,6 +20,8 @@ import com.baraa.masroof.domain.model.ParsedEvent
 import com.baraa.masroof.domain.model.RawSms
 import com.baraa.masroof.domain.ownership.OwnershipDiscoveryService
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import java.time.Instant
 
 /**
@@ -50,6 +52,9 @@ sealed interface HistoricalBatchDerivedResult {
  * report with a nonzero failed count is that failure even when nothing was thrown: finish
  * does not return success and does not clear the retry set. Exchange-rate enrichment
  * scheduling stays best-effort.
+ *
+ * A caller that stops before [Batch.finish] ends, on any exception or cancellation, calls
+ * [Batch.recoverIfUnfinished] from its `finally`.
  */
 class HistoricalSmsBatchProcessor(
     private val capture: CaptureBankSmsUseCase,
@@ -77,7 +82,8 @@ class HistoricalSmsBatchProcessor(
         /** Number of ParsedEvents this batch stored and will observe in [finish]. */
         val storedEventCount: Int get() = storedEvents.size
 
-        suspend fun ingest(rawSms: RawSms): SmsIngestionResult {
+        /** Not cancellable: a row captured but not parsed has no retry marker, so no batch recovery would reach it. */
+        suspend fun ingest(rawSms: RawSms): SmsIngestionResult = withContext(NonCancellable) {
             check(!finished) { "Batch already finished" }
             val result = when (val captured = capture.capture(rawSms, logOutcome = false, bankScopes = bankScopes)) {
                 is BankSmsCaptureResult.NotRelevant -> SmsIngestionResult.NotRelevant(reason = captured.reason)
@@ -91,7 +97,7 @@ class HistoricalSmsBatchProcessor(
                     processStored.parseAndStore(captured.rawSms, captured.route, logOutcome = false)
             }
             result.storedEvent(rawSms.receivedAt)?.let(storedEvents::add)
-            return result
+            result
         }
 
         /** Already captured, eligible pending evidence uses the same parser and one batch-derived pass. */
@@ -114,6 +120,11 @@ class HistoricalSmsBatchProcessor(
             finished = true
             scheduleExchangeRates()
             return derived
+        }
+
+        /** Stored rows committed their retry markers with their parse, so a stopped batch only needs the pass enqueued. */
+        fun recoverIfUnfinished() {
+            if (!finished && storedEvents.isNotEmpty()) processingRecovery.scheduleBatchRecovery()
         }
 
         private suspend fun runDerivedPass(): HistoricalBatchDerivedResult {
