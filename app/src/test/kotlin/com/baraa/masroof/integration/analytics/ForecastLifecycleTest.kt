@@ -12,6 +12,7 @@ import com.baraa.masroof.data.room.entity.FinancialTransactionEntity
 import com.baraa.masroof.domain.period.FinancialPeriodPolicy
 import com.baraa.masroof.testsupport.uniqueStorageContext
 import com.baraa.masroof.testsupport.runOffMainThread
+import kotlinx.coroutines.launch
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -36,9 +37,37 @@ class ForecastLifecycleTest {
     @Test fun anExistingDayEightPairIsNotReplacedByTheNewLateOriginPolicy() = runOffMainThread {
         forecastJourney(10, legacyPair = true)
     }
-    private suspend fun forecastJourney(offset: Long, deferForGap: Boolean = false, legacyPair: Boolean = false) {
+    @Test fun aRefreshNeverDropsWhatTheSpendingTabAlreadyShows() = runOffMainThread {
         shadowOf(ApplicationProvider.getApplicationContext<Application>()).grantPermissions(Manifest.permission.READ_SMS)
-        val context=uniqueStorageContext("forecast-lifecycle")
+        val context=uniqueStorageContext("analysis-refresh")
+        val c=startedContainer(context)
+        val zone=ZoneId.systemDefault()
+        // The first refresh falls in the previous salary period, so the second has a settled period to report.
+        val clock=MovingClock(LocalDate.of(2026,9,20),zone)
+        val workflow=AnalyticsWorkflow(c,context,clock)
+        try {
+            val today=LocalDate.of(2026,10,10)
+            importedWithOwnedCard(c, today.minusDays(300))
+            for (index in 0..8) c.storage.database.financialTransactionDao().insertTransactionIfAbsent(FinancialTransactionEntity(
+                "observed-$index","EXPENSE",if(index == 0) "90.00" else "40.00","SAR",
+                today.minusDays(index*7L).atTime(10,0).atZone(zone).toInstant().toEpochMilli(),
+                "card:BANK_ALJAZIRA:1234",null,"Observation merchant",null,null))
+            workflow.refresh()
+            clock.day=today
+            workflow.refresh()
+            val shown=workflow.state.value
+            assertTrue(shown.observations.isNotEmpty() && shown.historyActuals.isNotEmpty() && shown.purchasePeriods.isNotEmpty())
+            val states=java.util.concurrent.CopyOnWriteArrayList<AnalysisUiState>()
+            // Unconfined: the collector runs inside each write, so no state in between is conflated away.
+            val collector=kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined).launch { workflow.state.collect { states += it } }
+            workflow.refresh()
+            collector.cancel()
+            assertTrue(states.size > 1)
+            states.forEach { assertEquals(Triple(shown.observations,shown.historyActuals,shown.purchasePeriods),
+                Triple(it.observations,it.historyActuals,it.purchasePeriods)) }
+        } finally { workflow.close();c.close();androidx.work.testing.WorkManagerTestInitHelper.closeWorkDatabase();context.getDatabasePath("masroof.db").parentFile?.deleteRecursively() }
+    }
+    private suspend fun startedContainer(context: com.baraa.masroof.testsupport.TestStorageContext): AppContainer {
         val c=AppContainer(context)
         // The analysis waits for startup maintenance, which the app runs at launch.
         androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(context, androidx.work.Configuration.Builder()
@@ -46,6 +75,21 @@ class ForecastLifecycleTest {
         c.maintenance.runStartupMaintenance()
         c.maintenance.awaitPostStartupBackgroundWorkForTesting()
         c.stopAnalytics()
+        return c
+    }
+    private suspend fun importedWithOwnedCard(c: AppContainer, from: LocalDate) {
+        c.storage.onboardingPreferencesRepository.setOnboardingStarted(true)
+        c.storage.onboardingPreferencesRepository.setOnboardingCompleted(true)
+        c.storage.onboardingPreferencesRepository.setHistoricalImportStartEpochMillis(from.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli())
+        c.storage.onboardingPreferencesRepository.setHistoricalImportCompleted(true)
+        c.storage.database.cardRegistryDao().insertFacilityIfAbsent("forecast-facility","BANK_ALJAZIRA","1234")
+        c.storage.database.cardRegistryDao().insertIfAbsent(CardRegistryEntity("forecast-card","BANK_ALJAZIRA","1234","OWNED",cardType="CREDIT",
+            cardRole="PRIMARY",creditFacilityId="forecast-facility",firstSeenRawSmsId=null,lastSeenRawSmsId=null))
+    }
+    private suspend fun forecastJourney(offset: Long, deferForGap: Boolean = false, legacyPair: Boolean = false) {
+        shadowOf(ApplicationProvider.getApplicationContext<Application>()).grantPermissions(Manifest.permission.READ_SMS)
+        val context=uniqueStorageContext("forecast-lifecycle")
+        val c=startedContainer(context)
         val zone=ZoneId.systemDefault()
         val period=FinancialPeriodPolicy.periodContaining(LocalDate.now(zone))
         var origin=period.startDate.plusDays(offset)
@@ -78,13 +122,7 @@ class ForecastLifecycleTest {
             }
         }
         try {
-            c.storage.onboardingPreferencesRepository.setOnboardingStarted(true)
-            c.storage.onboardingPreferencesRepository.setOnboardingCompleted(true)
-            c.storage.onboardingPreferencesRepository.setHistoricalImportStartEpochMillis(first.atStartOfDay(zone).toInstant().toEpochMilli())
-            c.storage.onboardingPreferencesRepository.setHistoricalImportCompleted(true)
-            c.storage.database.cardRegistryDao().insertFacilityIfAbsent("forecast-facility","BANK_ALJAZIRA","1234")
-            c.storage.database.cardRegistryDao().insertIfAbsent(CardRegistryEntity("forecast-card","BANK_ALJAZIRA","1234","OWNED",cardType="CREDIT",
-                cardRole="PRIMARY",creditFacilityId="forecast-facility",firstSeenRawSmsId=null,lastSeenRawSmsId=null))
+            importedWithOwnedCard(c, first)
             if (deferForGap) {
                 clock.day=period.startDate.plusDays(6)
                 seed(first,clock.day)

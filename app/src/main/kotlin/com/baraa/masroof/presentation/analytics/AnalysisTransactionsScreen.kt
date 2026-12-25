@@ -30,7 +30,7 @@ import com.baraa.masroof.ui.theme.MasroofSpacing
     MasroofSecondaryScaffold(title, onBack, stringResource(R.string.lab_analysis_back)) { modifier ->
         Column(modifier.testTag("analysis-transactions").verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(MasroofSpacing.sectionGap)) {
-            if (snapshot != null && observation != null && !state.updating && !state.unavailable) {
+            if (snapshot != null && observation != null && !state.unavailable) {
                 MasroofCard {
                     MasroofGuidanceLabel(stringResource(R.string.personal_spending_attention), stringResource(R.string.personal_spending_hint),
                         style = MaterialTheme.typography.titleMedium)
