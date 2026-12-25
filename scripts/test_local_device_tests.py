@@ -1,10 +1,11 @@
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, str(Path(__file__).parent))
 spec = importlib.util.spec_from_file_location('local', Path(__file__).with_name('local_device_tests.py'))
@@ -49,6 +50,32 @@ class LocalDeviceTestsTest(unittest.TestCase):
                               (['scripts/ci_device.py'], True), (['gradle/libs.versions.toml'], True),
                               (['.github/workflows/ci.yml'], True), (['app/src/test/resources/x/README.md'], True), ([], True)]:
             with self.subTest(files): self.assertEqual(needed, local.needs_device(files))
+
+    def test_a_source_file_moved_into_the_documentation_is_still_a_source_change(self):
+        patch.stopall()
+        with tempfile.TemporaryDirectory() as root:
+            def git(*args):
+                return subprocess.run(['git', '-c', 'user.name=t', '-c', 'user.email=t@t', *args], cwd=root, check=True, capture_output=True)
+            git('init', '-q'); (Path(root) / 'app').mkdir(); (Path(root) / 'docs').mkdir()
+            (Path(root) / 'app/A.kt').write_text('class A\n' * 20); git('add', '.'); git('commit', '-qm', 'a')
+            git('update-ref', 'refs/remotes/origin/main', 'HEAD'); git('mv', 'app/A.kt', 'docs/A.md'); git('commit', '-qm', 'b')
+            with patch.object(local, 'ROOT', Path(root)):
+                self.assertTrue(local.needs_device(local.changed_files()))
+
+    def test_a_run_without_the_required_screenshots_is_not_a_pass(self):
+        with patch.object(local, 'call', return_value=0), patch.object(local.device, 'bundle'), \
+                patch.object(local, 'emulator'), patch.object(local, 'lock'), patch.object(local, 'use_sdk'):
+            with self.assertRaises(ValueError): local.run()
+            with patch.object(local, 'call', side_effect=lambda command, **_: (self.result.parent / 'm19-a.png').touch() or 0):
+                local.run()
+        self.assertTrue(json.loads(self.result.read_text())['passed'])
+
+    def test_the_emulator_is_stopped_even_when_adb_hangs(self):
+        process = MagicMock()
+        process.wait.side_effect = [subprocess.TimeoutExpired('emulator', 30), 0]
+        with patch.object(local.device, 'adb', side_effect=subprocess.TimeoutExpired('adb', 30)):
+            local.stop(process)
+        process.kill.assert_called_once()
 
     def test_a_failed_part_is_never_recorded_as_a_pass(self):
         parts = []

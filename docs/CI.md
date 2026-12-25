@@ -4,10 +4,10 @@ Every test passes on the owner's machine before a pull request is opened, so nob
 
 1. On the final, reviewed commit: the Gradle tests of `AGENTS.md`, then `python3 scripts/local_device_tests.py run`. It builds the APKs, boots one fresh emulator with the pinned image and runs every shard and the process-death suite, about 20 minutes. It refuses to start with uncommitted changes, while a build or another emulator runs, or with less than 8 GB of free memory.
 2. Push, open the pull request, then `python3 scripts/local_device_tests.py report`. It sends the `device-tests` status only for a full pass of that exact commit; a change to documentation alone needs no run.
-3. GitHub runs the quick jobs on the pull request. The merge checks are `unit-test`, `static-analysis` and `device-tests`.
+3. GitHub runs the quick jobs on the pull request. The merge checks are `android-version` (the script and workflow contracts), `unit-test`, `static-analysis` and `device-tests`.
 4. After the merge, main runs the full suite again, device jobs included. Nobody waits for it, but read its result: a failure there is fixed before the next release.
 
-While working, run only the device tests of the screens that changed. The smoke aggregate requires metadata/script contracts, the shared APK build, every ordinary device shard, recovery, unit tests and static analysis. Missing, cancelled, skipped or failed dependencies fail the aggregate. Release requires the latest complete successful **main push** CI for the immutable checked-out SHA, including all four checks. It never reruns the full unit suite and has no emergency bypass.
+While working, run only the device tests of the screens that changed. The smoke aggregate requires metadata/script contracts, the shared APK build, every ordinary device shard, recovery, unit tests and static analysis. Missing, cancelled, skipped or failed dependencies fail the aggregate. Release requires the latest complete successful **main push** CI for the immutable checked-out SHA, including `unit-test`, `static-analysis`, `emulator-smoke` and `emulator-lifecycle`. It never reruns the full unit suite and has no emergency bypass.
 
 ## Toolchains
 
@@ -44,7 +44,7 @@ archives under that next version, proves a failed migration leaves the live data
 
 Both ordinary and recovery emulator jobs reserve an 8 GiB data partition: the API 37 image's default internal storage cannot fit the app and test-service installation. Failed adb commands print their captured output; ordinary diagnostics include `/data` usage, and recovery logs are retained even if the first APK install fails.
 
-All four ordinary shards use native AndroidX Orchestrator with app data cleared between cases. Production process-death uses a separate emulator. Stateful phases run directly without Orchestrator clearing their data. The process-death pairs cover capture, parsing, reconciliation, review, manual decisions, retries, atomic ignore and learning feedback.
+All four ordinary shards use native AndroidX Orchestrator with app data cleared between cases. Production process-death uses a separate emulator on GitHub and runs after the shards locally. Stateful phases run directly without Orchestrator clearing their data. The process-death pairs cover capture, parsing, reconciliation, review, manual decisions, retries, atomic ignore and learning feedback.
 
 The default case deadline is 120 seconds. A 60-second listener captures thread stacks and shutdown stage; a missed deadline fails and preserves diagnostics. Every expected case must have exactly one successful result and a terminal instrumentation frame. `adb` exit status alone is insufficient. There is no retry-to-green policy. Per-case JUnit XML, timings, instrumentation output, logcat, job/process diagnostics and screenshots are retained even on failure. Screenshot copying occurs before Orchestrator clears the app data.
 

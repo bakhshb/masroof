@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Emulator-only M13 process death. Run from the GitHub Actions runner, not from
+# Emulator-only M13 process death. Run from the host (CI or local), not from
 # inside the app process. clearPackageData stays false because each journey is
 # two am instrument invocations that share the app database.
 set -euo pipefail

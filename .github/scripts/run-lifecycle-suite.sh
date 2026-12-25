@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# CI emulator only. Each stateful suite owns its device and keeps all phases together.
+# Isolated emulator only (CI or scripts/local_device_tests.py). Keeps all phases of a stateful suite together.
 set -euo pipefail
 suite="${1:-}"
 phase="${2:-}"

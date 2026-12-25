@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -57,6 +58,12 @@ def lock():
         yield
 
 
+def stop(process):
+    with contextlib.suppress(subprocess.TimeoutExpired): device.adb('emu', 'kill', check=False)
+    try: process.wait(timeout=30)
+    except subprocess.TimeoutExpired: process.kill(); process.wait()
+
+
 @contextlib.contextmanager
 def emulator():
     sdk = Path(os.environ['ANDROID_HOME'])
@@ -82,9 +89,7 @@ def emulator():
                     device.adb('shell', 'settings', 'put', 'global', name, '0')
                 yield
             finally:
-                device.adb('emu', 'kill', check=False)
-                try: process.wait(timeout=30)
-                except subprocess.TimeoutExpired: process.kill(); process.wait()
+                stop(process)
 
 
 def use_sdk():
@@ -109,6 +114,7 @@ def run():
         with emulator():
             failed = [' '.join(part[1:]) for part in parts
                       if call(part, env=dict(os.environ, CI_DEVICE_BUNDLE='app/build/ci-device'))]
+        if not any(RESULT.parent.rglob('m19-*.png')): failed.append('statement reconciliation screenshots')  # as emulator-smoke
         passed = not failed and git('rev-parse', 'HEAD') == sha and not git('status', '--porcelain')
         RESULT.write_text(json.dumps(dict(sha=sha, passed=passed, failed=failed, seconds=int(time.monotonic() - started))))
         if not passed: raise ValueError(f'Device run failed: {failed or "the checkout changed during the run"}')
@@ -116,7 +122,7 @@ def run():
 
 
 def changed_files():
-    return git('diff', '--name-only', 'origin/main...HEAD').splitlines()
+    return git('diff', '--name-only', '--no-renames', 'origin/main...HEAD').splitlines()
 
 
 def needs_device(files):
@@ -140,6 +146,7 @@ def report():
 
 
 if __name__ == '__main__':
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit('Stopped'))  # so a stopped run still removes its emulator
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('command', choices=['run', 'report'])
     try: dict(run=run, report=report)[p.parse_args().command]()

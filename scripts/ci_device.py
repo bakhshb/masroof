@@ -115,7 +115,7 @@ def bundle():
     if len({paths[key]['certificate'] for key in ['app', 'tests']}) != 1:
         raise ValueError('Application and tests must share the same test signing certificate')
     sha = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
-    manifest = dict(version=1, testedSha=sha, sourceSha=os.environ.get('PR_HEAD_SHA', sha), config=config,
+    manifest = dict(version=1, testedSha=sha, config=config,
                     suites=suites, shards=partition(suites['primary'], config['shards'], weights), apks=paths)
     print('Estimated case seconds per shard:', [round(sum(weights.get(c, 10) for c in g)) for g in manifest['shards']])
     (BUNDLE / 'manifest.json').write_text(json.dumps(manifest, indent=2)+'\n')
@@ -193,7 +193,7 @@ def adb(*args, check=True, timeout=30):
 def cpu_ticks():
     fields = adb('shell', 'cat', '/proc/stat', check=False).stdout.split('\n', 1)[0].split()[1:]
     ticks = [int(f) for f in fields]
-    return sum(ticks), sum(ticks[3:5])  # all, idle + iowait
+    return sum(ticks), ticks[3]  # all, idle; waiting for the disk is still boot work
 
 
 def settle(limit=180, busy=0.5):

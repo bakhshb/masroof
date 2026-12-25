@@ -71,7 +71,7 @@ Install JDK 21 and Android SDK 37 with Build Tools 37.0.0. Set `sdk.dir` in your
 ./gradlew lintDebug detekt
 ```
 
-Pure JVM modules use JUnit Jupiter; Android/Robolectric tests retain their Android-compatible runner. Run focused tests locally. Full unit suites, APK builds, device shards, and process-death recovery run in PR/main CI. Release publication checks successful CI for the exact commit before building the APK.
+Pure JVM modules use JUnit Jupiter; Android/Robolectric tests retain their Android-compatible runner. Every test, the device tests included, passes locally before a pull request is opened. Pull requests get the quick checks, and main CI runs the full suite after the merge (see [CI](docs/CI.md)). Release publication checks successful CI for the exact commit before building the APK.
 
 | Module | Responsibility |
 | --- | --- |
