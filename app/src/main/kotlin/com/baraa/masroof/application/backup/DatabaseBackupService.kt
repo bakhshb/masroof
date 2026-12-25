@@ -619,7 +619,8 @@ class DatabaseBackupService(
             ?: appContext.getSharedPreferences(MaintenancePreferences.PREFS_NAME, Context.MODE_PRIVATE)
 
     private fun writeEncryptedPackage(staging: File, destination: Uri, passphrase: CharArray) {
-        val output = appContext.contentResolver.openOutputStream(destination)
+        // "w" alone does not empty the picked file on many providers; the tail of an older one breaks the package.
+        val output = appContext.contentResolver.openOutputStream(destination, "wt")
             ?: throw BackupFailureException(BackupFailureCategory.EXPORT_FAILED)
         output.use { raw ->
             BackupEnvelope.encrypt(
