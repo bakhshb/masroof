@@ -95,133 +95,51 @@ fun TransactionDetailScreen(
     }
 
     if (showMarkCommitmentConfirmDialog) {
-        AlertDialog(
-            onDismissRequest = {
-                if (!actionInProgress) showMarkCommitmentConfirmDialog = false
-            },
-            icon = {
-                Icon(
-                    imageVector = MasroofIcons.calendar,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            },
-            title = { Text(stringResource(R.string.transaction_detail_mark_commitment_confirm_title)) },
-            text = { Text(stringResource(R.string.transaction_detail_mark_commitment_confirm_body)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onMarkAsCommitment()
-                    },
-                    enabled = !actionInProgress,
-                ) {
-                    Text(stringResource(R.string.transaction_detail_mark_commitment_confirm_action))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showMarkCommitmentConfirmDialog = false },
-                    enabled = !actionInProgress,
-                ) {
-                    Text(stringResource(R.string.settings_cancel))
-                }
-            },
+        ConfirmActionDialog(
+            icon = MasroofIcons.calendar,
+            title = stringResource(R.string.transaction_detail_mark_commitment_confirm_title),
+            body = stringResource(R.string.transaction_detail_mark_commitment_confirm_body),
+            confirmLabel = stringResource(R.string.transaction_detail_mark_commitment_confirm_action),
+            busy = actionInProgress,
+            onConfirm = onMarkAsCommitment,
+            onDismiss = { showMarkCommitmentConfirmDialog = false },
         )
     }
 
     if (showIgnoreConfirmDialog) {
-        AlertDialog(
-            onDismissRequest = {
-                if (!actionInProgress) showIgnoreConfirmDialog = false
+        ConfirmActionDialog(
+            icon = MasroofIcons.warning,
+            tint = MaterialTheme.colorScheme.error,
+            title = stringResource(R.string.transaction_detail_ignore_confirm_title),
+            subject = transaction.title,
+            body = stringResource(R.string.transaction_detail_ignore_confirm_body),
+            confirmLabel = stringResource(R.string.transaction_detail_ignore_confirm_action),
+            busy = actionInProgress,
+            onConfirm = {
+                onIgnore()
+                showIgnoreConfirmDialog = false
             },
-            icon = {
-                Icon(
-                    imageVector = MasroofIcons.warning,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error,
-                )
-            },
-            title = { Text(stringResource(R.string.transaction_detail_ignore_confirm_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(MasroofSpacing.sectionHeaderGap)) {
-                    transaction.title?.let { title ->
-                        Text(title, style = MaterialTheme.typography.bodyMedium)
-                    }
-                    Text(
-                        stringResource(R.string.transaction_detail_ignore_confirm_body),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onIgnore()
-                        showIgnoreConfirmDialog = false
-                    },
-                    enabled = !actionInProgress,
-                ) {
-                    Text(stringResource(R.string.transaction_detail_ignore_confirm_action))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showIgnoreConfirmDialog = false },
-                    enabled = !actionInProgress,
-                ) {
-                    Text(stringResource(R.string.settings_cancel))
-                }
-            },
+            onDismiss = { showIgnoreConfirmDialog = false },
         )
     }
 
     if (showConfirmDialog && pendingTypeEnum != null && pendingTypeEnum != transaction.type) {
-        AlertDialog(
-            onDismissRequest = {
-                if (!actionInProgress) showConfirmDialog = false
+        ConfirmActionDialog(
+            icon = MasroofIcons.reviewQueue,
+            title = stringResource(R.string.transaction_reclassify_confirm_title),
+            subject = transaction.title,
+            body = stringResource(
+                R.string.transaction_reclassify_confirm_body,
+                transactionTypeLabel(transaction.type),
+                transactionTypeLabel(pendingTypeEnum),
+            ),
+            confirmLabel = stringResource(R.string.transaction_reclassify_confirm_action),
+            busy = actionInProgress,
+            onConfirm = {
+                onReclassify(pendingTypeEnum)
+                showConfirmDialog = false
             },
-            icon = {
-                Icon(
-                    imageVector = MasroofIcons.reviewQueue,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            },
-            title = { Text(stringResource(R.string.transaction_reclassify_confirm_title)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(MasroofSpacing.sectionHeaderGap)) {
-                    transaction.title?.let { title ->
-                        Text(title, style = MaterialTheme.typography.bodyMedium)
-                    }
-                    Text(
-                        stringResource(
-                            R.string.transaction_reclassify_confirm_body,
-                            transactionTypeLabel(transaction.type),
-                            transactionTypeLabel(pendingTypeEnum),
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        onReclassify(pendingTypeEnum)
-                        showConfirmDialog = false
-                    },
-                    enabled = !actionInProgress,
-                ) {
-                    Text(stringResource(R.string.transaction_reclassify_confirm_action))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { showConfirmDialog = false },
-                    enabled = !actionInProgress,
-                ) {
-                    Text(stringResource(R.string.settings_cancel))
-                }
-            },
+            onDismiss = { showConfirmDialog = false },
         )
     }
 
@@ -475,4 +393,32 @@ fun TransactionDetailScreen(
             }
         }
     }
+}
+
+/** One question before a change to this transaction; nothing closes it while [busy]. */
+@Composable
+private fun ConfirmActionDialog(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    body: String,
+    confirmLabel: String,
+    busy: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    subject: String? = null,
+    tint: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.primary,
+) {
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        icon = { Icon(imageVector = icon, contentDescription = null, tint = tint) },
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(MasroofSpacing.sectionHeaderGap)) {
+                subject?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                Text(body, style = MaterialTheme.typography.bodyMedium)
+            }
+        },
+        confirmButton = { TextButton(onClick = onConfirm, enabled = !busy) { Text(confirmLabel) } },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.settings_cancel)) } },
+    )
 }

@@ -95,113 +95,37 @@ object AccountFlowClassifier {
         context: AccountFlowClassificationContext,
     ): List<FlowAssignment> {
         val parsedRecordsById = context.parsedRecordsById
+        fun income(category: FlowIncomeCategory): List<FlowAssignment> = when {
+            !scope.involvesOwnedDestination(tx, parsedRecordsById) -> emptyList()
+            SalaryIncomeHeuristics.isSalaryIncome(tx, parsedRecordsById) -> listOf(FlowAssignment.Income(FlowIncomeCategory.SALARY))
+            else -> listOf(FlowAssignment.Income(category))
+        }
+        fun expense(category: FlowExpenseCategory): List<FlowAssignment> =
+            if (scope.involvesOwnedSource(tx, parsedRecordsById)) listOf(FlowAssignment.Expense(category)) else emptyList()
 
         return when (tx.type) {
-            FinancialTransactionType.INCOME -> {
-                if (!scope.involvesOwnedDestination(tx, parsedRecordsById)) {
-                    return emptyList()
-                }
-                listOf(
-                    if (SalaryIncomeHeuristics.isSalaryIncome(tx, parsedRecordsById)) {
-                        FlowAssignment.Income(FlowIncomeCategory.SALARY)
-                    } else {
-                        FlowAssignment.Income(FlowIncomeCategory.OTHER_INCOME)
-                    },
-                )
+            FinancialTransactionType.INCOME -> income(FlowIncomeCategory.OTHER_INCOME)
+            FinancialTransactionType.EXTERNAL_TRANSFER_IN -> income(FlowIncomeCategory.EXTERNAL_TRANSFER_IN)
+            FinancialTransactionType.CREDIT_CARD_PAYMENT -> expense(FlowExpenseCategory.CREDIT_CARD_PAYMENT)
+            FinancialTransactionType.EXTERNAL_TRANSFER_OUT -> expense(FlowExpenseCategory.EXTERNAL_TRANSFER_OUT)
+            FinancialTransactionType.CASH_WITHDRAWAL -> expense(FlowExpenseCategory.CASH_WITHDRAWAL)
+            FinancialTransactionType.BILL_PAYMENT -> expense(FlowExpenseCategory.BILL_PAYMENT)
+            FinancialTransactionType.LOAN_REPAYMENT -> expense(FlowExpenseCategory.LOAN_REPAYMENT)
+
+            FinancialTransactionType.EXPENSE -> when {
+                scope.isCreditCardSourcedExpenseWithoutOwnedAccount(tx, parsedRecordsById) -> emptyList()
+                scope.isCreditCardPayment(tx, parsedRecordsById) -> expense(FlowExpenseCategory.CREDIT_CARD_PAYMENT)
+                scope.isCashWithdrawal(tx, parsedRecordsById) -> expense(FlowExpenseCategory.CASH_WITHDRAWAL)
+                scope.isBillPayment(tx, parsedRecordsById) -> expense(FlowExpenseCategory.BILL_PAYMENT)
+                else -> expense(FlowExpenseCategory.POS_PURCHASE)
             }
 
-            FinancialTransactionType.EXTERNAL_TRANSFER_IN -> {
-                if (!scope.involvesOwnedDestination(tx, parsedRecordsById)) {
-                    return emptyList()
-                }
-                listOf(
-                    if (SalaryIncomeHeuristics.isSalaryIncome(tx, parsedRecordsById)) {
-                        FlowAssignment.Income(FlowIncomeCategory.SALARY)
-                    } else {
-                        FlowAssignment.Income(FlowIncomeCategory.EXTERNAL_TRANSFER_IN)
-                    },
-                )
-            }
-
-            FinancialTransactionType.CREDIT_CARD_PAYMENT ->
-                if (!scope.involvesOwnedSource(tx, parsedRecordsById)) {
-                    emptyList()
-                } else {
-                    listOf(FlowAssignment.Expense(FlowExpenseCategory.CREDIT_CARD_PAYMENT))
-                }
-
-            FinancialTransactionType.EXTERNAL_TRANSFER_OUT ->
-                if (!scope.involvesOwnedSource(tx, parsedRecordsById)) {
-                    emptyList()
-                } else {
-                    listOf(FlowAssignment.Expense(FlowExpenseCategory.EXTERNAL_TRANSFER_OUT))
-                }
-
-            FinancialTransactionType.CASH_WITHDRAWAL ->
-                if (!scope.involvesOwnedSource(tx, parsedRecordsById)) {
-                    emptyList()
-                } else {
-                    listOf(FlowAssignment.Expense(FlowExpenseCategory.CASH_WITHDRAWAL))
-                }
-
-            FinancialTransactionType.BILL_PAYMENT ->
-                if (!scope.involvesOwnedSource(tx, parsedRecordsById)) {
-                    emptyList()
-                } else {
-                    listOf(FlowAssignment.Expense(FlowExpenseCategory.BILL_PAYMENT))
-                }
-
-            FinancialTransactionType.LOAN_REPAYMENT ->
-                if (!scope.involvesOwnedSource(tx, parsedRecordsById)) {
-                    emptyList()
-                } else {
-                    listOf(FlowAssignment.Expense(FlowExpenseCategory.LOAN_REPAYMENT))
-                }
-
-            FinancialTransactionType.EXPENSE -> {
-                if (scope.isCreditCardSourcedExpenseWithoutOwnedAccount(tx, parsedRecordsById)) {
-                    return emptyList()
-                }
-                if (!scope.involvesOwnedSource(tx, parsedRecordsById)) {
-                    return emptyList()
-                }
-                listOf(
-                    when {
-                        scope.isCreditCardPayment(tx, parsedRecordsById) ->
-                            FlowAssignment.Expense(FlowExpenseCategory.CREDIT_CARD_PAYMENT)
-
-                        scope.isCashWithdrawal(tx, parsedRecordsById) ->
-                            FlowAssignment.Expense(FlowExpenseCategory.CASH_WITHDRAWAL)
-
-                        scope.isBillPayment(tx, parsedRecordsById) ->
-                            FlowAssignment.Expense(FlowExpenseCategory.BILL_PAYMENT)
-
-                        else -> FlowAssignment.Expense(FlowExpenseCategory.POS_PURCHASE)
-                    },
-                )
-            }
-
-            FinancialTransactionType.FEE -> {
-                if (scope.isCreditCardSourcedExpenseWithoutOwnedAccount(tx, parsedRecordsById)) {
-                    return emptyList()
-                }
-                if (!scope.involvesOwnedSource(tx, parsedRecordsById)) {
-                    return emptyList()
-                }
-                listOf(
-                    when {
-                        scope.isFinancingInstallment(tx, parsedRecordsById) ->
-                            FlowAssignment.Expense(FlowExpenseCategory.LOAN_REPAYMENT)
-
-                        scope.isBillPayment(tx, parsedRecordsById) ->
-                            FlowAssignment.Expense(FlowExpenseCategory.BILL_PAYMENT)
-
-                        scope.isCashWithdrawal(tx, parsedRecordsById) ->
-                            FlowAssignment.Expense(FlowExpenseCategory.CASH_WITHDRAWAL)
-
-                        else -> FlowAssignment.Expense(FlowExpenseCategory.FEE)
-                    },
-                )
+            FinancialTransactionType.FEE -> when {
+                scope.isCreditCardSourcedExpenseWithoutOwnedAccount(tx, parsedRecordsById) -> emptyList()
+                scope.isFinancingInstallment(tx, parsedRecordsById) -> expense(FlowExpenseCategory.LOAN_REPAYMENT)
+                scope.isBillPayment(tx, parsedRecordsById) -> expense(FlowExpenseCategory.BILL_PAYMENT)
+                scope.isCashWithdrawal(tx, parsedRecordsById) -> expense(FlowExpenseCategory.CASH_WITHDRAWAL)
+                else -> expense(FlowExpenseCategory.FEE)
             }
 
             FinancialTransactionType.SELF_TRANSFER -> buildList {

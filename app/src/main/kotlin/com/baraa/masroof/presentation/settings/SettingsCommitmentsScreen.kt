@@ -51,7 +51,7 @@ fun SettingsCommitmentsScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(SettingsSpacing.sectionGap),
         ) {
-            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(com.baraa.masroof.ui.theme.MasroofReference.shortcutGap), verticalArrangement = Arrangement.spacedBy(com.baraa.masroof.ui.theme.MasroofReference.shortcutGap)) {
+            com.baraa.masroof.presentation.common.MasroofChoiceRow {
                 listOf(CommitmentsListTab.ACTIVE to R.string.settings_commitments_tab_active,
                     CommitmentsListTab.DISABLED to R.string.settings_commitments_tab_disabled,
                     CommitmentsListTab.RECORD to R.string.settings_commitments_tab_record).forEach { (tab, label) ->

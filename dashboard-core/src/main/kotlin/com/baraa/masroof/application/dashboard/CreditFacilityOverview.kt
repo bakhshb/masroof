@@ -193,8 +193,8 @@ object CreditFacilityOverviewBuilder {
             primary = primary,
             supplementaries = supplementaries,
             facilityDue = resolveLatestStatementDue(all),
-            facilitySalaryPeriodSpending = sumCreditCardSpending(all) { it.salaryPeriodSpendingNet },
-            facilityStatementSpending = sumCreditCardSpending(all) { it.statementSpendingNet },
+            facilitySalaryPeriodSpending = SpendingAmounts.sum(all.map { it.salaryPeriodSpendingNet }),
+            facilityStatementSpending = SpendingAmounts.sum(all.map { it.statementSpendingNet }),
             aggregateStatementPeriodLabel = primary.statementPeriodLabel
                 ?: overview.aggregateStatementPeriodLabel,
             salaryPeriodLabel = overview.salaryPeriodLabel,
