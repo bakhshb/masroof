@@ -35,33 +35,6 @@ on:
         required: false
         default: ''
         type: string
-  workflow_call:
-    inputs:
-      type:
-        description: 'Release type (release or nightly)'
-        required: true
-        type: string
-        default: 'release'
-      bump:
-        description: 'Version bump segment (patch, minor, major)'
-        required: false
-        type: string
-        default: 'patch'
-      ref:
-        description: 'Target commit SHA or branch'
-        required: false
-        type: string
-        default: 'main'
-      pr_number:
-        description: 'Associated PR number for feedback (optional)'
-        required: false
-        type: string
-        default: ''
-      comment_id:
-        description: 'Associated comment ID for reaction (optional)'
-        required: false
-        type: string
-        default: ''
 
 permissions:
   contents: write
