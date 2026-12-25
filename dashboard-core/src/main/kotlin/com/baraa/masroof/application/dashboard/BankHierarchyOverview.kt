@@ -35,7 +35,6 @@ data class CurrentAccountTreeNode(
     val bank: Bank,
     val maskedNumber: String,
     val displayLabel: String,
-    val ownedAccount: OwnedAccount?,
     val debitCards: List<DebitCardOverview>,
 )
 
@@ -43,7 +42,6 @@ data class AccountTreeNode(
     val bank: Bank,
     val maskedNumber: String,
     val displayLabel: String,
-    val ownedAccount: OwnedAccount?,
 )
 
 data class LoanTreeNode(
@@ -56,7 +54,6 @@ data class LoanTreeNode(
 object BankHierarchyBuilder {
     fun build(
         ownedAccounts: List<AccountRegistryEntry>,
-        accountsFleet: AccountsSummary,
         creditFacilities: CreditFacilitiesOverview,
         loans: List<LoanRegistryEntry> = emptyList(),
     ): BankHierarchyOverview {
@@ -64,14 +61,9 @@ object BankHierarchyBuilder {
             .filter { it.bank != Bank.UNKNOWN && it.ownership == OwnershipStatus.OWNED }
             .groupBy { it.bank }
 
-        val fleetByMasked = accountsFleet.accounts.associateBy { it.bank to it.maskedNumber }
-
         val facilityByBank = creditFacilities.facilities.groupBy { it.bank }
         val allDebitCards = creditFacilities.debitCards
         val assignedDebitKeys = mutableSetOf<String>()
-
-        fun ownedAccountFor(entry: AccountRegistryEntry): OwnedAccount? =
-            fleetByMasked[entry.bank to entry.maskedNumber]
 
         val bankIds = (
             ownedByBank.keys +
@@ -101,7 +93,6 @@ object BankHierarchyBuilder {
                     bank = bank,
                     maskedNumber = entry.maskedNumber,
                     displayLabel = RegistryDisplayLabels.accountLabel(entry),
-                    ownedAccount = ownedAccountFor(entry),
                     debitCards = matchedDebit,
                 )
             }
@@ -118,7 +109,6 @@ object BankHierarchyBuilder {
                         bank = bank,
                         maskedNumber = entry.maskedNumber,
                         displayLabel = RegistryDisplayLabels.accountLabel(entry),
-                        ownedAccount = ownedAccountFor(entry),
                     )
                 },
                 walletAccounts = walletEntries.map { entry ->
@@ -126,7 +116,6 @@ object BankHierarchyBuilder {
                         bank = bank,
                         maskedNumber = entry.maskedNumber,
                         displayLabel = RegistryDisplayLabels.accountLabel(entry),
-                        ownedAccount = ownedAccountFor(entry),
                     )
                 },
                 creditFacilities = facilityByBank[bank].orEmpty(),

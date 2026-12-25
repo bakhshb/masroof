@@ -264,12 +264,10 @@ class StatementReconciliationServiceTest {
     @Test
     fun everyBankIsReadInRiyadhWhateverTheStoredZone() = runBlocking {
         val entry = BankStatementEntry(
-            lineNumber = 1,
             bank = Bank("D360"),
             accountMasked = "3001",
             bookedDate = LocalDate.parse("2026-05-01"),
             bookedAtTime = null,
-            bookedAtRaw = "2026-05-01",
             direction = StatementDirection.DEBIT,
             amount = Money.of("9.00", Currency.SAR),
             description = "ZONE",
@@ -290,7 +288,6 @@ class StatementReconciliationServiceTest {
         val ledger = RecordingLedger(rows)
         val report = StatementReconciliationService(ledger).compare(
             ParsedBankStatement(
-                formatVersion = 1,
                 coverage = com.baraa.masroof.domain.statement.StatementCoverage(
                     LocalDate.parse("2026-05-01"),
                     LocalDate.parse("2026-05-01"),

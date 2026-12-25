@@ -73,19 +73,16 @@ class StatementReconciliationViewModelTest {
 
     private fun sampleReport(): StatementReconciliationReport {
         val missing = BankStatementEntry(
-            lineNumber = 10,
             bank = Bank.BANK_ALJAZIRA,
             accountMasked = "3001",
             bookedDate = LocalDate.parse("2026-03-10"),
             bookedAtTime = null,
-            bookedAtRaw = "2026-03-10",
             direction = StatementDirection.DEBIT,
             amount = Money.of("999.99", Currency.SAR),
             description = "MISSING ANON",
             reference = "REF-10",
         )
         return StatementReconciliationReport(
-            formatVersion = 1,
             coverage = StatementCoverage(
                 LocalDate.parse("2026-03-01"),
                 LocalDate.parse("2026-03-31"),
@@ -99,7 +96,7 @@ class StatementReconciliationViewModelTest {
             ),
             statementLines = listOf(
                 StatementLineComparison(
-                    entry = missing.copy(description = "GROCERY ANON", lineNumber = 1),
+                    entry = missing.copy(description = "GROCERY ANON"),
                     status = StatementComparisonStatus.MATCHED,
                     ledgerTransactionId = "posted-0",
                     ledgerType = null,

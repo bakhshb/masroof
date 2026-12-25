@@ -62,8 +62,8 @@ class CaptureBankSmsUseCaseTest {
             val result = capture.capture(raw, bankScopes = selected)
             assertEquals(index < 2, result is BankSmsCaptureResult.Captured)
         }
-        assertEquals(2, db.rawSmsDao().count())
-        assertEquals(0, db.financialTransactionDao().count())
+        assertEquals(2, db.rawSmsDao().listIdsByReceivedAt().size)
+        assertEquals(0, db.financialTransactionDao().listAll().size)
     }
     private lateinit var db: MasroofDatabase
     private lateinit var rawRepo: RoomRawSmsRepository
@@ -105,7 +105,7 @@ class CaptureBankSmsUseCaseTest {
         assertEquals(raw, rawRepo.getById(raw.id))
         assertEquals(0, parseCalls.get())
         assertNull(parsedRepo.findByRawSmsId(raw.id))
-        assertEquals(0, db.financialTransactionDao().count())
+        assertEquals(0, db.financialTransactionDao().listAll().size)
         assertTrue(reviewRepo.listAll().isEmpty())
     }
 
@@ -118,7 +118,7 @@ class CaptureBankSmsUseCaseTest {
         val result = capture().capture(raw)
 
         assertTrue(result is BankSmsCaptureResult.NotRelevant)
-        assertEquals(0, db.rawSmsDao().count())
+        assertEquals(0, db.rawSmsDao().listIdsByReceivedAt().size)
     }
 
     @Test
@@ -129,7 +129,7 @@ class CaptureBankSmsUseCaseTest {
         assertTrue(useCase.capture(raw) is BankSmsCaptureResult.Captured)
         assertEquals(BankSmsCaptureResult.Duplicate, useCase.capture(raw))
         assertEquals(BankSmsCaptureResult.Duplicate, useCase.capture(raw))
-        assertEquals(1, db.rawSmsDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
     }
 
     @Test
@@ -142,7 +142,7 @@ class CaptureBankSmsUseCaseTest {
 
         assertTrue(useCase.capture(live) is BankSmsCaptureResult.Captured)
         assertEquals(BankSmsCaptureResult.Duplicate, useCase.capture(historical))
-        assertEquals(1, db.rawSmsDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
     }
 
     @Test
@@ -155,7 +155,7 @@ class CaptureBankSmsUseCaseTest {
 
         assertTrue(useCase.capture(liveRow) is BankSmsCaptureResult.Captured)
         assertEquals(BankSmsCaptureResult.Duplicate, useCase.capture(historical))
-        assertEquals(1, db.rawSmsDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
     }
 
     @Test
@@ -172,7 +172,7 @@ class CaptureBankSmsUseCaseTest {
         assertTrue(useCase.capture(first) is BankSmsCaptureResult.Captured)
         assertTrue(useCase.capture(second) is BankSmsCaptureResult.Captured)
         assertTrue(useCase.capture(liveRow) is BankSmsCaptureResult.Captured)
-        assertEquals(3, db.rawSmsDao().count())
+        assertEquals(3, db.rawSmsDao().listIdsByReceivedAt().size)
     }
 
     @Test
@@ -184,11 +184,11 @@ class CaptureBankSmsUseCaseTest {
 
         assertTrue(useCase.capture(liveRow) is BankSmsCaptureResult.Captured)
         assertEquals(BankSmsCaptureResult.Duplicate, useCase.capture(historical))
-        assertEquals(1, db.rawSmsDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
         assertEquals(liveRow, rawRepo.getById(liveRow.id))
         assertEquals(liveRow.id, rawRepo.findByProviderMessageId("42")?.id)
         assertEquals(BankSmsCaptureResult.Duplicate, useCase.capture(historical))
-        assertEquals(1, db.rawSmsDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
         assertEquals(liveRow, rawRepo.getById(liveRow.id))
     }
 
@@ -210,7 +210,7 @@ class CaptureBankSmsUseCaseTest {
             val liveRow = live(PURCHASE_BODY, at)
             val first = inbox(providerA, at)
             val second = inbox(providerB, at)
-            val before = db.rawSmsDao().count()
+            val before = db.rawSmsDao().listIdsByReceivedAt().size
             order.forEach { step ->
                 val sms = when (step) {
                     "live" -> liveRow
@@ -219,7 +219,7 @@ class CaptureBankSmsUseCaseTest {
                 }
                 useCase.capture(sms)
             }
-            assertEquals("order $order", before + 2, db.rawSmsDao().count())
+            assertEquals("order $order", before + 2, db.rawSmsDao().listIdsByReceivedAt().size)
             assertNotNull("order $order missing $providerA", rawRepo.findByProviderMessageId(providerA))
             assertNotNull("order $order missing $providerB", rawRepo.findByProviderMessageId(providerB))
             if (order.first() == "live") {
@@ -228,7 +228,7 @@ class CaptureBankSmsUseCaseTest {
             assertEquals(BankSmsCaptureResult.Duplicate, useCase.capture(first))
             assertEquals(BankSmsCaptureResult.Duplicate, useCase.capture(second))
             assertEquals(BankSmsCaptureResult.Duplicate, useCase.capture(liveRow))
-            assertEquals("order $order replay", before + 2, db.rawSmsDao().count())
+            assertEquals("order $order replay", before + 2, db.rawSmsDao().listIdsByReceivedAt().size)
         }
     }
 
@@ -243,7 +243,7 @@ class CaptureBankSmsUseCaseTest {
             assertEquals(BankSmsCaptureResult.Duplicate, useCase.capture(inbox("p$index", at)))
         }
 
-        assertEquals(3, db.rawSmsDao().count())
+        assertEquals(3, db.rawSmsDao().listIdsByReceivedAt().size)
         times.indices.forEach { index ->
             assertEquals(liveRows[index].id, rawRepo.findByProviderMessageId("p$index")?.id)
         }
@@ -258,7 +258,7 @@ class CaptureBankSmsUseCaseTest {
 
         assertTrue(useCase.capture(historical) is BankSmsCaptureResult.Captured)
         assertEquals(BankSmsCaptureResult.Duplicate, useCase.capture(liveRow))
-        assertEquals(1, db.rawSmsDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
         assertEquals(historical, rawRepo.getById(historical.id))
     }
 
@@ -270,7 +270,7 @@ class CaptureBankSmsUseCaseTest {
 
         assertTrue(useCase.capture(historical) is BankSmsCaptureResult.Captured)
         assertEquals(BankSmsCaptureResult.Duplicate, useCase.capture(liveRow))
-        assertEquals(1, db.rawSmsDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
     }
 
     @Test
@@ -282,11 +282,11 @@ class CaptureBankSmsUseCaseTest {
 
         assertTrue(useCase.capture(liveRow) is BankSmsCaptureResult.Captured)
         assertEquals(BankSmsCaptureResult.Duplicate, useCase.capture(atBoundary))
-        assertEquals(1, db.rawSmsDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
 
         val outside = inbox("43", base.plusSeconds(120).plusMillis(1).toString())
         assertTrue(useCase.capture(outside) is BankSmsCaptureResult.Captured)
-        assertEquals(2, db.rawSmsDao().count())
+        assertEquals(2, db.rawSmsDao().listIdsByReceivedAt().size)
         assertEquals(outside, rawRepo.getById(outside.id))
     }
 
@@ -298,7 +298,7 @@ class CaptureBankSmsUseCaseTest {
 
         assertTrue(useCase.capture(historical) is BankSmsCaptureResult.Captured)
         assertEquals(BankSmsCaptureResult.Duplicate, useCase.capture(liveRow))
-        assertEquals(1, db.rawSmsDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
     }
 
     @Test
@@ -309,7 +309,7 @@ class CaptureBankSmsUseCaseTest {
 
         assertTrue(useCase.capture(first) is BankSmsCaptureResult.Captured)
         assertTrue(useCase.capture(second) is BankSmsCaptureResult.Captured)
-        assertEquals(2, db.rawSmsDao().count())
+        assertEquals(2, db.rawSmsDao().listIdsByReceivedAt().size)
         assertEquals(first, rawRepo.getById(first.id))
         assertEquals(second, rawRepo.getById(second.id))
     }
@@ -326,11 +326,11 @@ class CaptureBankSmsUseCaseTest {
             "distinct inbox ids at one instant must not be discarded",
             useCase.capture(second) is BankSmsCaptureResult.Captured,
         )
-        assertEquals(2, db.rawSmsDao().count())
+        assertEquals(2, db.rawSmsDao().listIdsByReceivedAt().size)
         assertEquals(first, rawRepo.getById(first.id))
         assertEquals(second, rawRepo.getById(second.id))
         assertEquals(BankSmsCaptureResult.Duplicate, useCase.capture(second))
-        assertEquals(2, db.rawSmsDao().count())
+        assertEquals(2, db.rawSmsDao().listIdsByReceivedAt().size)
     }
 
     @Test
@@ -345,7 +345,7 @@ class CaptureBankSmsUseCaseTest {
         assertTrue(useCase.capture(secondLive) is BankSmsCaptureResult.Captured)
         assertEquals(BankSmsCaptureResult.Duplicate, useCase.capture(firstInbox))
         assertEquals(BankSmsCaptureResult.Duplicate, useCase.capture(secondInbox))
-        assertEquals(2, db.rawSmsDao().count())
+        assertEquals(2, db.rawSmsDao().listIdsByReceivedAt().size)
     }
 
     @Test
@@ -356,7 +356,7 @@ class CaptureBankSmsUseCaseTest {
 
         assertTrue(useCase.capture(first) is BankSmsCaptureResult.Captured)
         assertTrue(useCase.capture(second) is BankSmsCaptureResult.Captured)
-        assertEquals(2, db.rawSmsDao().count())
+        assertEquals(2, db.rawSmsDao().listIdsByReceivedAt().size)
     }
 
     @Test
@@ -369,7 +369,7 @@ class CaptureBankSmsUseCaseTest {
 
         assertTrue(useCase.capture(aljazira) is BankSmsCaptureResult.Captured)
         assertTrue(useCase.capture(bankAljazira) is BankSmsCaptureResult.Captured)
-        assertEquals(2, db.rawSmsDao().count())
+        assertEquals(2, db.rawSmsDao().listIdsByReceivedAt().size)
     }
 
     @Test
@@ -385,7 +385,7 @@ class CaptureBankSmsUseCaseTest {
         assertEquals(earliest, liveRow.receivedAt)
         assertTrue(useCase.capture(liveRow) is BankSmsCaptureResult.Captured)
         assertEquals(BankSmsCaptureResult.Duplicate, useCase.capture(historical))
-        assertEquals(1, db.rawSmsDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
         assertEquals(liveRow, rawRepo.getById(liveRow.id))
         assertEquals(liveRow.id, rawRepo.findByProviderMessageId("42")?.id)
     }
@@ -404,7 +404,7 @@ class CaptureBankSmsUseCaseTest {
 
         assertTrue(useCase.capture(first) is BankSmsCaptureResult.Captured)
         assertTrue(useCase.capture(second) is BankSmsCaptureResult.Captured)
-        assertEquals(2, db.rawSmsDao().count())
+        assertEquals(2, db.rawSmsDao().listIdsByReceivedAt().size)
         assertEquals(first, rawRepo.getById(first.id))
         assertEquals(second, rawRepo.getById(second.id))
     }
@@ -420,7 +420,7 @@ class CaptureBankSmsUseCaseTest {
             ProviderSmsRecord("42", "AlJazira", liveRow.body, earliest.plusSeconds(2)),
         )
         assertEquals(BankSmsCaptureResult.Duplicate, capture().capture(inboxCopy))
-        assertEquals(1, db.rawSmsDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
         assertEquals(liveRow, rawRepo.getById(liveRow.id))
         assertEquals(liveRow.id, rawRepo.findByProviderMessageId("42")?.id)
     }
@@ -438,7 +438,7 @@ class CaptureBankSmsUseCaseTest {
 
         assertTrue(useCase.capture(original) is BankSmsCaptureResult.Captured)
         assertEquals(BankSmsCaptureResult.Duplicate, useCase.capture(rewritten))
-        assertEquals(1, db.rawSmsDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
         assertEquals(original, rawRepo.getById(original.id))
         assertNull(rawRepo.getById(rewritten.id))
     }
@@ -451,7 +451,7 @@ class CaptureBankSmsUseCaseTest {
 
         assertTrue(useCase.capture(first) is BankSmsCaptureResult.Captured)
         assertTrue(useCase.capture(second) is BankSmsCaptureResult.Captured)
-        assertEquals(2, db.rawSmsDao().count())
+        assertEquals(2, db.rawSmsDao().listIdsByReceivedAt().size)
     }
 
     @Test
@@ -478,7 +478,7 @@ class CaptureBankSmsUseCaseTest {
         val result = CaptureBankSmsUseCase(failingRepo, registry(), appLogService = NoOpAppLog).capture(raw)
 
         assertEquals("disk-full", (result as BankSmsCaptureResult.Failed).message)
-        assertEquals(0, db.rawSmsDao().count())
+        assertEquals(0, db.rawSmsDao().listIdsByReceivedAt().size)
     }
 
     private fun capture() = CaptureBankSmsUseCase(rawRepo, registry(), appLogService = NoOpAppLog)

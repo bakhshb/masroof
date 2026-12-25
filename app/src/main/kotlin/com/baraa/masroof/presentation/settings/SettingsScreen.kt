@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import com.baraa.masroof.BuildConfig
 import com.baraa.masroof.presentation.common.MasroofText as Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
@@ -406,7 +407,8 @@ fun SettingsRoute(
         SettingsDestination.MessageLearning -> com.baraa.masroof.presentation.analytics.MessageLearningSettingsScreen(
             onBack = { popOrExit() }, onOpenExample = onOpenReviewExample,
             onOpenPatterns = { navigateTo(SettingsDestination.MessagePatterns()) })
-        SettingsDestination.DesignCatalog -> DesignCatalogScreen(
+        // The flag is a constant false in release, so R8 drops the catalog.
+        SettingsDestination.DesignCatalog -> if (BuildConfig.ENABLE_DESIGN_CATALOG) DesignCatalogScreen(
             onBack = { popOrExit() },
         )
 

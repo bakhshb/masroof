@@ -12,7 +12,6 @@ import com.baraa.masroof.application.ingestion.ProcessStoredSmsUseCase
 import com.baraa.masroof.application.ingestion.SmsIngestionResult
 import com.baraa.masroof.application.review.IngestionReviewService
 import com.baraa.masroof.domain.model.FinancialTransactionType
-import com.baraa.masroof.parsing.model.ParseResult
 import com.baraa.masroof.domain.model.ParseStatus
 import com.baraa.masroof.domain.model.RawSms
 import com.baraa.masroof.domain.model.ReviewKind
@@ -73,7 +72,7 @@ class LiveSmsProcessingWorkerTest {
 
         assertEquals(ListenableWorker.Result.success(), worker(raw.id).doWork())
         assertEquals(ParseStatus.NON_FINANCIAL, harness.parsedRepo.findByRawSmsId(raw.id)!!.event.parseStatus)
-        assertEquals(0, harness.db.financialTransactionDao().count())
+        assertEquals(0, harness.db.financialTransactionDao().listAll().size)
     }
 
     @Test
@@ -103,9 +102,9 @@ class LiveSmsProcessingWorkerTest {
 
         assertEquals(ListenableWorker.Result.retry(), first)
         assertEquals(ListenableWorker.Result.success(), retried)
-        assertEquals(1, harness.db.rawSmsDao().count())
-        assertEquals(1, harness.db.parsedEventDao().count())
-        assertEquals(1, harness.db.financialTransactionDao().count())
+        assertEquals(1, harness.db.rawSmsDao().listIdsByReceivedAt().size)
+        assertEquals(1, harness.db.parsedEventDao().listAll().size)
+        assertEquals(1, harness.db.financialTransactionDao().listAll().size)
         assertEquals(FinancialTransactionType.EXPENSE, harness.ftRepo.findByRawSmsId(raw.id)!!.type)
     }
 
@@ -154,7 +153,7 @@ class LiveSmsProcessingWorkerTest {
                 ListenableWorker.Result.failure(),
             results,
         )
-        assertEquals(1, harness.db.rawSmsDao().count())
+        assertEquals(1, harness.db.rawSmsDao().listIdsByReceivedAt().size)
         assertNull(harness.ftRepo.findByRawSmsId(raw.id))
         val review = harness.reviewRepo.listAll().single { it.rawSmsId == raw.id }
         assertEquals(listOf(IngestionReviewService.REASON_PROCESSING_ERROR), review.reasons)
@@ -195,8 +194,8 @@ class LiveSmsProcessingWorkerTest {
             assertEquals(ListenableWorker.Result.success(), worker(raw.id, attempt = attempt).doWork())
         }
 
-        assertEquals(1, harness.db.rawSmsDao().count())
-        assertEquals(1, harness.db.financialTransactionDao().count())
+        assertEquals(1, harness.db.rawSmsDao().listIdsByReceivedAt().size)
+        assertEquals(1, harness.db.financialTransactionDao().listAll().size)
     }
 
     @Test
@@ -213,7 +212,7 @@ class LiveSmsProcessingWorkerTest {
         assertNull(harness.ftRepo.findByRawSmsId(raw.id))
 
         assertEquals(ListenableWorker.Result.success(), worker(raw.id, processStored = processStored).doWork())
-        assertEquals(1, harness.db.financialTransactionDao().count())
+        assertEquals(1, harness.db.financialTransactionDao().listAll().size)
         assertEquals(FinancialTransactionType.EXPENSE, harness.ftRepo.findByRawSmsId(raw.id)!!.type)
     }
 
@@ -231,7 +230,7 @@ class LiveSmsProcessingWorkerTest {
             ListenableWorker.Result.success(),
             worker(raw.id, attempt = 1, processStored = processStored).doWork(),
         )
-        assertEquals(1, harness.db.financialTransactionDao().count())
+        assertEquals(1, harness.db.financialTransactionDao().listAll().size)
         assertEquals(FinancialTransactionType.EXPENSE, harness.ftRepo.findByRawSmsId(raw.id)!!.type)
     }
 
@@ -291,7 +290,7 @@ class LiveSmsProcessingWorkerTest {
         val review = harness.reviewRepo.findByRawSmsId(raw.id)!!
         assertEquals(ReviewStatus.RESOLVED, review.status)
         assertEquals(ReviewResolutionKind.AUTO_NO_LONGER_REQUIRED, review.resolutionKind)
-        assertEquals(1, harness.db.financialTransactionDao().count())
+        assertEquals(1, harness.db.financialTransactionDao().listAll().size)
         assertEquals(0, harness.intake { }.schedulePendingProcessing())
         assertTrue(harness.processingRetryRepo.listRetryableRawSmsIds().isEmpty())
     }
@@ -324,8 +323,7 @@ class LiveSmsProcessingWorkerTest {
 
     @Test
     fun reviewPersistenceFailure_retriesInsteadOfPermanentSuccess() = runBlocking {
-        val raw = captured()
-        harness.parseOverride = { ParseResult.Unsupported("unsupported_test") }
+        val raw = captured(suspectedBankSms())
         val processStored = harness.processStored(
             derivedFailures = DerivedFailureInjection(
                 processingErrorUpsertFailuresRemaining = AtomicInteger(1),
@@ -346,48 +344,21 @@ class LiveSmsProcessingWorkerTest {
         )
         val review = harness.reviewRepo.findByRawSmsId(raw.id)!!
         assertEquals(ReviewStatus.REQUIRED, review.status)
-        assertEquals(listOf(IngestionReviewService.REASON_UNSUPPORTED_FORMAT), review.reasons)
+        assertEquals(listOf(IngestionReviewService.REASON_SUSPECTED_BANK), review.reasons)
         assertNotNull(harness.rawRepo.getById(raw.id))
     }
 
     @Test
-    fun persistentUnsupportedReviewFailure_keepsRetryingPastMaxAttempts() = runBlocking {
-        assertReviewStorageFailureStaysOpen { ParseResult.Unsupported("unsupported_test") }
-    }
-
-    @Test
-    fun persistentNoEventReviewFailure_keepsRetryingPastMaxAttempts() = runBlocking {
-        assertReviewStorageFailureStaysOpen {
-            ParseResult.ReviewRequired(
-                draft = null,
-                event = null,
-                findings = emptyList(),
-                reasons = listOf("needs_review"),
-            )
-        }
+    fun persistentHeldRouteReviewFailure_keepsRetryingPastMaxAttempts() = runBlocking {
+        val raw = captured(suspectedBankSms())
+        assertReviewStorageFailureStaysOpen(raw)
     }
 
     @Test
     fun persistentProcessingErrorReviewFailure_keepsRetryingPastMaxAttempts() = runBlocking {
         val raw = captured()
         harness.parserFailuresRemaining.set(Int.MAX_VALUE)
-        val processStored = harness.processStored(
-            derivedFailures = DerivedFailureInjection(
-                processingErrorUpsertFailuresRemaining = AtomicInteger(Int.MAX_VALUE),
-            ),
-        )
-
-        val results = (0..LiveSmsProcessingWorker.MAX_ATTEMPTS).map { attempt ->
-            worker(raw.id, attempt = attempt, processStored = processStored).doWork()
-        }
-
-        assertEquals(List(LiveSmsProcessingWorker.MAX_ATTEMPTS + 1) { ListenableWorker.Result.retry() }, results)
-        assertNotNull(harness.rawRepo.getById(raw.id))
-        assertNull(harness.parsedRepo.findByRawSmsId(raw.id))
-        assertNull(harness.ftRepo.findByRawSmsId(raw.id))
-        assertNull(harness.reviewRepo.findByRawSmsId(raw.id))
-        assertTrue(harness.processingRetryRepo.listRetryableRawSmsIds().isEmpty())
-        assertEquals(listOf(raw.id), harness.rawRepo.listIdsAwaitingProcessing())
+        assertReviewStorageFailureStaysOpen(raw)
     }
 
     @Test
@@ -412,7 +383,7 @@ class LiveSmsProcessingWorkerTest {
 
         assertEquals(ListenableWorker.Result.success(), worker(raw.id, processStored = processStored).doWork())
         assertEquals(posted!!.id, harness.ftRepo.findByRawSmsId(raw.id)!!.id)
-        assertEquals(1, harness.db.financialTransactionDao().count())
+        assertEquals(1, harness.db.financialTransactionDao().listAll().size)
         assertEquals(ReviewStatus.RESOLVED, harness.reviewRepo.findByRawSmsId(raw.id)!!.status)
     }
 
@@ -474,7 +445,7 @@ class LiveSmsProcessingWorkerTest {
         val outcome = processStored.process(raw.id)
         assertTrue(outcome is SmsIngestionResult.Parsed)
         assertEquals(ListenableWorker.Result.success(), worker(raw.id, processStored = processStored).doWork())
-        assertEquals(1, harness.db.financialTransactionDao().count())
+        assertEquals(1, harness.db.financialTransactionDao().listAll().size)
         assertEquals(FinancialTransactionType.EXPENSE, harness.ftRepo.findByRawSmsId(raw.id)!!.type)
     }
 
@@ -509,11 +480,7 @@ class LiveSmsProcessingWorkerTest {
         assertEquals(0, restarted.schedulePendingProcessing())
     }
 
-    private suspend fun assertReviewStorageFailureStaysOpen(
-        parseOverride: (com.baraa.masroof.parsing.model.SmsParseInput) -> ParseResult,
-    ) {
-        val raw = captured()
-        harness.parseOverride = parseOverride
+    private suspend fun assertReviewStorageFailureStaysOpen(raw: RawSms) {
         val processStored = harness.processStored(
             derivedFailures = DerivedFailureInjection(
                 processingErrorUpsertFailuresRemaining = AtomicInteger(Int.MAX_VALUE),
@@ -532,6 +499,9 @@ class LiveSmsProcessingWorkerTest {
         assertTrue(harness.processingRetryRepo.listRetryableRawSmsIds().isEmpty())
         assertEquals(listOf(raw.id), harness.rawRepo.listIdsAwaitingProcessing())
     }
+
+    /** Only near the bank's sender, so it is held for a direct review and never parsed. */
+    private fun suspectedBankSms(): RawSms = LiveSmsProcessingHarness.liveSms().copy(sender = "AlJaziraX")
 
     private suspend fun captured(raw: RawSms = LiveSmsProcessingHarness.liveSms()): RawSms {
         assertTrue(harness.capture.capture(raw) is BankSmsCaptureResult.Captured)

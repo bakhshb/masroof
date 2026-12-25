@@ -44,7 +44,6 @@ class PatternStoreRetirementTest {
             assertTrue(runCatching { store.load() }.exceptionOrNull() is DatabaseRestartRequiredException)
             assertTrue(runCatching { store.saveBank(edited.generation, BankMessagePatterns("OTHER_BANK", listOf("Other"))) }
                 .exceptionOrNull() is DatabaseRestartRequiredException)
-            assertTrue(runCatching { store.captureRaw() }.exceptionOrNull() is DatabaseRestartRequiredException)
             assertFalse(c.storage.database.isOpen)
             assertEquals(emptyList<String>(), live.parentFile!!.listFiles()!!.map { it.name }.filter { it.startsWith(MasroofDatabase.NAME) && !it.contains(".parked") })
             c.close()

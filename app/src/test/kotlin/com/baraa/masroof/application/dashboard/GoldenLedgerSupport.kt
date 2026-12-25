@@ -32,9 +32,11 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.math.RoundingMode
+import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 
 /** Independent expected numbers for the golden ledger. */
@@ -218,7 +220,8 @@ object GoldenLedgerCorpus {
 object GoldenLedgerRunner {
     private val zone: ZoneId = ZoneId.of("Asia/Riyadh")
 
-    suspend fun prepare(world: DashboardLedgerWorld, scenario: GoldenLedgerScenario) {
+    /** Registers the scenario's own accounts and cards, before any message arrives. */
+    suspend fun registerOwned(world: DashboardLedgerWorld, scenario: GoldenLedgerScenario) {
         for (account in scenario.ownedAccounts) {
             world.accounts.setOwnership(
                 AccountReference(Bank.fromId(account.bank), account.masked),
@@ -228,8 +231,12 @@ object GoldenLedgerRunner {
         for (card in scenario.ownedCards) {
             val reference = CardReference(Bank.fromId(card.bank), card.last4)
             world.cards.setOwnership(reference, OwnershipStatus.OWNED)
-            world.cards.updateCardType(reference, CardType.valueOf(card.type))
+            world.db.cardRegistryDao().updateCardType(reference.bank.id, card.last4, CardType.valueOf(card.type).name)
         }
+    }
+
+    suspend fun prepare(world: DashboardLedgerWorld, scenario: GoldenLedgerScenario) {
+        registerOwned(world, scenario)
         if (scenario.messages.isNotEmpty()) {
             requireSuccessfulImport(
                 id = scenario.id,
@@ -244,7 +251,10 @@ object GoldenLedgerRunner {
 
     suspend fun read(world: DashboardLedgerWorld, scenario: GoldenLedgerScenario): GoldenLedgerSnapshot {
         val period = FinancialPeriodPolicy.periodContaining(LocalDate.parse(scenario.periodAnchor))
-        val projection = world.dashboardService().loadOverview(period)
+        // Spending trends stop at today, so a period is read on its last day, whatever the world's clock says.
+        val lastDay = Clock.fixed(period.displayEndDateInclusive.atTime(LocalTime.NOON).atZone(zone).toInstant(), zone)
+        val projection = world.dashboardService(clock = lastDay).loadOverview(period)
+        val spendingGross = signedText(requireNotNull(projection.spendingTrends).overall.totalBeforeRefunds)
         val rawIds = world.rawRepo.listIdsByReceivedAt()
         val rawRows = rawIds.mapNotNull { world.rawRepo.getById(it) }
         val parsed = world.parsedRepo.listAll().map { record ->
@@ -292,7 +302,7 @@ object GoldenLedgerRunner {
             "accountsFleetInflow" to (fleet.totalInflow?.let(::moneyText) ?: ""),
             "accountsFleetOutflow" to (fleet.totalOutflow?.let(::moneyText) ?: ""),
             "accountsFleetRemaining" to (fleet.totalRemaining?.let(::signedText) ?: ""),
-            "spendingGross" to moneyText(projection.summary.spendingGross),
+            "spendingGross" to spendingGross,
             "excludedOtherCurrencyCount" to projection.summary.excludedOtherCurrencyCount.toString(),
         )
         projection.ownedAccountPeriodSummaries.forEach { summary ->
@@ -315,7 +325,7 @@ object GoldenLedgerRunner {
             accountsFleetInflow = fleet.totalInflow?.let(::moneyText),
             accountsFleetOutflow = fleet.totalOutflow?.let(::moneyText),
             accountsFleetRemaining = fleet.totalRemaining?.let(::signedText),
-            spendingGross = moneyText(projection.summary.spendingGross),
+            spendingGross = spendingGross,
             excludedOtherCurrencyCount = projection.summary.excludedOtherCurrencyCount,
             accounts = accountLines,
             metrics = metrics,

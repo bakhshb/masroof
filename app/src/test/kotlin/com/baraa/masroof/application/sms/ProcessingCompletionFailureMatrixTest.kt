@@ -84,7 +84,7 @@ class ProcessingCompletionFailureMatrixTest {
         assertTrue(incomplete.cause is ReconciliationIncompleteException)
         assertNotNull(harness.parsedRepo.findByRawSmsId(raw.id))
         assertNull(harness.ftRepo.findByRawSmsId(raw.id))
-        assertEquals(1, harness.db.rawSmsDao().count())
+        assertEquals(1, harness.db.rawSmsDao().listIdsByReceivedAt().size)
         assertEquals(listAllBefore, harness.reconciliationListAllCalls.get())
 
         val results = (0 until LiveSmsProcessingWorker.MAX_ATTEMPTS).map { attempt ->
@@ -130,8 +130,8 @@ class ProcessingCompletionFailureMatrixTest {
             ListenableWorker.Result.success(),
             worker(raw.id, processStored = harness.processStored()).doWork(),
         )
-        assertEquals(1, harness.db.financialTransactionDao().count())
-        assertEquals(1, harness.db.rawSmsDao().count())
+        assertEquals(1, harness.db.financialTransactionDao().listAll().size)
+        assertEquals(1, harness.db.rawSmsDao().listIdsByReceivedAt().size)
         assertEquals(FinancialTransactionType.EXPENSE, harness.ftRepo.findByRawSmsId(raw.id)!!.type)
         assertEquals(listOf(raw.id), harness.ftRepo.listRawSmsIds(harness.ftRepo.findByRawSmsId(raw.id)!!.id))
         assertTrue(harness.processingRetryRepo.listRetryableRawSmsIds().isEmpty())
@@ -185,7 +185,7 @@ class ProcessingCompletionFailureMatrixTest {
             (finished as HistoricalBatchDerivedResult.Incomplete).stage,
         )
         assertEquals(1, schedules.get())
-        assertEquals(1, harness.db.financialTransactionDao().count())
+        assertEquals(1, harness.db.financialTransactionDao().listAll().size)
         val postedId = listOf(first.id, second.id).single { harness.ftRepo.findByRawSmsId(it) != null }
         val missingId = listOf(first.id, second.id).single { it != postedId }
         assertEquals(listOf(postedId), harness.ftRepo.listRawSmsIds(harness.ftRepo.findByRawSmsId(postedId)!!.id))
@@ -203,12 +203,12 @@ class ProcessingCompletionFailureMatrixTest {
             listOf(first.id, second.id),
             harness.processingRetryRepo.listRetryableRawSmsIds(ProcessingRetryMode.HISTORICAL_BATCH),
         )
-        assertEquals(1, harness.db.financialTransactionDao().count())
+        assertEquals(1, harness.db.financialTransactionDao().listAll().size)
 
         harness.nonthrowingSaveConflicts.set(0)
         harness.derivedRecovery().recoverPending()
         assertTrue(harness.processingRetryRepo.listRetryableRawSmsIds().isEmpty())
-        assertEquals(2, harness.db.financialTransactionDao().count())
+        assertEquals(2, harness.db.financialTransactionDao().listAll().size)
         assertNotNull(harness.ftRepo.findByRawSmsId(missingId))
         assertEquals(1, harness.ftRepo.listRawSmsIds(harness.ftRepo.findByRawSmsId(first.id)!!.id).size)
         assertEquals(1, harness.ftRepo.listRawSmsIds(harness.ftRepo.findByRawSmsId(second.id)!!.id).size)
@@ -237,7 +237,7 @@ class ProcessingCompletionFailureMatrixTest {
         assertEquals(ReviewResolutionKind.USER_NON_FINANCIAL, resolutionOf(closed.id))
         assertEquals(ReviewResolutionKind.USER_EXTERNAL_TRANSFER, resolutionOf(external.id))
         assertEquals(ReviewResolutionKind.USER_SELF_TRANSFER_PAIR, resolutionOf(paired.id))
-        assertEquals(0, harness.db.financialTransactionDao().count())
+        assertEquals(0, harness.db.financialTransactionDao().listAll().size)
         val retry = harness.processingRetryRepo.listRetryableRawSmsIds(ProcessingRetryMode.HISTORICAL_BATCH)
         assertFalse(closed.id in retry)
         assertTrue(open.id in retry)

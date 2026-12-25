@@ -41,7 +41,7 @@ class HistoricalBatchDurabilityTest {
             assertNotNull(harness.ftRepo.findByRawSmsId(raw.id))
             assertTrue(harness.processingRetryRepo.listRetryableRawSmsIds().isEmpty())
             harness.derivedRecovery().recoverPending()
-            assertEquals(1, harness.db.financialTransactionDao().count())
+            assertEquals(1, harness.db.financialTransactionDao().listAll().size)
         }
     }
 

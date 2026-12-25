@@ -1,9 +1,7 @@
 package com.baraa.masroof.testsupport
 
-import com.baraa.masroof.domain.model.CardNetwork
 import com.baraa.masroof.domain.model.CardReference
 import com.baraa.masroof.domain.model.CardRegistryEntry
-import com.baraa.masroof.domain.model.CardType
 import com.baraa.masroof.domain.model.OwnershipStatus
 import com.baraa.masroof.domain.repository.CardRegistryRepository
 
@@ -24,8 +22,4 @@ open class NoOpCardRegistryRepository(
     override suspend fun listAll(): List<CardRegistryEntry> = entries
 
     override suspend fun updateDisplayName(reference: CardReference, displayName: String?) = Unit
-
-    override suspend fun updateCardNetwork(reference: CardReference, network: CardNetwork?) = Unit
-
-    override suspend fun updateCardType(reference: CardReference, cardType: CardType?) = Unit
 }

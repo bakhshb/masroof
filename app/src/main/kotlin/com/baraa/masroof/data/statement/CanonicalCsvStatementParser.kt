@@ -130,7 +130,6 @@ class CanonicalCsvStatementParser : StatementParser {
             entries += parseRow(
                 record = record,
                 headerIndex = headerIndex,
-                lineNumber = lineNumber,
                 knownBankIds = knownBankIds,
                 seen = seen,
                 balances = balances,
@@ -140,7 +139,6 @@ class CanonicalCsvStatementParser : StatementParser {
         }
         if (entries.isEmpty() && declaredAccounts.isEmpty()) fail(StatementRejection.AMBIGUOUS_HEADER)
         return ParsedBankStatement(
-            formatVersion = CanonicalStatementFormat.VERSION,
             coverage = coverage,
             accounts = declaredAccounts.toList(),
             entries = entries,
@@ -159,7 +157,6 @@ class CanonicalCsvStatementParser : StatementParser {
         coverage: StatementCoverage,
         accounts: Set<StatementMatchPolicy.QualifiedAccount>,
     ): ParsedBankStatement = ParsedBankStatement(
-        formatVersion = CanonicalStatementFormat.VERSION,
         coverage = coverage,
         accounts = accounts.toList(),
         entries = emptyList(),
@@ -223,7 +220,6 @@ class CanonicalCsvStatementParser : StatementParser {
     private fun parseRow(
         record: List<String>,
         headerIndex: Map<String, Int>,
-        lineNumber: Int,
         knownBankIds: Set<String>,
         seen: MutableSet<MovementKey>,
         balances: MutableMap<String, BalanceBuilder>,
@@ -290,12 +286,10 @@ class CanonicalCsvStatementParser : StatementParser {
         val builder = balances.getOrPut(balanceKey) { BalanceBuilder(bank, accountMasked) }
         builder.merge(opening, closing)
         return BankStatementEntry(
-            lineNumber = lineNumber,
             bank = bank,
             accountMasked = accountMasked,
             bookedDate = booked.date,
             bookedAtTime = booked.time,
-            bookedAtRaw = bookedRaw,
             direction = direction,
             amount = amount,
             description = description,

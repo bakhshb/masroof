@@ -4,7 +4,10 @@ import com.baraa.masroof.core.money.Currency
 import com.baraa.masroof.core.money.Money
 import com.baraa.masroof.domain.model.FinancialTransaction
 import com.baraa.masroof.domain.model.FinancialTransactionType
+import com.baraa.masroof.domain.model.LoanType
+import com.baraa.masroof.domain.model.MessageFamily
 import com.baraa.masroof.domain.period.FinancialPeriod
+import com.baraa.masroof.testsupport.parsedRecord
 import com.baraa.masroof.testsupport.tx
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -107,6 +110,9 @@ class DailySpendingTrendBuilderTest {
             FinancialTransactionType.CREDIT_CARD_PAYMENT to "100",
             FinancialTransactionType.SELF_TRANSFER to "500",
             FinancialTransactionType.INCOME to "1000",
+            FinancialTransactionType.EXTERNAL_TRANSFER_IN to "700",
+            FinancialTransactionType.ADJUSTMENT to "40",
+            FinancialTransactionType.UNKNOWN to "15",
         )
         val trend = DailySpendingTrendBuilder.build(period,
             types.mapIndexed { index, (type, amount) -> tx("$index", type, amount, occurredAt = Instant.parse(at)) },
@@ -115,6 +121,45 @@ class DailySpendingTrendBuilderTest {
         assertEquals("670.00", trend.totalSpending.amount.toPlainString())
         assertEquals("223.33", trend.averageDailySpending.amount.toPlainString())
         assertEquals(listOf("670.00", "0.00", "0.00"), trend.points.map { it.spending.amount.toPlainString() })
+    }
+
+    @Test
+    fun refundBelowExpense_keepsGrossRefundsAndNetApart() {
+        val trend = build(listOf(
+            tx("expense", FinancialTransactionType.EXPENSE, "100", occurredAt = Instant.parse("2026-07-27T07:00:00Z")),
+            tx("refund", FinancialTransactionType.REFUND, "20", occurredAt = Instant.parse("2026-07-28T07:00:00Z")),
+        ))
+        assertEquals("100.00", trend.totalBeforeRefunds.amount.toPlainString())
+        assertEquals("20.00", trend.totalRefunds.amount.toPlainString())
+        assertEquals("80.00", trend.totalSpending.amount.toPlainString())
+    }
+
+    @Test
+    fun refundAboveExpense_makesNetNegative() {
+        val trend = build(listOf(
+            tx("refund", FinancialTransactionType.REFUND, "120", occurredAt = Instant.parse("2026-07-27T07:00:00Z")),
+            tx("expense", FinancialTransactionType.EXPENSE, "100", occurredAt = Instant.parse("2026-07-28T07:00:00Z")),
+        ))
+        assertEquals("100.00", trend.totalBeforeRefunds.amount.toPlainString())
+        assertEquals("120.00", trend.totalRefunds.amount.toPlainString())
+        assertEquals("-20.00", trend.totalSpending.amount.toPlainString())
+    }
+
+    @Test
+    fun feeCountsAsSpending_unlessItIsAFinancingInstallment() {
+        val at = Instant.parse("2026-07-27T07:00:00Z")
+        val transactions = listOf(
+            tx("expense", FinancialTransactionType.EXPENSE, "100", occurredAt = at),
+            tx("fee", FinancialTransactionType.FEE, "5", occurredAt = at),
+            tx("installment", FinancialTransactionType.FEE, "300", linked = listOf("evt-loan"), occurredAt = at),
+        )
+        val loanSms = parsedRecord("evt-loan", MessageFamily.FINANCING_INSTALLMENT, loanType = LoanType.PERSONAL)
+        fun total(includeFinancialOutflows: Boolean): String = DailySpendingTrendBuilder.build(
+            period, transactions, listOf(loanSms), Currency.SAR, emptyMap(), zone, LocalDate.parse("2026-07-29"), includeFinancialOutflows,
+        ).totalSpending.amount.toPlainString()
+
+        assertEquals("105.00", total(includeFinancialOutflows = false))
+        assertEquals("405.00", total(includeFinancialOutflows = true))
     }
 
     @Test

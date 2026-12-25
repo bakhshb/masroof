@@ -6,9 +6,7 @@ import com.baraa.masroof.domain.model.FinancialTransactionType
 import com.baraa.masroof.domain.model.MessageFamily
 import com.baraa.masroof.domain.model.OwnershipStatus
 import com.baraa.masroof.domain.model.PurchaseChannel
-import com.baraa.masroof.domain.model.TransferOwnershipType
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -50,10 +48,6 @@ class TransactionClassifierTest {
 
         val classified = result as ClassificationResult.Classified
         assertEquals(FinancialTransactionType.SELF_TRANSFER, classified.transactionType)
-        assertEquals(TransferOwnershipType.SELF_TRANSFER, classified.transferOwnership)
-        assertFalse(classified.impact.countsAsExpense)
-        assertFalse(classified.impact.countsAsIncome)
-        assertEquals(NetWorthEffect.ZERO, classified.impact.netWorthEffect)
     }
 
     @Test
@@ -69,9 +63,6 @@ class TransactionClassifierTest {
 
         val classified = result as ClassificationResult.Classified
         assertEquals(FinancialTransactionType.SELF_TRANSFER, classified.transactionType)
-        assertFalse(classified.impact.countsAsExpense)
-        assertFalse(classified.impact.countsAsIncome)
-        assertEquals(NetWorthEffect.ZERO, classified.impact.netWorthEffect)
     }
 
     @Test
@@ -87,10 +78,6 @@ class TransactionClassifierTest {
 
         val classified = result as ClassificationResult.Classified
         assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_IN, classified.transactionType)
-        assertEquals(TransferOwnershipType.EXTERNAL_INCOMING, classified.transferOwnership)
-        assertFalse(classified.impact.countsAsIncome)
-        assertFalse(classified.impact.countsAsExpense)
-        assertEquals(NetWorthEffect.UNRESOLVED, classified.impact.netWorthEffect)
     }
 
     @Test
@@ -106,24 +93,6 @@ class TransactionClassifierTest {
 
         val classified = result as ClassificationResult.Classified
         assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, classified.transactionType)
-        assertEquals(TransferOwnershipType.EXTERNAL_OUTGOING, classified.transferOwnership)
-        assertFalse(classified.impact.countsAsExpense)
-        assertFalse(classified.impact.countsAsIncome)
-        assertEquals(NetWorthEffect.UNRESOLVED, classified.impact.netWorthEffect)
-    }
-
-    @Test
-    fun externalTransfers_doNotInferNetWorthFromCashDirection() {
-        val incoming = FinancialImpactCalculator.forType(FinancialTransactionType.EXTERNAL_TRANSFER_IN)
-        val outgoing = FinancialImpactCalculator.forType(FinancialTransactionType.EXTERNAL_TRANSFER_OUT)
-
-        assertFalse(incoming.countsAsExpense)
-        assertFalse(incoming.countsAsIncome)
-        assertEquals(NetWorthEffect.UNRESOLVED, incoming.netWorthEffect)
-
-        assertFalse(outgoing.countsAsExpense)
-        assertFalse(outgoing.countsAsIncome)
-        assertEquals(NetWorthEffect.UNRESOLVED, outgoing.netWorthEffect)
     }
 
     @Test
@@ -135,9 +104,6 @@ class TransactionClassifierTest {
         assertTrue(result is ClassificationResult.Classified)
         val classified = result as ClassificationResult.Classified
         assertEquals(FinancialTransactionType.BILL_PAYMENT, classified.transactionType)
-        assertTrue(classified.impact.countsAsExpense)
-        assertFalse(classified.impact.countsAsIncome)
-        assertEquals(NetWorthEffect.DECREASE, classified.impact.netWorthEffect)
     }
 
     @Test
@@ -161,9 +127,6 @@ class TransactionClassifierTest {
         val current = currentResult as ClassificationResult.Classified
         assertEquals(FinancialTransactionType.EXPENSE, debit.transactionType)
         assertEquals(FinancialTransactionType.EXPENSE, current.transactionType)
-        assertTrue(debit.impact.countsAsExpense)
-        assertTrue(current.impact.countsAsExpense)
-        assertFalse(debit.impact.countsAsIncome)
     }
 
     @Test
@@ -178,12 +141,10 @@ class TransactionClassifierTest {
 
         val classified = result as ClassificationResult.Classified
         assertEquals(FinancialTransactionType.EXPENSE, classified.transactionType)
-        assertTrue(classified.impact.countsAsExpense)
-        assertEquals(NetWorthEffect.DECREASE, classified.impact.netWorthEffect)
     }
 
     @Test
-    fun creditCardPayment_isNotExpense() {
+    fun creditCardPayment_classifiesToCreditCardPaymentType() {
         val fromFamily = TransactionClassifier.classify(
             ClassificationEvidence(
                 messageFamily = MessageFamily.CARD_PAYMENT,
@@ -204,27 +165,20 @@ class TransactionClassifierTest {
         val b = fromTransferShape as ClassificationResult.Classified
         assertEquals(FinancialTransactionType.CREDIT_CARD_PAYMENT, a.transactionType)
         assertEquals(FinancialTransactionType.CREDIT_CARD_PAYMENT, b.transactionType)
-        assertFalse(a.impact.countsAsExpense)
-        assertFalse(a.impact.countsAsIncome)
-        assertEquals(NetWorthEffect.ZERO, a.impact.netWorthEffect)
-        assertFalse(b.impact.countsAsExpense)
     }
 
     @Test
-    fun refund_isNotOrdinaryIncome() {
+    fun refund_classifiesToRefundType() {
         val result = TransactionClassifier.classify(
             ClassificationEvidence(messageFamily = MessageFamily.REFUND),
         )
 
         val classified = result as ClassificationResult.Classified
         assertEquals(FinancialTransactionType.REFUND, classified.transactionType)
-        assertFalse(classified.impact.countsAsIncome)
-        assertFalse(classified.impact.countsAsExpense)
-        assertEquals(NetWorthEffect.INCREASE, classified.impact.netWorthEffect)
     }
 
     @Test
-    fun cashWithdrawal_isNotAutomaticallyExpense() {
+    fun cashWithdrawal_classifiesToCashWithdrawalType() {
         val result = TransactionClassifier.classify(
             ClassificationEvidence(
                 messageFamily = MessageFamily.WITHDRAWAL,
@@ -234,21 +188,16 @@ class TransactionClassifierTest {
 
         val classified = result as ClassificationResult.Classified
         assertEquals(FinancialTransactionType.CASH_WITHDRAWAL, classified.transactionType)
-        assertFalse(classified.impact.countsAsExpense)
-        assertFalse(classified.impact.countsAsIncome)
-        assertEquals(NetWorthEffect.ZERO, classified.impact.netWorthEffect)
     }
 
     @Test
-    fun fee_countsAsExpense() {
+    fun fee_classifiesToFeeType() {
         val result = TransactionClassifier.classify(
             ClassificationEvidence(messageFamily = MessageFamily.FEE),
         )
 
         val classified = result as ClassificationResult.Classified
         assertEquals(FinancialTransactionType.FEE, classified.transactionType)
-        assertTrue(classified.impact.countsAsExpense)
-        assertEquals(NetWorthEffect.DECREASE, classified.impact.netWorthEffect)
     }
 
     @Test
@@ -280,7 +229,7 @@ class TransactionClassifierTest {
         listOf(ownedToUnknown, unknownToOwned, unknownToUnknown).forEach { result ->
             assertTrue(result is ClassificationResult.NeedsReview)
             val review = result as ClassificationResult.NeedsReview
-            assertEquals(TransferOwnershipType.UNKNOWN, review.transferOwnership)
+            assertEquals(listOf("transfer_ownership_unknown_no_guess"), review.reasons)
             assertTrue(review.tentativeType != FinancialTransactionType.SELF_TRANSFER)
             assertTrue(review.tentativeType != FinancialTransactionType.EXTERNAL_TRANSFER_IN)
             assertTrue(review.tentativeType != FinancialTransactionType.EXTERNAL_TRANSFER_OUT)
@@ -306,7 +255,6 @@ class TransactionClassifierTest {
 
         val classified = result as ClassificationResult.Classified
         assertEquals(FinancialTransactionType.CREDIT_CARD_PAYMENT, classified.transactionType)
-        assertFalse(classified.impact.countsAsExpense)
     }
 
     /** Paying another person's card, or into an account, is not a payment of the user's own card. */

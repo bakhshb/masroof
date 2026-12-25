@@ -74,10 +74,9 @@ class PrivateBackupAnalysisTest {
             val analysis = AnalyticsWorkflow(c, context, clock).also { workflow = it }
             analysis.refresh()
             val snapshot = requireNotNull(analysis.state.value.snapshot)
-            val replay = analysis.replayForecasts()
             assertTrue("Analysis must not change the financial ledger", MessageDigest.isEqual(before, ledgerFingerprint()))
             File(host.filesDir, "private-probe-summary.json").writeText(
-                """{"forecastMethod":"${snapshot.method}","forecastReason":"${snapshot.modelReason}","coveredDays":${snapshot.quality.coveredDays}","recurringCandidates":${snapshot.candidates.size},"spendingObservations":${analysis.state.value.observations.size},"replayEligible":${replay.count { it.forecast.total != null }},"ledgerUnchanged":true}""")
+                """{"forecastMethod":"${snapshot.method}","forecastReason":"${snapshot.modelReason}","coveredDays":${snapshot.quality.coveredDays}","recurringCandidates":${snapshot.candidates.size},"spendingObservations":${analysis.state.value.observations.size},"ledgerUnchanged":true}""")
         } finally {
             workflow?.close()
             container?.close()

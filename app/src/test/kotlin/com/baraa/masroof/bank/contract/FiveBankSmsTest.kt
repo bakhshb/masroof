@@ -35,20 +35,19 @@ class FiveBankSmsTest {
         val compact = snb.parse(SmsParseInput("compact", "SNB-AlAhli",
             "حوالة صادرة داخلية ب125.50 SAR\nل*5678 TEST PERSON\n2026-09-15 12:30", at))
         assertFalse(compact.toString(), compact is ParseResult.Success)
-        assertEquals("125.50", BankSmsAdapterContract.parsedEvent(compact)?.amount?.amount?.toPlainString())
+        assertEquals("125.50", compact.event.amount?.amount?.toPlainString())
         // A full IBAN is text, never shortened into an owned account suffix.
         val iban = snb.parse(SmsParseInput("iban", "SNB-AlAhli",
             "حوالة صادرة داخلية\nمن حساب SA0380000000608010167519\nمبلغ 100 SAR\nفي 2026-09-15 12:30", at))
-        assertNull(BankSmsAdapterContract.parsedEvent(iban)?.sourceAccountRef)
+        assertNull(iban.event.sourceAccountRef)
     }
 
     @Test fun fixtures_preserveFinancialFactsAndSecurityGates() {
         rows.forEach { row ->
             val label = row.text("id")
             val result = BankSmsAdapterContract.parse(adapters.getValue(row.text("bankId")), sms(row))
-            val event = BankSmsAdapterContract.parsedEvent(result)
-            assertNotNull(label, event)
-            assertEquals("$label: status, $result", row.text("status"), event!!.parseStatus.name)
+            val event = result.event
+            assertEquals("$label: status, $result", row.text("status"), event.parseStatus.name)
             assertEquals(label, row.text("family"), event.messageFamily.name)
             row["amount"]?.jsonPrimitive?.contentOrNull?.let {
                 assertEquals(label, 0, it.toBigDecimal().compareTo(event.amount!!.amount))
@@ -89,7 +88,7 @@ class FiveBankSmsTest {
             val input = MessageInput("private-$index", row.text("sender"), row.text("body"), Instant.now(), true)
             val interpretation = engines.getValue(bank).interpretRouted(input, BankId(bank))
             val result = InterpretationDraftMapper().map(input, interpretation, Bank(bank))
-            val status = BankSmsAdapterContract.parsedEvent(result)?.parseStatus?.name ?: result.javaClass.simpleName
+            val status = result.event.parseStatus.name
             counts.merge("$bank:$status", 1, Int::plus)
             if (result is ParseResult.ReviewRequired) interpretation.diagnostics.forEach {
                 findings.merge("$bank:${it.code}", 1, Int::plus)

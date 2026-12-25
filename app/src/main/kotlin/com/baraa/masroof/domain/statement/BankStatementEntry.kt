@@ -7,7 +7,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 /**
- * Canonical statement CSV, version [CanonicalStatementFormat.VERSION].
+ * Canonical statement CSV, version [CanonicalStatementFormat.VERSION_DIRECTIVE].
  *
  * The contract lives here so the screen cannot invent columns. A file is one
  * UTF-8 comma-separated table. The optional first record is the directive
@@ -60,7 +60,6 @@ import java.time.LocalDateTime
  * a temp file.
  */
 object CanonicalStatementFormat {
-    const val VERSION: Int = 1
     const val VERSION_DIRECTIVE: String = "# masroof-statement-v1"
     const val PERIOD_START_DIRECTIVE: String = "# periodStart="
     const val PERIOD_END_DIRECTIVE: String = "# periodEnd="
@@ -111,12 +110,10 @@ enum class StatementRejection {
  * One movement from a canonical statement. Text stays in memory for the session.
  */
 data class BankStatementEntry(
-    val lineNumber: Int,
     val bank: Bank,
     val accountMasked: String,
     val bookedDate: LocalDate,
     val bookedAtTime: LocalDateTime?,
-    val bookedAtRaw: String,
     val direction: StatementDirection,
     val amount: Money,
     val description: String,
@@ -141,7 +138,6 @@ data class StatementAccountBalance(
 )
 
 data class ParsedBankStatement(
-    val formatVersion: Int,
     val coverage: StatementCoverage,
     /**
      * Accounts named by `# bankId` / `# accountMasked` directives.

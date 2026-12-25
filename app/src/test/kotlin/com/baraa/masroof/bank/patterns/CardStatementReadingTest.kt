@@ -57,7 +57,7 @@ class CardStatementReadingTest {
                 .parse(SmsParseInput("statement", sender, body, Instant.parse("2026-10-20T12:00:00Z")))
             assertTrue(result.toString(), result is ParseResult.NonFinancial)
             result as ParseResult.NonFinancial
-            assertEquals("8765", result.event?.cardRef?.last4)
+            assertEquals("8765", result.event.cardRef?.last4)
             assertEquals(CardSmsChannel.STATEMENT, result.details.cardSmsChannel)
             assertTrue(result.details.isStatementSms())
             assertEquals("12.34", result.details.outstandingBalance?.amount?.toPlainString())

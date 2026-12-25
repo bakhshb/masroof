@@ -5,12 +5,13 @@ import android.content.SharedPreferences
 import android.net.Uri
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.baraa.masroof.testsupport.patternDocument
+import com.baraa.masroof.testsupport.putPatterns
 import com.baraa.masroof.application.locale.AppLocale
 import com.baraa.masroof.application.maintenance.MaintenancePreferences
 import com.baraa.masroof.application.theme.ThemeMode
 import com.baraa.masroof.data.repository.RoomCardRegistryRepository
 import com.baraa.masroof.data.room.MasroofDatabase
-import com.baraa.masroof.data.patterns.MessagePatternStore
 import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.domain.model.CardReference
 import com.baraa.masroof.domain.model.OwnershipStatus
@@ -40,9 +41,8 @@ class DatabaseBackupImportTest {
         val prefs = context.getSharedPreferences("onboarding_prefs", Context.MODE_PRIVATE)
         prefs.edit().putBoolean("onboarding_completed", false).commit()
         val live = Room.databaseBuilder(context, MasroofDatabase::class.java, MasroofDatabase.NAME).allowMainThreadQueries().build()
-        val patterns = MessagePatternStore(live)
         val original = patternArchive("ORIGINAL")
-        patterns.restoreRaw(original)
+        live.putPatterns(original)
         val card = CardReference(Bank.BANK_ALJAZIRA, "1111")
         try {
             RoomCardRegistryRepository.from(live).setOwnership(card, OwnershipStatus.OWNED)
@@ -56,7 +56,7 @@ class DatabaseBackupImportTest {
                     val service = DatabaseBackupService(context, live, { closed = true; live.close() }, "test", restartProcess = {}, appLogService = NoOpAppLog)
                     assertEquals(BackupImportOutcome.InvalidPackage, service.importZip(zip))
                     assertFalse(closed)
-                    assertEquals(original, patterns.captureRaw())
+                    assertEquals(original, live.patternDocument())
                     assertFalse(prefs.getBoolean("onboarding_completed", true))
                     assertEquals(OwnershipStatus.OWNED, RoomCardRegistryRepository.from(live).get(card)!!.ownership)
                 } finally { imported.delete(); zip.delete() }
@@ -84,7 +84,7 @@ class DatabaseBackupImportTest {
             val context = ApplicationProvider.getApplicationContext<Context>()
             val live = Room.databaseBuilder(context, MasroofDatabase::class.java, MasroofDatabase.NAME)
                 .allowMainThreadQueries().build()
-            MessagePatternStore(live).restoreRaw(patternArchive("ORIGINAL"))
+            live.putPatterns(patternArchive("ORIGINAL"))
             val imported = createCurrentDatabaseFile(context)
             android.database.sqlite.SQLiteDatabase.openDatabase(imported.path, null, android.database.sqlite.SQLiteDatabase.OPEN_READWRITE)
                 .use { it.execSQL("INSERT INTO pattern_configuration VALUES (1, 1, '{broken')") }
@@ -121,7 +121,7 @@ class DatabaseBackupImportTest {
         val liveDatabase = Room.databaseBuilder(context, MasroofDatabase::class.java, MasroofDatabase.NAME)
             .allowMainThreadQueries()
             .build()
-        MessagePatternStore(liveDatabase).restoreRaw(patternArchive("STC"))
+        liveDatabase.putPatterns(patternArchive("STC"))
 
         val backupService = DatabaseBackupService(
             appContext = context,
@@ -402,7 +402,7 @@ class DatabaseBackupImportTest {
                     CardReference(Bank.BANK_ALJAZIRA, "1111"),
                     OwnershipStatus.OWNED,
                 )
-                MessagePatternStore(liveDatabase).restoreRaw(patternArchive("ORIGINAL"))
+                liveDatabase.putPatterns(patternArchive("ORIGINAL"))
                 // A current-format archive carries its patterns in its own row.
                 val importedDbFile = createCurrentDatabaseFile(context, patternArchive("IMPORTED"))
                 val backupZip = createBackupZip(importedDbFile)
@@ -473,7 +473,7 @@ class DatabaseBackupImportTest {
         val db = Room.databaseBuilder(context, MasroofDatabase::class.java, name).allowMainThreadQueries().build()
         try {
             RoomCardRegistryRepository.from(db).setOwnership(CardReference(Bank.BANK_ALJAZIRA, "7271"), OwnershipStatus.OWNED)
-            patterns?.let(MessagePatternStore(db)::restoreRaw)
+            patterns?.let { db.putPatterns(it) }
         } finally { db.close() }
         val exported = File(context.cacheDir, "current-backup.db")
         context.getDatabasePath(name).copyTo(exported, overwrite = true)

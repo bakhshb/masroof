@@ -462,10 +462,8 @@ class DashboardEvidenceQueriesTest {
         private val records: List<ParsedEventRecord>,
     ) : ParsedEventRepository {
         override suspend fun save(event: ParsedEvent, details: com.baraa.masroof.parsing.model.ParsedEventDetails) = Unit
-        override suspend fun getById(id: String): ParsedEventRecord? = records.firstOrNull { it.event.id == id }
         override suspend fun findByRawSmsId(rawSmsId: String): ParsedEventRecord? =
             records.firstOrNull { it.event.rawSmsId == rawSmsId }
-        override suspend fun deleteByRawSmsId(rawSmsId: String) = Unit
         override suspend fun listAll(): List<ParsedEventRecord> = records
     }
 }

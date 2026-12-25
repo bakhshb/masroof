@@ -975,7 +975,7 @@ class ReviewWorkflowServiceTest {
                 network = BankNetworkType.INTER_BANK,
             ),
         )
-        auto.reconcileStoredEvents()
+        auto.reconcileStoredEventsDetailed()
         val autoPurchase = ftRepo.findByRawSmsId("sms-auto-purchase")!!
         val autoTransfer = ftRepo.findByRawSmsId("sms-auto-transfer")!!
         assertEquals(expected, autoPurchase.occurredAt)

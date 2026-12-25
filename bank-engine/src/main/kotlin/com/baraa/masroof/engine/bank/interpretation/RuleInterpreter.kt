@@ -5,7 +5,7 @@ import com.baraa.masroof.engine.bank.patterns.frozen
 import java.security.MessageDigest
 
 /** Independent rules interpreter. Receipt fallback is explicit durable SMS metadata, never a device clock read. */
-class RuleInterpreter(schema: BankRuleSchema, private val familyAssist: FamilyAssist? = null) {
+class RuleInterpreter(schema: BankRuleSchema) {
     private val snapshot = schema.frozen()
     // Content identity prevents changing literals under an unchanged declared revision.
     val version = InterpretationVersion(1, VERSION, "literal-v${snapshot.schema}-r${snapshot.revision}-" +
@@ -23,16 +23,12 @@ class RuleInterpreter(schema: BankRuleSchema, private val familyAssist: FamilyAs
             }
     }
 
-    /** Router-selected bank: never re-detect a sender after an explicit/stored bank choice. */
-    fun interpretRouted(input: MessageInput, bank: com.baraa.masroof.finance.value.BankId): Interpretation =
-        interpretWithBank(input, bank)
-
-    /** Same as [interpretRouted], with the assistance for this call, so one interpreter serves every caller. */
-    fun interpretRouted(input: MessageInput, bank: com.baraa.masroof.finance.value.BankId, assist: FamilyAssist?): Interpretation =
-        interpretWithBank(input, bank, assist)
-
-    private fun interpretWithBank(input: MessageInput, bank: com.baraa.masroof.finance.value.BankId,
-        familyAssist: FamilyAssist? = this.familyAssist): Interpretation {
+    /**
+     * Router-selected bank: never re-detect a sender after an explicit/stored bank choice.
+     * [familyAssist] is the assistance for this call, so one interpreter serves every caller.
+     */
+    fun interpretRouted(input: MessageInput, bank: com.baraa.masroof.finance.value.BankId,
+        familyAssist: FamilyAssist? = null): Interpretation {
         val blockers = linkedSetOf<Blocker>()
         val diagnostics = mutableListOf<InterpretationDiagnostic>()
         val evidence = mutableListOf<Evidence>()
@@ -256,8 +252,7 @@ class RuleInterpreter(schema: BankRuleSchema, private val familyAssist: FamilyAs
             biller = details.biller, billerCode = details.billerCode, bankNetwork = network.kind,
             cardChannel = observed.card, purchaseChannel = observed.purchase, loanType = observed.loan,
             salaryIncomeWording = observed.salary,
-            debitSourceAccountLast4 = account?.takeIf { observed.card == CardChannel.DEBIT && family in setOf(MessageFamily.PURCHASE, MessageFamily.REFUND) },
-            executionState = if (family in INFORMATIONAL || blockers.isNotEmpty()) null else "EXECUTED")
+            debitSourceAccountLast4 = account?.takeIf { observed.card == CardChannel.DEBIT && family in setOf(MessageFamily.PURCHASE, MessageFamily.REFUND) })
         return result(facts, when {
             blockers.isNotEmpty() -> ParseStatus.REVIEW_REQUIRED
             family in INFORMATIONAL -> ParseStatus.NON_FINANCIAL

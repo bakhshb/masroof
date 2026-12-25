@@ -29,16 +29,8 @@ class RoomParsedEventRepository(
         dao.replaceForHistoricalBatch(ParsedEventMapper.toEntity(event, details), requiredAt.toEpochMilli())
     }
 
-    override suspend fun getById(id: String): ParsedEventRecord? = accessGate.withAccess {
-        dao.getById(id)?.let(ParsedEventMapper::toRecord)
-    }
-
     override suspend fun findByRawSmsId(rawSmsId: String): ParsedEventRecord? = accessGate.withAccess {
         dao.findByRawSmsId(rawSmsId)?.let(ParsedEventMapper::toRecord)
-    }
-
-    override suspend fun deleteByRawSmsId(rawSmsId: String): Unit = accessGate.withAccess<Unit> {
-        dao.deleteByRawSmsId(rawSmsId)
     }
 
     override suspend fun listAll(): List<ParsedEventRecord> = accessGate.withAccess {

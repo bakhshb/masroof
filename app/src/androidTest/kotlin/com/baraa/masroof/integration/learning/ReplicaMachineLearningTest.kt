@@ -6,6 +6,7 @@ import com.baraa.masroof.testsupport.*
 import com.baraa.masroof.application.AppContainer
 import com.baraa.masroof.application.review.ReviewWorkflowResult
 import com.baraa.masroof.domain.model.*
+import com.baraa.masroof.domain.period.FinancialPeriodPolicy
 import com.baraa.masroof.sms.hash.SmsBodyHasher
 import com.baraa.masroof.data.learning.LearningDatabase
 import com.baraa.masroof.data.learning.LearningLabelRow
@@ -214,7 +215,7 @@ class ReplicaMachineLearningTest {
             assertTrue(parsed.event.confidence.reasons.toString(),parsed.event.confidence.reasons.any {it=="family_origin:HUMAN_TEMPLATE"})
             assertEquals(InterpretationOrigin.HUMAN_TEMPLATE,c.patterns.interpretationProvenanceWorkflow.load("ml-loan-next").origin)
             assertEquals(InterpretationOrigin.MANUAL,c.patterns.interpretationProvenanceWorkflow.load("ml-loan-one").origin)
-            val dashboard=c.dashboard.dashboardService.loadCurrentOverview()
+            val dashboard=c.dashboard.dashboardService.loadOverview(FinancialPeriodPolicy.periodContaining(LocalDate.now()))
             assertEquals("298.00",dashboard.loansOverview!!.loans.single().remainingBalance!!.amount.toPlainString())
             File(host.getExternalFilesDir(null),"ml-feedback.txt").writeText("First two messages: UNKNOWN and review required.\nOne real production manual loan decision.\nPending message automatically reparsed and posted.\nModel: $version\nCold reopen preserved learning.\nNext amount extracted fresh: ${parsed.event.amount}\nLatest remaining balance: ${dashboard.loansOverview!!.loans.single().remainingBalance}\nNo repeated review.\n")
         } finally {TestRuntime.reset(host)}

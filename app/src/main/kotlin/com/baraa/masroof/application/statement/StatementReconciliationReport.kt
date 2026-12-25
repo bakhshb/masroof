@@ -23,7 +23,6 @@ import java.time.LocalDate
  * checked against SMS history.
  */
 data class StatementReconciliationReport(
-    val formatVersion: Int,
     /** Declared file coverage. Not the first and last movement dates. */
     val coverage: StatementCoverage,
     val counts: StatementReconciliationCounts,

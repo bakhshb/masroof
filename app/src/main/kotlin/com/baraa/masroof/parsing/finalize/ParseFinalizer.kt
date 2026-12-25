@@ -5,8 +5,6 @@ import com.baraa.masroof.domain.model.ParseStatus
 import com.baraa.masroof.parsing.model.ParseResult
 import com.baraa.masroof.parsing.model.ParsedEventDraft
 import com.baraa.masroof.parsing.validator.ParsedEventValidator
-import com.baraa.masroof.parsing.validator.ValidationFinding
-import com.baraa.masroof.parsing.validator.ValidationSeverity
 
 /**
  * Controlled finalization gate: the only production path that may emit
@@ -24,17 +22,6 @@ class ParseFinalizer(
         val validation = validator.validate(draft)
         val family = draft.messageFamily
         val details = draft.details
-
-        if (family == null || draft.bank == null || draft.confidence == null) {
-            return ParseResult.Invalid(
-                findings = validation.findings + ValidationFinding(
-                    code = "INCOMPLETE_DRAFT",
-                    message = "Draft lacks bank, family, or confidence",
-                    severity = ValidationSeverity.ERROR,
-                ),
-                draft = draft,
-            )
-        }
 
         when (family) {
             MessageFamily.OTP,
@@ -63,12 +50,11 @@ class ParseFinalizer(
             }
 
             else -> {
-                // Financial-looking drafts stay visible: any blocking finding is review, not INVALID.
+                // Financial-looking drafts stay visible: any blocking finding is review.
                 if (!validation.isAcceptableForAutomaticUse) {
                     val withStatus = draft.copy(parseStatus = ParseStatus.REVIEW_REQUIRED)
                     return ParseResult.ReviewRequired(
                         draft = withStatus,
-                        // Bank, family and confidence were checked above, so this cannot throw.
                         event = withStatus.toParsedEvent(eventId),
                         details = details,
                         findings = validation.findings,

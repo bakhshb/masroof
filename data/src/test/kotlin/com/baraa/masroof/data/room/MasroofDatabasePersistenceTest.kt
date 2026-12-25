@@ -76,7 +76,7 @@ class MasroofDatabasePersistenceTest {
         assertEquals(RawSmsInsertResult.Inserted, rawSmsRepo.insertIfAbsent(sms))
         assertEquals(RawSmsInsertResult.AlreadyExists, rawSmsRepo.insertIfAbsent(sms))
         assertEquals(RawSmsInsertResult.AlreadyExists, rawSmsRepo.insertIfAbsent(sms.copy(id = "r2-other")))
-        assertEquals(1, db.rawSmsDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
         assertEquals(sms, rawSmsRepo.getById("r2"))
     }
 
@@ -88,7 +88,7 @@ class MasroofDatabasePersistenceTest {
         val b = sampleSms(id = "b", body = "same", receivedAt = t2, deviceMessageId = null)
         assertEquals(RawSmsInsertResult.Inserted, rawSmsRepo.insertIfAbsent(a))
         assertEquals(RawSmsInsertResult.Inserted, rawSmsRepo.insertIfAbsent(b))
-        assertEquals(2, db.rawSmsDao().count())
+        assertEquals(2, db.rawSmsDao().listIdsByReceivedAt().size)
     }
 
     @Test
@@ -97,7 +97,7 @@ class MasroofDatabasePersistenceTest {
         val b = sampleSms(id = "n2", deviceMessageId = null, body = "two", receivedAt = Instant.ofEpochMilli(2))
         assertEquals(RawSmsInsertResult.Inserted, rawSmsRepo.insertIfAbsent(a))
         assertEquals(RawSmsInsertResult.Inserted, rawSmsRepo.insertIfAbsent(b))
-        assertEquals(2, db.rawSmsDao().count())
+        assertEquals(2, db.rawSmsDao().listIdsByReceivedAt().size)
     }
 
     @Test
@@ -126,7 +126,7 @@ class MasroofDatabasePersistenceTest {
         jobs.awaitAll()
         assertEquals(1, inserted.get())
         assertEquals(31, alreadyExists.get())
-        assertEquals(1, db.rawSmsDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
         assertEquals(sms, rawSmsRepo.getById(sms.id))
     }
 
@@ -151,7 +151,7 @@ class MasroofDatabasePersistenceTest {
         jobs.awaitAll()
         assertEquals(1, inserted.get())
         assertEquals(23, alreadyExists.get())
-        assertEquals(1, db.rawSmsDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
     }
 
     @Test
@@ -180,7 +180,7 @@ class MasroofDatabasePersistenceTest {
         jobs.awaitAll()
         assertEquals(1, inserted.get())
         assertEquals(23, alreadyExists.get())
-        assertEquals(1, db.rawSmsDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
     }
 
     @Test
@@ -214,7 +214,7 @@ class MasroofDatabasePersistenceTest {
             occurredAtLocal = LocalDateTime.parse("2026-08-01T12:26:00"),
         )
         parsedEventRepo.save(event, details)
-        val loaded = parsedEventRepo.getById("evt-pe")
+        val loaded = parsedEventRepo.findByRawSmsId(sms.id)
         assertNotNull(loaded)
         assertEquals(event, loaded!!.event)
         assertEquals(details, loaded.details)
@@ -280,7 +280,7 @@ class MasroofDatabasePersistenceTest {
             occurredAtLocal = LocalDateTime.parse("2026-08-03T16:40:00"),
         )
         parsedEventRepo.save(event, details)
-        val loaded = parsedEventRepo.getById("evt-sep")!!
+        val loaded = parsedEventRepo.findByRawSmsId("sms-sep")!!
         assertEquals("NOT_BILLER", loaded.event.merchant)
         assertEquals("NOT_BILLER_EITHER", loaded.event.counterparty)
         assertEquals("TEST_BILLER", loaded.details.biller)
@@ -312,7 +312,7 @@ class MasroofDatabasePersistenceTest {
             parseStatus = ParseStatus.PARTIAL,
         )
         parsedEventRepo.save(event, ParsedEventDetails())
-        val loaded = parsedEventRepo.getById("evt-enum")!!.event
+        val loaded = parsedEventRepo.findByRawSmsId("sms-enum")!!.event
         assertEquals(MessageFamily.PURCHASE, loaded.messageFamily)
         assertEquals(PurchaseChannel.POS, loaded.purchaseChannel)
         assertEquals(BankNetworkType.INTRA_BANK, loaded.bankNetworkType)
@@ -344,7 +344,7 @@ class MasroofDatabasePersistenceTest {
             ),
             ParsedEventDetails(),
         )
-        parsedEventRepo.deleteByRawSmsId(sms.id)
+        db.parsedEventDao().deleteByRawSmsId(sms.id)
         assertNull(parsedEventRepo.findByRawSmsId(sms.id))
         assertEquals(sms, rawSmsRepo.getById(sms.id))
     }
@@ -395,7 +395,7 @@ class MasroofDatabasePersistenceTest {
             ),
             ParsedEventDetails(occurredAtLocal = LocalDateTime.parse("2026-08-10T09:00:00")),
         )
-        assertEquals(1, db.parsedEventDao().count())
+        assertEquals(1, db.parsedEventDao().listAll().size)
         val loaded = parsedEventRepo.findByRawSmsId(sms.id)!!
         assertEquals("evt-new", loaded.event.id)
         assertEquals(MessageFamily.PURCHASE, loaded.event.messageFamily)
@@ -424,7 +424,7 @@ class MasroofDatabasePersistenceTest {
             parseStatus = ParseStatus.NON_FINANCIAL,
         )
         parsedEventRepo.save(event, ParsedEventDetails())
-        assertEquals(event, parsedEventRepo.getById("evt-nulls")!!.event)
+        assertEquals(event, parsedEventRepo.findByRawSmsId("sms-nulls")!!.event)
     }
 
     private fun sampleSms(

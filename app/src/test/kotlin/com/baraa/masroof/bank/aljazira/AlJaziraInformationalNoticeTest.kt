@@ -31,7 +31,7 @@ class AlJaziraInformationalNoticeTest {
     private fun assertFamily(family: MessageFamily, body: String) = senders.forEach { sender ->
         val result = parse(body, sender)
         assertTrue("$sender: $body -> $result", result is ParseResult.NonFinancial)
-        assertEquals(body, family, (result as ParseResult.NonFinancial).event?.messageFamily)
+        assertEquals(body, family, (result as ParseResult.NonFinancial).event.messageFamily)
     }
 
     private fun assertReviewable(body: String) = senders.forEach { sender ->

@@ -110,15 +110,6 @@ class MadaDebitCardsDashboardVisibilityTest {
                 lastSeenRawSmsId = "sms",
             ),
         )
-        val accountsFleet = AccountsSummary(
-            accounts = listOf(
-                OwnedAccount.from(
-                    bank = bank,
-                    maskedNumber = "****3001",
-                    summary = CurrentAccountSummary.zero(Currency.SAR),
-                ),
-            ),
-        )
         val madaCard = CardRegistryEntry.forTest(
             bank = bank,
             last4 = "8219",
@@ -148,7 +139,6 @@ class MadaDebitCardsDashboardVisibilityTest {
 
         val hierarchy = BankHierarchyBuilder.build(
             ownedAccounts = ownedAccounts,
-            accountsFleet = accountsFleet,
             creditFacilities = facilities,
         )
         val tree = hierarchy.banks.single()

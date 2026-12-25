@@ -122,7 +122,7 @@ class StcSingleAccountJourneyTest {
             val outgoingId = AndroidSmsMapper.toRawSms(rows.last()).id
             assertEquals(beforeApproval.getValue(outgoingId), container.storage.parsedEventRepository.findByRawSmsId(outgoingId))
             assertEquals(ReviewStatus.REQUIRED, container.storage.reviewRepository.findByRawSmsId(outgoingId)!!.status)
-            val inboundOnly = container.dashboard.dashboardService.loadOverview(period).accountsFleet!!.accounts.single { it.bank == Bank(bankId) }
+            val inboundOnly = container.dashboard.dashboardService.loadOverview(period).accountsFleet!!.accounts.single { it.bank == Bank(bankId) }.flow
             assertEquals("150.00", inboundOnly.totalIn.amount.toPlainString())
             assertEquals("0.00", inboundOnly.totalOut.amount.toPlainString())
 
@@ -147,10 +147,10 @@ class StcSingleAccountJourneyTest {
             assertTrue(posted.all { it.sourceContainerId == "account:$bankId:4321" || it.destinationContainerId == "account:$bankId:4321" })
 
             val dashboard = container.dashboard.dashboardService.loadOverview(period)
-            val stc = requireNotNull(dashboard.accountsFleet).accounts.single { it.bank == Bank(bankId) }
+            val stc = requireNotNull(dashboard.accountsFleet).accounts.single { it.bank == Bank(bankId) }.flow
             assertEquals("150.00", stc.totalIn.amount.toPlainString())
             assertEquals("25.00", stc.totalOut.amount.toPlainString())
-            assertEquals("125.00", stc.remaining.amount.toPlainString())
+            assertEquals("125.00", stc.externalSummary().remaining.amount.toPlainString())
             assertEquals(3, dashboard.transactions.size)
             assertEquals(0, workflow.applyPending(bankId, workflow.catalog().generation).processed)
             assertEquals(posted, container.storage.financialTransactionRepository.listAll())
@@ -164,9 +164,9 @@ class StcSingleAccountJourneyTest {
             val future = row("stc-future", incoming.replace("100SAR", "20SAR").replace("Acc:321", "Acc:999"), "2026-10-17T10:00:00Z")
             container.sms.processRawSmsUseCase.ingest(AndroidSmsMapper.toRawSms(future))
             assertEquals(4, container.storage.financialTransactionRepository.listAll().size)
-            val refreshed = container.dashboard.dashboardService.loadOverview(period).accountsFleet!!.accounts.single { it.bank == Bank(bankId) }
+            val refreshed = container.dashboard.dashboardService.loadOverview(period).accountsFleet!!.accounts.single { it.bank == Bank(bankId) }.flow
             assertEquals("170.00", refreshed.totalIn.amount.toPlainString())
-            assertEquals("145.00", refreshed.remaining.amount.toPlainString())
+            assertEquals("145.00", refreshed.externalSummary().remaining.amount.toPlainString())
         } finally {
             container.close()
             context.getDatabasePath("masroof.db").parentFile?.deleteRecursively()

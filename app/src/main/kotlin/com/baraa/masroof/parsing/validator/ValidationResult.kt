@@ -12,17 +12,10 @@ data class ValidationResult(
     val errors: List<ValidationFinding>
         get() = findings.filter { it.severity == ValidationSeverity.ERROR }
 
-    val warnings: List<ValidationFinding>
-        get() = findings.filter { it.severity == ValidationSeverity.WARNING }
-
     val isAcceptableForAutomaticUse: Boolean
         get() = errors.isEmpty()
 
     /** Human-readable reasons for the review row when automatic use is blocked. */
     val reviewReasons: List<String>
         get() = errors.map { it.message }
-
-    /** Stable codes (e.g. `V-011`) of the findings that block automatic use. */
-    val blockingCodes: List<String>
-        get() = errors.map { it.code }.distinct()
 }

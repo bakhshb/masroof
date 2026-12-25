@@ -578,7 +578,6 @@
     <string name="nav_settings">Settings</string>
     <string name="commitments">Commitments</string>
     <string name="total_expenses">Total expenses</string>
-    <string name="expense_basis">Includes purchases, bills, fees, loan repayments, cash withdrawals and outgoing external transfers, less refunds. Self-transfers and card settlements are excluded to avoid counting purchases twice.</string>
     <string name="average_basis">Average over %1$d days, including days with no expenses.</string>
     <string name="guidance_title">Explanation</string>
     <string name="guidance_about">About %1$s</string>

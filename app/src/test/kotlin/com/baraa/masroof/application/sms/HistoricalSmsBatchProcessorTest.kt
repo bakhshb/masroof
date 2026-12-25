@@ -125,7 +125,7 @@ class HistoricalSmsBatchProcessorTest {
         assertEquals(0, parsedRepo.scopedLoadCalls)
         assertEquals(0, transactions.awaitingCalls)
         assertEquals(0, reviews.upserts)
-        assertEquals(0, db.financialTransactionDao().count())
+        assertEquals(0, db.financialTransactionDao().listAll().size)
 
         val finished = batch.finish()
         assertTrue(finished is HistoricalBatchDerivedResult.Succeeded)
@@ -133,7 +133,7 @@ class HistoricalSmsBatchProcessorTest {
         assertEquals(0, parsedRepo.listAllCalls)
         assertEquals(1, parsedRepo.scopedLoadCalls)
         assertEquals(1, transactions.awaitingCalls)
-        assertEquals(2, db.financialTransactionDao().count())
+        assertEquals(2, db.financialTransactionDao().listAll().size)
         assertEquals(FinancialTransactionType.EXPENSE, transactions.findByRawSmsId(first)!!.type)
         assertEquals(FinancialTransactionType.EXPENSE, transactions.findByRawSmsId(second)!!.type)
         assertEquals(null, transactions.findByRawSmsId(otp.id))
@@ -188,7 +188,7 @@ class HistoricalSmsBatchProcessorTest {
         assertTrue(retries.listRetryableRawSmsIds(ProcessingRetryMode.LIVE).isEmpty())
         assertEquals(1, recoverySchedules)
         assertEquals(1, transactions.awaitingCalls)
-        assertEquals(0, db.financialTransactionDao().count())
+        assertEquals(0, db.financialTransactionDao().listAll().size)
     }
 
     @Test
@@ -211,7 +211,7 @@ class HistoricalSmsBatchProcessorTest {
             retries.listRetryableRawSmsIds(ProcessingRetryMode.HISTORICAL_BATCH),
         )
         assertEquals(1, recoverySchedules)
-        assertEquals(0, db.financialTransactionDao().count())
+        assertEquals(0, db.financialTransactionDao().listAll().size)
         assertTrue(retries.listRetryableRawSmsIds(ProcessingRetryMode.LIVE).isEmpty())
     }
 
@@ -265,7 +265,7 @@ class HistoricalSmsBatchProcessorTest {
         val finished = batch.finish()
         assertTrue(finished is HistoricalBatchDerivedResult.Succeeded)
         assertEquals(1, transactions.awaitingCalls)
-        assertEquals(1, db.financialTransactionDao().count())
+        assertEquals(1, db.financialTransactionDao().listAll().size)
         assertTrue(retries.listRetryableRawSmsIds().isEmpty())
     }
 

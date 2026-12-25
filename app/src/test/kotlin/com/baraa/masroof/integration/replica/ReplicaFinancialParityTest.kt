@@ -109,7 +109,7 @@ class ReplicaFinancialParityTest {
             else container.review.onboardingOwnershipWorkflow.markAccountExternal(ref)
         }
         container.storage.cardRegistryRepository.listAll().forEach { container.review.onboardingOwnershipWorkflow.confirmCardOwned(CardReference(it.bank,it.last4)) }
-        container.review.transactionReconciliationService.reconcileStoredEvents()
+        container.review.transactionReconciliationService.reconcileStoredEventsDetailed()
         container.review.reviewWorkflowService.refreshReviewQueue()
     }
     private fun assertOverview(expected: DashboardOverview, actual: DashboardOverview) {
@@ -119,7 +119,7 @@ class ReplicaFinancialParityTest {
         assertEquals("Loans",expected.loansOverview,actual.loansOverview)
         assertEquals("Commitments",expected.commitmentsOverview,actual.commitmentsOverview)
         assertEquals("Merchants",expected.merchantSpending,actual.merchantSpending)
-        assertEquals("Daily trend",expected.dailySpendingTrend,actual.dailySpendingTrend)
+        assertEquals("Spending trends",expected.spendingTrends,actual.spendingTrends)
         assertEquals("Transaction facts",expected.transactionFacts,actual.transactionFacts)
         assertEquals("Owned accounts",expected.ownedAccountContainerIds,actual.ownedAccountContainerIds)
     }

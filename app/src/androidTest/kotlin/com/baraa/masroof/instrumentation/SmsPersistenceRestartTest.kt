@@ -581,7 +581,6 @@ class SmsPersistenceRestartTest {
         assertNull(review.resolutionKind)
         assertNull(review.resolvedTransactionId)
         // UNKNOWN family is reviewed by reconciliation as unknown_message_family.
-        // parse_review_required is only for a ReviewRequired parse that has no event.
         assertTrue(review.reasons.contains("unknown_message_family"))
         return review.id
     }
@@ -853,9 +852,9 @@ private class DeviceSmsSession(
     }
 
     suspend fun counts(): EvidenceCounts = EvidenceCounts(
-        rawSms = database.rawSmsDao().count(),
-        parsedEvents = database.parsedEventDao().count(),
-        transactions = database.financialTransactionDao().count(),
+        rawSms = database.rawSmsDao().listIdsByReceivedAt().size,
+        parsedEvents = database.parsedEventDao().listAll().size,
+        transactions = database.financialTransactionDao().listAll().size,
         reviews = reviewRepo.listAll().size,
     )
 

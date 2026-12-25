@@ -300,7 +300,7 @@ Gate, approved by the owner on 2026-11-12. Every entry point of `TransactionReco
 
 | Entry point | Projection |
 |---|---|
-| `reconcileStoredEventsDetailed`, `reconcileStoredEvents` | `LedgerInputLoader.load()`: the whole history |
+| `reconcileStoredEventsDetailed` | `LedgerInputLoader.load()`: the whole history |
 | `reconcileAffectedRawSmsIds(ids)` | `LedgerInputLoader.loadScope(ids)`: `LedgerProjector.scope` around the ids, grown from the raw SMS, decisions and stored rows it names, the installments of the same loan (`listRawSmsIdsReferencingLoan`) and the transfer and purchase candidates of `LedgerProjector.pairingWindow` (`ParsedEventRepository.listTransferCandidates`, one bounded query per reached transfer or card purchase, parsed or corrected family), until nothing new is reachable; no whole-history read, except that more than 200 affected raw SMS (a historical batch), or a chain needing more than 12 rounds (transfers whose times keep touching), is read whole once and narrowed in memory. The scope is closed, so its rows equal the full pass's (`LedgerProjectorPropertyTest`). The rows of the whole scope are written; the report covers only the affected raw SMS and the units written (see "Report") |
 
 **Write.** Stored and projected rows of the scope are grouped into units, the rows that share a raw SMS or an id; a unit whose rows are equal (parsed-event ids compared as sets) is not touched. All units are written in one transaction (`inTransaction`, production `StorageContainer.withDatabaseTransaction`). Inside it, before anything is written, for each unit:
@@ -460,7 +460,7 @@ See [AGENTS.md](../AGENTS.md) for enforced boundaries and [ANALYTICS.md](ANALYTI
 
 Plan 5.1, design approved by the owner on 2026-11-12. The message-pattern document (the `MessagePatternConfigurationCodec` text, revisions, deleted ids and role profiles included) is one row of `masroof.db`: `pattern_configuration(id INTEGER NOT NULL, generation INTEGER NOT NULL, document TEXT NOT NULL, PRIMARY KEY(id))`, id always 1, `generation` repeating the document's own. No row means an empty configuration.
 
-`MessagePatternStore` keeps its API. Each write (`saveBank`, `deletePattern`, `installMissingBanks`, `restoreRaw`) reads, checks the expected generation and replaces the row in one database transaction; the generation still grows by one per write, and the size cap, codec validation and revision rules are unchanged. No Kotlin lock is held around database access, so a read from inside the financial write transaction (`PatternInterpretationWritePolicy`, through `AutomaticInterpretationWriteGuard`) runs on that transaction's connection and never waits on a writer. The decoded document is cached per process keyed by the stored generation and text, so another database, a restore or another writer is always seen. A row whose generation column disagrees with its document is refused like a corrupt one. The store uses plain SQL on the open connection, not a DAO, because the open callback has no DAO yet; every touch holds a `DatabaseAccessGate.withBlockingAccess` admission (immediate inside a lease of the gate, also on a Room transaction thread), and retirement waits for admitted ones, so a read or write after a restore or close retired the gate throws `DatabaseRestartRequiredException` (handled like a repository call) and never reopens the file. Room's change tracking does not observe the table.
+`MessagePatternStore` keeps its API. Each write (`saveBank`, `deletePattern`, `installMissingBanks`) reads, checks the expected generation and replaces the row in one database transaction; the generation still grows by one per write, and the size cap, codec validation and revision rules are unchanged. No Kotlin lock is held around database access, so a read from inside the financial write transaction (`PatternInterpretationWritePolicy`, through `AutomaticInterpretationWriteGuard`) runs on that transaction's connection and never waits on a writer. The decoded document is cached per process keyed by the stored generation and text, so another database, a restore or another writer is always seen. A row whose generation column disagrees with its document is refused like a corrupt one. The store uses plain SQL on the open connection, not a DAO, because the open callback has no DAO yet; every touch holds a `DatabaseAccessGate.withBlockingAccess` admission (immediate inside a lease of the gate, also on a Room transaction thread), and retirement waits for admitted ones, so a read or write after a restore or close retired the gate throws `DatabaseRestartRequiredException` (handled like a repository call) and never reopens the file. Room's change tracking does not observe the table.
 
 The live database's Room `onOpen` callback (`StorageContainer`) seeds the bundled banks before the open returns, so no reader sees the patterns before that is done.
 
@@ -468,7 +468,7 @@ The live database's Room `onOpen` callback (`StorageContainer`) seeds the bundle
 
 Application shutdown stops producers and drains admitted startup/database work before closing Room. Never cancel a first-open Room continuation and assume SQLite has stopped: its connection callback can still own the open-helper monitor while invalidation setup requests the Room close read lock. Taking Room's close write lock at that point deadlocks. Startup, learning/audit and analytics drain normally; the database access gate also drains independent WorkManager leases. `StartupQueryShutdownTest` controls that native first-open boundary.
 
-## Recurring suggestions and forecast replay
+## Recurring suggestions and forecast baseline
 
 Recurring suggestions come from rules only; there is no recurrence model. The user's
 answers are `RECURRING` rows of `user_decision` (see "Recurring answers"), including an
@@ -478,9 +478,8 @@ dismissal; explicit "not recurring" decisions stay until undone. The analysis
 archive is version 1.
 
 The forecast baseline is a capped weekday mean (stored key `WEEKDAY_MEDIAN` for
-compatibility); the personal Huber model must beat it to be used. `ForecastReplay`
-runs the forecaster on a strict historical prefix; replay results never become
-published forecast history. See [ANALYTICS.md](ANALYTICS.md).
+compatibility); the personal Huber model must beat it to be used. See
+[ANALYTICS.md](ANALYTICS.md).
 
 ## Transaction list projection and confirmation state
 

@@ -212,7 +212,7 @@ class StatementReconciliationService(
             id to line.ledgerType
         }.distinctBy { it.first }
         val fleet = matchedTransactions.count { (_, type) ->
-            type != null && FinancialImpactCalculator.forType(type).countsAsExpense
+            type != null && FinancialImpactCalculator.countsAsExpense(type)
         }
         val selfTransfers = matchedTransactions.count { it.second == FinancialTransactionType.SELF_TRANSFER }
         val counts = StatementReconciliationCounts(
@@ -224,7 +224,6 @@ class StatementReconciliationService(
             unsupported = ledgerLines.count { it.status == StatementComparisonStatus.UNSUPPORTED },
         )
         return StatementReconciliationReport(
-            formatVersion = statement.formatVersion,
             coverage = statement.coverage,
             counts = counts,
             statementLines = statementLines,

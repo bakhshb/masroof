@@ -105,7 +105,7 @@ class RecognizedSmsOutcomeInvariantTest {
 
         assertTrue(batch.ingest(purchase) is SmsIngestionResult.Parsed)
         assertTrue(batch.ingest(otp) is SmsIngestionResult.NonFinancial)
-        assertEquals(0, harness.db.financialTransactionDao().count())
+        assertEquals(0, harness.db.financialTransactionDao().listAll().size)
 
         val finished = batch.finish()
         assertEquals(
@@ -252,11 +252,11 @@ class RecognizedSmsOutcomeInvariantTest {
 
         assertEquals(FinancialTransactionType.EXPENSE, harness.ftRepo.findByRawSmsId(first.id)!!.type)
         assertEquals(FinancialTransactionType.EXPENSE, harness.ftRepo.findByRawSmsId(second.id)!!.type)
-        assertEquals(2, harness.db.financialTransactionDao().count())
+        assertEquals(2, harness.db.financialTransactionDao().listAll().size)
         assertTrue(harness.processingRetryRepo.listRetryableRawSmsIds().isEmpty())
 
         harness.derivedRecovery().recoverPending()
-        assertEquals(2, harness.db.financialTransactionDao().count())
+        assertEquals(2, harness.db.financialTransactionDao().listAll().size)
         assertTrue(harness.processingRetryRepo.listRetryableRawSmsIds().isEmpty())
     }
 
@@ -292,7 +292,7 @@ class RecognizedSmsOutcomeInvariantTest {
             .setWorkerFactory(HistoricalDerivedRecoveryWorker.Factory(appLogService = NoOpAppLog) { harness.derivedRecovery() })
             .build()
         assertEquals(ListenableWorker.Result.success(), again.doWork())
-        assertEquals(2, harness.db.financialTransactionDao().count())
+        assertEquals(2, harness.db.financialTransactionDao().listAll().size)
     }
 
     @Test
@@ -456,7 +456,7 @@ class RecognizedSmsOutcomeInvariantTest {
         val raw = LiveSmsProcessingHarness.liveSms(body = "hello", at = "2026-08-03T08:00:00Z")
             .copy(sender = "OtherBank")
         assertTrue(harness.capture.capture(raw) is BankSmsCaptureResult.NotRelevant)
-        assertEquals(0, harness.db.rawSmsDao().count())
+        assertEquals(0, harness.db.rawSmsDao().listIdsByReceivedAt().size)
     }
 
     private suspend fun capture(body: String, at: String = "2026-08-03T14:32:00Z"): String {

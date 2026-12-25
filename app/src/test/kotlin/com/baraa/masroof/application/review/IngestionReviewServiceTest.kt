@@ -3,6 +3,7 @@ package com.baraa.masroof.application.review
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.baraa.masroof.domain.assembly.TransactionAssembler
 import com.baraa.masroof.data.repository.RoomRawSmsRepository
 import com.baraa.masroof.data.repository.RoomReviewRepository
 import com.baraa.masroof.domain.repository.RawSmsRepository
@@ -64,7 +65,7 @@ class IngestionReviewServiceTest {
 
     @Test
     fun requireReview_createsRequiredNeedsReviewKeyedByRawSms() = runBlocking {
-        val review = service.requireReview("sms-1", IngestionReviewService.REASON_UNSUPPORTED_FORMAT)
+        val review = service.requireReview("sms-1", TransactionAssembler.REASON_UNSUPPORTED_FORMAT)
         assertEquals(ReviewIdFactory.fromRawSmsId("sms-1"), review.id)
         assertEquals(ReviewStatus.REQUIRED, review.status)
         assertEquals(ReviewKind.NEEDS_REVIEW, review.kind)
@@ -73,7 +74,7 @@ class IngestionReviewServiceTest {
 
     @Test
     fun requireReview_isIdempotentAndPreservesCreatedAt() = runBlocking {
-        val first = service.requireReview("sms-1", IngestionReviewService.REASON_INVALID_PARSED_EVENT)
+        val first = service.requireReview("sms-1", TransactionAssembler.REASON_INVALID_PARSED_EVENT)
         now.set(Instant.parse("2026-08-11T13:00:00Z"))
         val second = service.requireReview("sms-1", IngestionReviewService.REASON_PROCESSING_ERROR)
         assertEquals(1, reviewRepo.listAll().size)
@@ -83,14 +84,14 @@ class IngestionReviewServiceTest {
 
     @Test
     fun requireReview_neverReopensUserResolution() = runBlocking {
-        val created = service.requireReview("sms-1", IngestionReviewService.REASON_UNSUPPORTED_FORMAT)
+        val created = service.requireReview("sms-1", TransactionAssembler.REASON_UNSUPPORTED_FORMAT)
         reviewRepo.markResolved(
             id = created.id,
             resolutionKind = ReviewResolutionKind.USER_NON_FINANCIAL,
             resolvedAt = now.get(),
             resolvedTransactionId = null,
         )
-        service.requireReview("sms-1", IngestionReviewService.REASON_UNSUPPORTED_FORMAT)
+        service.requireReview("sms-1", TransactionAssembler.REASON_UNSUPPORTED_FORMAT)
         val stored = reviewRepo.findByRawSmsId("sms-1")!!
         assertEquals(ReviewStatus.RESOLVED, stored.status)
         assertEquals(ReviewResolutionKind.USER_NON_FINANCIAL, stored.resolutionKind)
@@ -101,7 +102,7 @@ class IngestionReviewServiceTest {
         insertRaw("sms-newer", "2026-08-12T10:00:00Z")
         insertRaw("sms-older", "2026-08-10T10:00:00Z")
         insertRaw("sms-resolved", "2026-08-09T10:00:00Z")
-        service.requireReview("sms-1", IngestionReviewService.REASON_UNSUPPORTED_FORMAT)
+        service.requireReview("sms-1", TransactionAssembler.REASON_UNSUPPORTED_FORMAT)
         service.requireReview("sms-newer", IngestionReviewService.REASON_PROCESSING_ERROR)
         service.requireReview("sms-older", IngestionReviewService.REASON_PROCESSING_ERROR)
         val resolved = service.requireReview("sms-resolved", IngestionReviewService.REASON_PROCESSING_ERROR)
@@ -131,7 +132,7 @@ class IngestionReviewServiceTest {
         reviewRepo.upsertRequired(
             rawSmsId = "sms-mixed",
             kind = ReviewKind.NEEDS_REVIEW,
-            reasons = listOf(IngestionReviewService.REASON_PROCESSING_ERROR, IngestionReviewService.REASON_UNSUPPORTED_FORMAT),
+            reasons = listOf(IngestionReviewService.REASON_PROCESSING_ERROR, TransactionAssembler.REASON_UNSUPPORTED_FORMAT),
             now = now.get(),
         )
 

@@ -8,7 +8,7 @@ import com.baraa.masroof.parsing.model.ParseResult
 import com.baraa.masroof.parsing.model.SmsParseInput
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Claims every sender, so next to a real adapter the route is Ambiguous. Counts parse calls. */
+/** Claims every sender, so next to a real adapter the route is Ambiguous. Counts parse calls; each one fails. */
 internal class LookalikeBankAdapter : BankSmsAdapter {
     val parseCalls = AtomicInteger(0)
     override val bank: Bank = Bank("LOOKALIKE_BANK")
@@ -18,6 +18,6 @@ internal class LookalikeBankAdapter : BankSmsAdapter {
 
     override fun parse(input: SmsParseInput): ParseResult {
         parseCalls.incrementAndGet()
-        return ParseResult.Unsupported(reason = "lookalike")
+        error("lookalike")
     }
 }

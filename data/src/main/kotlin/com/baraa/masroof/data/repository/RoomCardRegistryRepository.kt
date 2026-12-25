@@ -6,10 +6,8 @@ import com.baraa.masroof.data.room.dao.CardRegistryDao
 import com.baraa.masroof.data.room.entity.CardRegistryEntity
 import com.baraa.masroof.data.room.mapper.RegistryMapper
 import com.baraa.masroof.domain.ids.RegistryEntityIdFactory
-import com.baraa.masroof.domain.model.CardNetwork
 import com.baraa.masroof.domain.model.CardReference
 import com.baraa.masroof.domain.model.CardRegistryEntry
-import com.baraa.masroof.domain.model.CardType
 import com.baraa.masroof.domain.model.OwnershipStatus
 import com.baraa.masroof.domain.ownership.RegistryIdentity
 import com.baraa.masroof.domain.repository.CardRegistryRepository
@@ -89,18 +87,6 @@ class RoomCardRegistryRepository(
         requireUpdated(
             dao.updateDisplayName(reference.bank.id, last4, displayName?.trim()?.ifEmpty { null }),
         )
-    }
-
-    override suspend fun updateCardNetwork(reference: CardReference, network: CardNetwork?): Unit = accessGate.withAccess<Unit> {
-        val last4 = requireLast4(reference)
-        requireExisting(reference.bank.id, last4)
-        requireUpdated(dao.updateCardNetwork(reference.bank.id, last4, network?.name))
-    }
-
-    override suspend fun updateCardType(reference: CardReference, cardType: CardType?): Unit = accessGate.withAccess<Unit> {
-        val last4 = requireLast4(reference)
-        requireExisting(reference.bank.id, last4)
-        requireUpdated(dao.updateCardType(reference.bank.id, last4, cardType?.name))
     }
 
     private fun requireLast4(reference: CardReference): String {

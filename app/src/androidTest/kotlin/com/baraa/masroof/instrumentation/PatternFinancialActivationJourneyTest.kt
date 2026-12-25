@@ -132,7 +132,7 @@ class PatternFinancialActivationJourneyTest {
             assertEquals(2, c.storage.financialTransactionRepository.listAll().size)
             val period = FinancialPeriod(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 11, 1))
             val account = c.dashboard.dashboardService.loadOverview(period).accountsFleet!!.accounts.single { it.maskedNumber == "4321" }
-            assertEquals("30.00", account.totalIn.amount.toPlainString())
+            assertEquals("30.00", account.flow.totalIn.amount.toPlainString())
             val evidence = c.storage.parsedEventRepository.findByRawSmsId("pending")
             c.sms.processRawSmsUseCase.ingest(sms("future", "40", "999"))
             assertEquals(3, c.storage.financialTransactionRepository.listAll().size)

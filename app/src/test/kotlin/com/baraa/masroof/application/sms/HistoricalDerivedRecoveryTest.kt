@@ -61,24 +61,24 @@ class HistoricalDerivedRecoveryTest {
         assertTrue(batch.finish() is HistoricalBatchDerivedResult.Incomplete)
         val ids = listOf(first.id, second.id)
         assertEquals(ids, harness.processingRetryRepo.listRetryableRawSmsIds(ProcessingRetryMode.HISTORICAL_BATCH))
-        assertEquals(0, harness.db.financialTransactionDao().count())
+        assertEquals(0, harness.db.financialTransactionDao().listAll().size)
 
         val stalled = runCatching { harness.derivedRecovery().recoverPending() }.exceptionOrNull()
         assertTrue(stalled is ReconciliationIncompleteException)
         assertTrue((stalled as ReconciliationIncompleteException).failureCount > 0)
         assertEquals(ids, harness.processingRetryRepo.listRetryableRawSmsIds(ProcessingRetryMode.HISTORICAL_BATCH))
-        assertEquals(0, harness.db.financialTransactionDao().count())
+        assertEquals(0, harness.db.financialTransactionDao().listAll().size)
 
         harness.nonthrowingSaveConflicts.set(0)
         harness.derivedRecovery().recoverPending()
 
         assertTrue(harness.processingRetryRepo.listRetryableRawSmsIds().isEmpty())
-        assertEquals(2, harness.db.financialTransactionDao().count())
+        assertEquals(2, harness.db.financialTransactionDao().listAll().size)
         assertEquals(listOf(first.id), harness.ftRepo.listRawSmsIds(harness.ftRepo.findByRawSmsId(first.id)!!.id))
         assertEquals(listOf(second.id), harness.ftRepo.listRawSmsIds(harness.ftRepo.findByRawSmsId(second.id)!!.id))
 
         harness.derivedRecovery().recoverPending()
-        assertEquals(2, harness.db.financialTransactionDao().count())
+        assertEquals(2, harness.db.financialTransactionDao().listAll().size)
     }
 
     @Test

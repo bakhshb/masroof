@@ -42,39 +42,4 @@ data class AccountOutflow(
         require(loanRepayments.currency == currency)
         require(selfTransfersOut.currency == currency)
     }
-
-    companion object {
-        fun zero(currency: Currency): AccountOutflow =
-            AccountOutflow(
-                currency = currency,
-                externalTransfersOut = Money.zero(currency),
-                creditCardPayments = Money.zero(currency),
-                cashWithdrawals = Money.zero(currency),
-                billPayments = Money.zero(currency),
-                posPurchases = Money.zero(currency),
-                fees = Money.zero(currency),
-                loanRepayments = Money.zero(currency),
-                selfTransfersOut = Money.zero(currency),
-            )
-
-        fun sum(summaries: Collection<AccountOutflow>): AccountOutflow {
-            if (summaries.isEmpty()) return zero(Currency.SAR)
-            return summaries.reduce { acc, next -> acc + next }
-        }
-    }
-
-    operator fun plus(other: AccountOutflow): AccountOutflow {
-        require(currency == other.currency) { "Currency mismatch: $currency vs ${other.currency}" }
-        return AccountOutflow(
-            currency = currency,
-            externalTransfersOut = externalTransfersOut + other.externalTransfersOut,
-            creditCardPayments = creditCardPayments + other.creditCardPayments,
-            cashWithdrawals = cashWithdrawals + other.cashWithdrawals,
-            billPayments = billPayments + other.billPayments,
-            posPurchases = posPurchases + other.posPurchases,
-            fees = fees + other.fees,
-            loanRepayments = loanRepayments + other.loanRepayments,
-            selfTransfersOut = selfTransfersOut + other.selfTransfersOut,
-        )
-    }
 }

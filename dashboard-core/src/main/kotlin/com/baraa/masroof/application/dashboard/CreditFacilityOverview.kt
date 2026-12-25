@@ -49,8 +49,6 @@ data class CreditFacilitiesOverview(
     val debitCards: List<DebitCardOverview>,
     val currency: Currency,
 ) {
-    val cardCount: Int get() = facilities.sumOf { it.allCards.size } + debitCards.size
-
     /** Every facility contributes once. Unknown or mixed-currency dues are not guessed. */
     val totalFacilityDue: Money?
         get() = sumDues(facilities.distinctBy { it.facilityKey })

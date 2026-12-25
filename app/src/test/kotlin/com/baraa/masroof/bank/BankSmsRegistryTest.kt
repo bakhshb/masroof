@@ -183,6 +183,6 @@ class BankSmsRegistryTest {
         override fun detect(sender: String, body: String): BankDetectionResult = detection
 
         override fun parse(input: SmsParseInput): ParseResult =
-            ParseResult.Unsupported(reason = "fake_adapter")
+            error("routing only")
     }
 }

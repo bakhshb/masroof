@@ -90,7 +90,7 @@ class HistoricalSmsScannerTest {
             bankScopes = setOf(Bank.BANK_ALJAZIRA))
         assertEquals(1, result.parsed)
         assertEquals(1, result.notRelevant)
-        assertEquals(1, db.rawSmsDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
         assertEquals(0, coverage)
         assertEquals(1, scanner.scan(receivedAfter = from, receivedBefore = until,
             bankScopes = setOf(Bank.BANK_ALJAZIRA)).duplicates)
@@ -169,10 +169,10 @@ class HistoricalSmsScannerTest {
         assertEquals(1, result.reviewRequired)
         assertEquals(1, result.notRelevant)
         assertEquals(0, result.parsed)
-        assertEquals(1, db.rawSmsDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
         assertEquals(0, coverage)
         assertEquals(1, scanner.scan(bankScopes = setOf(Bank.BANK_ALJAZIRA)).duplicates)
-        assertEquals(1, db.rawSmsDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
     }
 
     @Test fun bankScopeImportsMatchedMessagesAndDoesNotReparseExistingEvidence() = runBlocking {
@@ -195,7 +195,7 @@ class HistoricalSmsScannerTest {
             org.junit.Assert.fail("Unsupported bank must be rejected")
         } catch (_: IllegalArgumentException) { }
         assertEquals(false, queried)
-        assertEquals(0, db.rawSmsDao().count())
+        assertEquals(0, db.rawSmsDao().listIdsByReceivedAt().size)
     }
 
     private lateinit var db: MasroofDatabase
@@ -239,7 +239,7 @@ class HistoricalSmsScannerTest {
         assertEquals(1, result.nonFinancial)
         assertEquals(1, result.notRelevant)
         assertEquals(1, result.duplicates)
-        assertEquals(2, db.rawSmsDao().count())
+        assertEquals(2, db.rawSmsDao().listIdsByReceivedAt().size)
         assertNull(result.failure)
     }
 
@@ -300,7 +300,7 @@ class HistoricalSmsScannerTest {
         assertTrue(result.failure is SmsScanFailure.ProviderError)
         assertEquals(1, result.scanned)
         assertEquals(1, result.parsed)
-        assertEquals(1, db.rawSmsDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
     }
 
     @Test
@@ -313,7 +313,7 @@ class HistoricalSmsScannerTest {
         assertEquals(3, result.scanned)
         assertEquals(2, result.skippedMalformed)
         assertEquals(1, result.parsed)
-        assertEquals(1, db.rawSmsDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
     }
 
     @Test
@@ -379,7 +379,7 @@ class HistoricalSmsScannerTest {
         assertEquals(1, result.inserted)
         assertEquals(1, result.failed)
         assertEquals(0, result.parsed)
-        assertEquals(1, db.rawSmsDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
         assertNull(result.failure)
     }
 
@@ -451,7 +451,7 @@ class HistoricalSmsScannerTest {
             val batch = processor.startBatch()
             for (raw in purchaseInbox().map { AndroidSmsMapper.toRawSms(it) }) {
                 assertTrue(batch.ingest(raw) is SmsIngestionResult.Parsed)
-                assertEquals(0, world.db.financialTransactionDao().count())
+                assertEquals(0, world.db.financialTransactionDao().listAll().size)
             }
             assertTrue(world.reviewRepo.listAll().isEmpty())
             assertEquals(3, batch.storedEventCount)
@@ -459,7 +459,7 @@ class HistoricalSmsScannerTest {
             val summary = (batch.finish() as HistoricalBatchDerivedResult.Succeeded).summary
 
             assertEquals(3, summary.assembledSingle)
-            assertEquals(3, world.db.financialTransactionDao().count())
+            assertEquals(3, world.db.financialTransactionDao().listAll().size)
         }
     }
 
@@ -472,10 +472,10 @@ class HistoricalSmsScannerTest {
                 override suspend fun <T> withInbox(receivedAfter: Instant?, block: suspend (Sequence<InboxRow>) -> T): T = block(queryInbox(receivedAfter))
                 fun queryInbox(receivedAfter: Instant?): Sequence<InboxRow> = sequence {
                     for (row in rows) {
-                        transactionsSeenWhileScanning += runBlocking { world.db.financialTransactionDao().count() }
+                        transactionsSeenWhileScanning += runBlocking { world.db.financialTransactionDao().listAll().size }
                         yield(InboxRow.Valid(row))
                     }
-                    transactionsSeenWhileScanning += runBlocking { world.db.financialTransactionDao().count() }
+                    transactionsSeenWhileScanning += runBlocking { world.db.financialTransactionDao().listAll().size }
                 }
             }
 
@@ -483,7 +483,7 @@ class HistoricalSmsScannerTest {
 
             assertEquals(List(rows.size + 1) { 0 }, transactionsSeenWhileScanning)
             assertEquals(3, result.parsed)
-            assertEquals(3, world.db.financialTransactionDao().count())
+            assertEquals(3, world.db.financialTransactionDao().listAll().size)
         }
     }
 
@@ -506,8 +506,8 @@ class HistoricalSmsScannerTest {
             assertEquals(2, result.scanned)
             assertEquals(2, result.inserted)
             assertEquals(2, result.parsed)
-            assertEquals(2, world.db.rawSmsDao().count())
-            assertEquals(2, world.db.financialTransactionDao().count())
+            assertEquals(2, world.db.rawSmsDao().listIdsByReceivedAt().size)
+            assertEquals(2, world.db.financialTransactionDao().listAll().size)
         }
     }
 
@@ -618,7 +618,7 @@ class HistoricalSmsScannerTest {
                 senders += row.sender
                 result = result.count(facade.ingest(AndroidSmsMapper.toRawSms(row), logOutcome = false))
             }
-            reconciliation.reconcileStoredEvents()
+            reconciliation.reconcileStoredEventsDetailed()
             reviewQueueUpdater.applyReport(reconciliation.reconcileStoredEventsDetailed())
             return result.copy(scanned = rows.size, distinctSenders = senders.take(12))
         }
@@ -644,8 +644,6 @@ class HistoricalSmsScannerTest {
             is SmsIngestionResult.Parsed -> copy(inserted = inserted + 1, parsed = parsed + 1)
             is SmsIngestionResult.ReviewRequired -> copy(inserted = inserted + 1, reviewRequired = reviewRequired + 1)
             is SmsIngestionResult.NonFinancial -> copy(inserted = inserted + 1, nonFinancial = nonFinancial + 1)
-            is SmsIngestionResult.Unsupported -> copy(inserted = inserted + 1, unsupported = unsupported + 1)
-            is SmsIngestionResult.Invalid -> copy(inserted = inserted + 1, failed = failed + 1)
             is SmsIngestionResult.Failed ->
                 copy(inserted = inserted + if (outcome.rawSmsId != null) 1 else 0, failed = failed + 1)
             is SmsIngestionResult.DerivedIncomplete ->

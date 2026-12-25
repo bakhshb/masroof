@@ -7,12 +7,10 @@ import com.baraa.masroof.finance.value.BankId
 
 internal fun bundledConfiguration() = bundledPatterns("BANK_ALJAZIRA")
 
-class EngineFixtureParser(
-    private val validator: com.baraa.masroof.parsing.validator.ParsedEventValidator = com.baraa.masroof.parsing.validator.DefaultParsedEventValidator(),
-) : SmsParseGateway {
+class EngineFixtureParser : SmsParseGateway {
     private val engine = PatternFactInterpreter(bundledConfiguration())
     override fun parse(input: com.baraa.masroof.parsing.model.SmsParseInput): com.baraa.masroof.parsing.model.ParseResult {
         val message = com.baraa.masroof.engine.bank.MessageInput(input.rawSmsId, input.sender, input.body, input.receivedAt, durableSmsReceipt = true)
-        return InterpretationDraftMapper(validator).map(message, engine.interpretRouted(message, BankId(Bank.BANK_ALJAZIRA.id)), Bank.BANK_ALJAZIRA)
+        return InterpretationDraftMapper().map(message, engine.interpretRouted(message, BankId(Bank.BANK_ALJAZIRA.id)), Bank.BANK_ALJAZIRA)
     }
 }

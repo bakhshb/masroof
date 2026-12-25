@@ -93,7 +93,7 @@ class ChartGuidanceInteractionTest {
                             .padding(MasroofSpacing.screenHorizontal)) {
                             MasroofText(stringResource(R.string.nav_home), style = MaterialTheme.typography.headlineSmall)
                             SpendingTrendSection(trend, stringResource(R.string.all_expenses),
-                                explanation = stringResource(R.string.expense_basis))
+                                explanation = stringResource(R.string.dashboard_all_trend_basis))
                             com.baraa.masroof.presentation.common.MasroofAverageBand(MoneyUiFormatter.format(trend.averageDailySpending, language.value), "",
                                 stringResource(R.string.average_basis, trend.points.size))
                         }
@@ -124,7 +124,7 @@ class ChartGuidanceInteractionTest {
             val context = AppLocaleContext.wrap(compose.activity, tag)
             compose.onNodeWithText(context.getString(R.string.chart_previous_point)).assertDoesNotExist()
             compose.onNodeWithText(context.getString(R.string.chart_next_point)).assertDoesNotExist()
-            val message = context.getString(R.string.expense_basis)
+            val message = context.getString(R.string.dashboard_all_trend_basis)
             val label = context.getString(R.string.all_expenses)
             val about = context.getString(R.string.guidance_about, label)
             compose.onNodeWithText(message).assertDoesNotExist()

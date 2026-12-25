@@ -52,16 +52,10 @@ data class AnalysisUiState(val snapshot: AnalysisSnapshot? = null, val updating:
 data class AnalysisSpendingObservation(val id: String, val merchant: String, val day: Long, val amount: Long,
     val reference: Long, val referenceIds: List<String>, val from: Long, val through: Long)
 
-data class AnalysisChartPoint(val day: Long, val amount: java.math.BigDecimal, val expected: Boolean)
 fun analysisAmount(cents: Long) = com.baraa.masroof.application.dashboard.SignedMoneyAmount(
     java.math.BigDecimal.valueOf(cents, 2), com.baraa.masroof.core.money.Currency.SAR)
 fun analysisAmount(amount: java.math.BigDecimal) = com.baraa.masroof.application.dashboard.SignedMoneyAmount(
     amount, com.baraa.masroof.core.money.Currency.SAR)
-fun AnalysisSnapshot.chart(): List<AnalysisChartPoint> = days.groupBy { it.day }.toSortedMap().map { (day, rows) ->
-    val actual = rows.mapNotNull { it.actual }.sum()
-    val expected = rows.mapNotNull { it.forecast }.firstOrNull()
-    AnalysisChartPoint(day, java.math.BigDecimal.valueOf(if (expected == null) actual else maxOf(actual, expected), 2), expected != null)
-}
 
 @Serializable data class StoredHuber(val weights: List<Double>, val means: List<Double>, val scales: List<Double>,
     val through: Long, val fingerprint: String, val baselineMae: Double, val modelMae: Double,
@@ -135,8 +129,8 @@ fun parseAnalysisAmount(text: String): java.math.BigDecimal? {
     return plain.toBigDecimalOrNull()
 }
 
-data class AnalysisHistoryView(val periods: List<AnalysisPeriod>, val available: Int, val total: Long?, val chartPeriods: List<AnalysisPeriod>,
-    val completeCount: Int, val average: Long?, val latestChange: Long?)
+data class AnalysisHistoryView(val periods: List<AnalysisPeriod>, val available: Int, val total: Long?,
+    val average: Long?, val latestChange: Long?)
 fun AnalysisUiState.purchaseHistory(count: Int): AnalysisHistoryView {
     require(count == 3 || count == 6)
     return com.baraa.masroof.application.dashboard.AnalysisPeriodHistoryCalculator.summarize(purchasePeriods.takeLast(count))

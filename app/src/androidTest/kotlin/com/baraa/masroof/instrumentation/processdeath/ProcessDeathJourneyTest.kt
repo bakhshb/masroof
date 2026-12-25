@@ -317,7 +317,7 @@ class ProcessDeathJourneyTest {
         assertPostedOnce(note.rawSmsId, note.transactionId)
         assertFalse(app().container.storage.reviewRepository.findByRawSmsId(note.rawSmsId)?.resolutionKind == ReviewResolutionKind.USER_NON_FINANCIAL)
         assertTrue(app().container.review.transactionIgnoreService.ignore(note.transactionId!!) is IgnoreResult.Success)
-        app().container.review.transactionReconciliationService.reconcileStoredEvents()
+        app().container.review.transactionReconciliationService.reconcileStoredEventsDetailed()
         assertNull(app().container.storage.financialTransactionRepository.findByRawSmsId(note.rawSmsId))
         assertEquals(ReviewResolutionKind.USER_NON_FINANCIAL, app().container.storage.reviewRepository.findByRawSmsId(note.rawSmsId)!!.resolutionKind)
     }

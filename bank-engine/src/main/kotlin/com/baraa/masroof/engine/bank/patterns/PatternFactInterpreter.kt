@@ -117,7 +117,7 @@ class PatternFactInterpreter(private val source: MessagePatternConfiguration) {
             fun boundAccount(role: PatternAccountRole): AccountReference? {
                 val binding = contract.accountBindings.singleOrNull { it.role == role } ?: return null
                 if (binding.field != null) {
-                    if (normalized(binding.field)?.let(::unmaskedReference) != binding.observedValue) { block("PATTERN_ACCOUNT_BINDING_MISMATCH"); return null }
+                    if (value(binding.field)?.let(::unmaskedReference) != binding.observedValue) { block("PATTERN_ACCOUNT_BINDING_MISMATCH"); return null }
                     boundFields += binding.field
                 }
                 definitionFacts += "${role.name}_ACCOUNT_IDENTITY"
@@ -145,7 +145,7 @@ class PatternFactInterpreter(private val source: MessagePatternConfiguration) {
             }
             fun account(field: String, referenceBank: BankId?): AccountReference? {
                 if (field in contract.contextReferences || field in boundFields) return null
-                val raw = normalized(field)?.let(::unmaskedReference) ?: return null
+                val raw = value(field)?.let(::unmaskedReference) ?: return null
                 if (!SUFFIX.matches(raw) || referenceBank == null) { block("PATTERN_ACCOUNT_REFERENCE_UNRESOLVED"); return null }
                 definitionFacts += "${field.uppercase(Locale.ROOT)}_BANK"
                 return AccountReference(referenceBank, raw)
@@ -158,7 +158,7 @@ class PatternFactInterpreter(private val source: MessagePatternConfiguration) {
                 if (parsed == null) block("PATTERN_TIME_INCOMPLETE")
                 parsed
             }
-            val observedCard = normalized("card")?.let(::unmaskedReference)?.let {
+            val observedCard = value("card")?.let(::unmaskedReference)?.let {
                 if (!SUFFIX.matches(it) || contract.cardBank == null) { block("PATTERN_CARD_REFERENCE_UNRESOLVED"); null }
                 else { definitionFacts += "CARD_BANK"; CardReference(contract.cardBank, it) }
             }
@@ -179,7 +179,7 @@ class PatternFactInterpreter(private val source: MessagePatternConfiguration) {
             if (destinationBinding != null && destinationObserved != null && destinationBinding != destinationObserved) block("PATTERN_ACCOUNT_BINDING_CONFLICT")
             // A top-up names the card or account that paid it: the source of the incoming money, at a bank the message
             // does not name, so it never becomes one of the user's own accounts here.
-            val funding = normalized("funding_reference")?.let(::unmaskedReference)
+            val funding = value("funding_reference")?.let(::unmaskedReference)
                 ?.takeIf { contract.family == MessageFamily.TRANSFER_IN && SUFFIX.matches(it) }?.let { AccountReference(null, it) }
             val facts = Facts(contract.family, amount = money("amount"), direction = contract.direction,
                 sourceAccount = sourceBinding ?: sourceObserved ?: funding,
@@ -313,7 +313,7 @@ class PatternFactInterpreter(private val source: MessagePatternConfiguration) {
             val diagnostics = result.diagnostics.filterNot { it.code in satisfied }
             val open = diagnostics.any { it.severity != DiagnosticSeverity.INFO }
             if (open || result.blockers != setOf(Blocker.VALIDATION_ERROR)) return result.copy(facts = facts, diagnostics = diagnostics)
-            return result.copy(facts = facts.copy(executionState = "EXECUTED"), diagnostics = diagnostics,
+            return result.copy(facts = facts, diagnostics = diagnostics,
                 blockers = emptySet(), status = ParseStatus.SUCCESS)
         }
         private val SOURCE_LINKED = setOf(MessageFamily.TRANSFER_OUT, MessageFamily.WITHDRAWAL, MessageFamily.CARD_PAYMENT,
@@ -376,5 +376,5 @@ class PatternFactInterpreter(private val source: MessagePatternConfiguration) {
 }
 
 /** `*1234`, `xx1234`, `1234**` and `(1234)` name the same reference as `1234`; approval and interpretation share this. */
-fun unmaskedReference(normalized: String): String =
-    normalized.trim().replace(Regex("^[(*x•.]+|[)*x•.]+$"), "")
+fun unmaskedReference(raw: String): String =
+    SourceText(raw).text.trim().replace(Regex("^[(*x•.]+|[)*x•.]+$"), "")

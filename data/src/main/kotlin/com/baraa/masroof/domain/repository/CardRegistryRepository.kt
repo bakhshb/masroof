@@ -1,9 +1,7 @@
 package com.baraa.masroof.domain.repository
 
-import com.baraa.masroof.domain.model.CardNetwork
 import com.baraa.masroof.domain.model.CardReference
 import com.baraa.masroof.domain.model.CardRegistryEntry
-import com.baraa.masroof.domain.model.CardType
 import com.baraa.masroof.domain.model.OwnershipStatus
 
 /**
@@ -24,10 +22,6 @@ interface CardRegistryRepository {
     suspend fun listAll(): List<CardRegistryEntry>
 
     suspend fun updateDisplayName(reference: CardReference, displayName: String?)
-
-    suspend fun updateCardNetwork(reference: CardReference, network: CardNetwork?)
-
-    suspend fun updateCardType(reference: CardReference, cardType: CardType?)
 
     /** Removes the registry row only; callers verify nothing still references the card. */
     suspend fun delete(reference: CardReference): Unit =

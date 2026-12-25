@@ -104,9 +104,6 @@ interface RawSmsDao {
         toMillis: Long,
         requireDeviceMessageIdNull: Boolean,
     ): List<RawSmsEntity>
-
-    @Query("SELECT COUNT(*) FROM raw_sms")
-    suspend fun count(): Int
 }
 
 /** Projection of [com.baraa.masroof.data.room.entity.RawSmsEntity] for time-only lookups. */

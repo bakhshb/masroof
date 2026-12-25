@@ -8,15 +8,17 @@ import com.baraa.masroof.parsing.validator.ValidationFinding
 /**
  * Explicit parse outcome. Expected SMS failures must not rely on exceptions.
  *
- * [ParsedEvent.parseStatus] must agree with the sealed variant when an event is present.
+ * Every outcome carries its [event], whose [ParsedEvent.parseStatus] agrees with the sealed variant.
  * Does not encode ownership, self-transfer, expense/income, or net-worth meaning.
  *
  * [ParsedEventDetails] carries typed parse-time facts (reference, balances, biller,
  * local timestamp) that are not on [ParsedEvent].
  */
 sealed interface ParseResult {
+    val event: ParsedEvent
+
     data class Success(
-        val event: ParsedEvent,
+        override val event: ParsedEvent,
         val details: ParsedEventDetails = ParsedEventDetails(),
     ) : ParseResult {
         init {
@@ -26,33 +28,16 @@ sealed interface ParseResult {
         }
     }
 
-    data class Partial(
-        val draft: ParsedEventDraft,
-        val event: ParsedEvent?,
-        val findings: List<ValidationFinding>,
-        val details: ParsedEventDetails = ParsedEventDetails(),
-    ) : ParseResult {
-        init {
-            if (event != null) {
-                require(event.parseStatus == ParseStatus.PARTIAL) {
-                    "ParseResult.Partial event must have parseStatus PARTIAL, was ${event.parseStatus}"
-                }
-            }
-        }
-    }
-
     data class ReviewRequired(
         val draft: ParsedEventDraft?,
-        val event: ParsedEvent?,
+        override val event: ParsedEvent,
         val findings: List<ValidationFinding>,
         val reasons: List<String>,
         val details: ParsedEventDetails = ParsedEventDetails(),
     ) : ParseResult {
         init {
-            if (event != null) {
-                require(event.parseStatus == ParseStatus.REVIEW_REQUIRED) {
-                    "ParseResult.ReviewRequired event must have parseStatus REVIEW_REQUIRED, was ${event.parseStatus}"
-                }
+            require(event.parseStatus == ParseStatus.REVIEW_REQUIRED) {
+                "ParseResult.ReviewRequired event must have parseStatus REVIEW_REQUIRED, was ${event.parseStatus}"
             }
         }
     }
@@ -60,24 +45,13 @@ sealed interface ParseResult {
     data class NonFinancial(
         val reason: String,
         val confidence: Confidence? = null,
-        val event: ParsedEvent? = null,
+        override val event: ParsedEvent,
         val details: ParsedEventDetails = ParsedEventDetails(),
     ) : ParseResult {
         init {
-            if (event != null) {
-                require(event.parseStatus == ParseStatus.NON_FINANCIAL) {
-                    "ParseResult.NonFinancial event must have parseStatus NON_FINANCIAL, was ${event.parseStatus}"
-                }
+            require(event.parseStatus == ParseStatus.NON_FINANCIAL) {
+                "ParseResult.NonFinancial event must have parseStatus NON_FINANCIAL, was ${event.parseStatus}"
             }
         }
     }
-
-    data class Unsupported(
-        val reason: String,
-    ) : ParseResult
-
-    data class Invalid(
-        val findings: List<ValidationFinding>,
-        val draft: ParsedEventDraft? = null,
-    ) : ParseResult
 }

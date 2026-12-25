@@ -1,5 +1,6 @@
 package com.baraa.masroof.application.review
 
+import com.baraa.masroof.domain.assembly.TransactionAssembler
 import com.baraa.masroof.testsupport.correction
 import com.baraa.masroof.testsupport.recordDecision
 import com.baraa.masroof.testsupport.saveCorrection
@@ -71,7 +72,7 @@ class ReviewDetailLoaderTest {
         )
         val review = ingestionReviews.requireReview(
             "sms-unsupported",
-            IngestionReviewService.REASON_UNSUPPORTED_FORMAT,
+            TransactionAssembler.REASON_UNSUPPORTED_FORMAT,
         )
 
         val detail = loader.loadDetail(review.id)!!
@@ -104,7 +105,7 @@ class ReviewDetailLoaderTest {
             null, null, null, null, null, null, null, null, null, null,
             com.baraa.masroof.domain.model.Confidence(0.0), com.baraa.masroof.domain.model.ParseStatus.REVIEW_REQUIRED)
         parsed.save(event)
-        val review = ingestionReviews.requireReview(raw.id, IngestionReviewService.REASON_UNSUPPORTED_FORMAT)
+        val review = ingestionReviews.requireReview(raw.id, TransactionAssembler.REASON_UNSUPPORTED_FORMAT)
         assertEquals("BANK_ALJAZIRA", loader.loadDetail(review.id)!!.bankId)
         db.recordDecision(com.baraa.masroof.domain.model.UserDecision(raw.id,
             com.baraa.masroof.domain.model.UserDecisionKind.BANK_SELECTION, clock.now(), bankId = "STC"))
@@ -143,7 +144,7 @@ class ReviewDetailLoaderTest {
             for (id in inputs) {
                 val text = when(id) { "second" -> body.replace("10SAR", "250SAR"); "no-match" -> "Different wording"; else -> body }
                 rawRepo.insertIfAbsent(RawSms(id, "STC Bank", text, clock.now(), id, SmsBodyHasher.sha256Hex(text)))
-                val review = ingestionReviews.requireReview(id, IngestionReviewService.REASON_UNSUPPORTED_FORMAT)
+                val review = ingestionReviews.requireReview(id, TransactionAssembler.REASON_UNSUPPORTED_FORMAT)
                 if (id == "resolved") reviewRepo.markResolved(review.id, com.baraa.masroof.domain.model.ReviewResolutionKind.USER_NON_FINANCIAL, clock.now(), null)
                 if (id == "other-bank") {
                     db.recordDecision(com.baraa.masroof.domain.model.UserDecision(id,

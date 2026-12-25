@@ -24,7 +24,7 @@ data class DashboardProjectionContext(
     val today: LocalDate,
     /** Evidence for the selected period ([DashboardEvidenceSource.load]). */
     val evidence: DashboardEvidence,
-    /** Displayed period transactions: merchant-enriched, rates applied in memory, self-transfers deduped. */
+    /** Displayed period transactions: merchant-enriched, rates applied in memory. */
     val transactions: List<FinancialTransaction>,
     val sarEquivalents: Map<String, Money>,
     val reviewRequiredCount: Int,

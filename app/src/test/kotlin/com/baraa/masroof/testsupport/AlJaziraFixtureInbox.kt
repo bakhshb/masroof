@@ -2,7 +2,6 @@ package com.baraa.masroof.testsupport
 
 import com.baraa.masroof.testsupport.EngineFixtureParser
 import com.baraa.masroof.parsing.fixtures.AlJaziraFixtureLoader
-import com.baraa.masroof.parsing.model.ParseResult
 import com.baraa.masroof.parsing.model.SmsParseInput
 import com.baraa.masroof.sms.model.ProviderSmsRecord
 import java.time.Instant
@@ -32,13 +31,6 @@ object AlJaziraFixtureInbox {
         val result = EngineFixtureParser().parse(
             SmsParseInput("probe", sender, body, Instant.parse("2026-08-11T00:00:00Z")),
         )
-        val details = when (result) {
-            is ParseResult.Success -> result.details
-            is ParseResult.Partial -> result.details
-            is ParseResult.ReviewRequired -> result.details
-            is ParseResult.NonFinancial -> result.details
-            is ParseResult.Unsupported, is ParseResult.Invalid -> null
-        }
-        return details?.occurredAtLocal
+        return result.parsedDetails().occurredAtLocal
     }
 }

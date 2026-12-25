@@ -26,7 +26,6 @@ import com.baraa.masroof.parsing.model.ParseResult
 import com.baraa.masroof.parsing.model.ParsedEventDetails
 import com.baraa.masroof.parsing.model.SmsParseInput
 import com.baraa.masroof.parsing.repository.ParsedEventRepository
-import com.baraa.masroof.parsing.validator.ValidationFinding
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -42,8 +41,8 @@ import kotlinx.coroutines.CancellationException
  * greater than zero is that same incomplete reconciliation even when the call
  * returns normally and other rows posted. Exchange-rate enrichment stays
  * best-effort and does not change that outcome.
- * A direct review write that fails for Unsupported, Invalid, a no-event
- * ReviewRequired, or a `processing_error` review is [SmsIngestionResult.Failed]
+ * A direct review write that fails for a held bank route or a
+ * `processing_error` review is [SmsIngestionResult.Failed]
  * with [REASON_REVIEW_NOT_PERSISTED]. RawSms stays durable. That result stays
  * retryable past the live worker attempt cap until a review row or a LIVE
  * processing-retry marker exists.
@@ -234,7 +233,7 @@ class ProcessStoredSmsUseCase(
         val saved = when (result) {
             is SmsIngestionResult.Parsed -> result.event to result.details
             is SmsIngestionResult.ReviewRequired -> result.event?.let { it to result.details }
-            is SmsIngestionResult.NonFinancial -> result.event?.let { it to result.details }
+            is SmsIngestionResult.NonFinancial -> result.event to result.details
             else -> null
         }
         if (saved != null) completeSavedEvent(saved.first, saved.second, logOutcome, deriveImmediately)?.let { return it }
@@ -264,8 +263,8 @@ class ProcessStoredSmsUseCase(
             return processingFailure(rawSms, e.message ?: e::class.java.simpleName, e, logOutcome)
         }
 
-        val parsedBank = parseResult.eventOrNull()?.bank
-        if (parsedBank != null && parsedBank != adapter.bank) {
+        val parsedBank = parseResult.event.bank
+        if (parsedBank != adapter.bank) {
             return processingFailure(
                 rawSms = rawSms,
                 message = "parser_bank_mismatch:${adapter.bank.id}->${parsedBank.id}",
@@ -319,17 +318,6 @@ class ProcessStoredSmsUseCase(
         suspend fun save(event: ParsedEvent, details: ParsedEventDetails, outcome: String) =
             saveEvent(rawSms, event, details, outcome, logOutcome, deriveImmediately, historicalBatch, deferCompletion)
 
-        suspend fun invalid(findings: List<ValidationFinding>): SmsIngestionResult {
-            if (logOutcome) {
-                appLogService.warn(
-                    AppLogCategories.INGEST,
-                    "Invalid parse from ${AppLogFormatting.maskSender(rawSms.sender)}",
-                )
-            }
-            return reviewOrRetry(rawSms.id, IngestionReviewService.REASON_INVALID_PARSED_EVENT)
-                ?: SmsIngestionResult.Invalid(rawSmsId = rawSms.id, findings = findings)
-        }
-
         return when (parseResult) {
             is ParseResult.Success -> {
                 save(parseResult.event, parseResult.details, "parsed")
@@ -340,68 +328,25 @@ class ProcessStoredSmsUseCase(
                     )
             }
 
-            is ParseResult.Partial if parseResult.event != null ->
-                save(parseResult.event, parseResult.details, "parsed_partial")
-                    ?: SmsIngestionResult.Parsed(
+            is ParseResult.ReviewRequired -> {
+                save(parseResult.event, parseResult.details, "review_required")
+                    ?: SmsIngestionResult.ReviewRequired(
                         rawSmsId = rawSms.id,
                         event = parseResult.event,
                         details = parseResult.details,
+                        reasons = parseResult.reasons,
                     )
-
-            is ParseResult.Partial -> invalid(parseResult.findings)
-
-            is ParseResult.ReviewRequired -> {
-                if (parseResult.event != null) {
-                    save(parseResult.event, parseResult.details, "review_required")?.let { return it }
-                } else {
-                    if (logOutcome) {
-                        appLogService.info(
-                            AppLogCategories.INGEST,
-                            "Review required from ${AppLogFormatting.maskSender(rawSms.sender)}",
-                        )
-                    }
-                    reviewOrRetry(rawSms.id, IngestionReviewService.REASON_PARSE_REVIEW_REQUIRED)?.let { return it }
-                }
-                SmsIngestionResult.ReviewRequired(
-                    rawSmsId = rawSms.id,
-                    event = parseResult.event,
-                    details = parseResult.details,
-                    reasons = parseResult.reasons,
-                )
             }
 
             is ParseResult.NonFinancial -> {
-                if (parseResult.event != null) {
-                    save(parseResult.event, parseResult.details, "non_financial")?.let { return it }
-                } else if (logOutcome) {
-                    appLogService.info(
-                        AppLogCategories.INGEST,
-                        "Non-financial SMS from ${AppLogFormatting.maskSender(rawSms.sender)}",
+                save(parseResult.event, parseResult.details, "non_financial")
+                    ?: SmsIngestionResult.NonFinancial(
+                        rawSmsId = rawSms.id,
+                        event = parseResult.event,
+                        details = parseResult.details,
+                        reason = parseResult.reason,
                     )
-                }
-                SmsIngestionResult.NonFinancial(
-                    rawSmsId = rawSms.id,
-                    event = parseResult.event,
-                    details = parseResult.details,
-                    reason = parseResult.reason,
-                )
             }
-
-            is ParseResult.Unsupported -> {
-                if (logOutcome) {
-                    appLogService.info(
-                        AppLogCategories.INGEST,
-                        "Unsupported message from ${AppLogFormatting.maskSender(rawSms.sender)} (${parseResult.reason})",
-                    )
-                }
-                reviewOrRetry(rawSms.id, IngestionReviewService.REASON_UNSUPPORTED_FORMAT)?.let { return it }
-                SmsIngestionResult.Unsupported(
-                    rawSmsId = rawSms.id,
-                    reason = parseResult.reason,
-                )
-            }
-
-            is ParseResult.Invalid -> invalid(parseResult.findings)
         }
     }
 
@@ -438,17 +383,6 @@ class ProcessStoredSmsUseCase(
         debugProcessHalt.markIfReconcileHeld()
         return incomplete
     }
-
-    private fun ParseResult.eventOrNull(): ParsedEvent? =
-        when (this) {
-            is ParseResult.Success -> event
-            is ParseResult.Partial -> event
-            is ParseResult.ReviewRequired -> event
-            is ParseResult.NonFinancial -> event
-            is ParseResult.Unsupported,
-            is ParseResult.Invalid,
-            -> null
-        }
 
     /**
      * @return false when the review row could not be saved. RawSms is already durable.

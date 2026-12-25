@@ -200,7 +200,7 @@ data class DeletionPreview(
 
 /** Normalized last four digits typed by the user; throws unless exactly four digits. */
 internal fun canonicalLast4(value: String): String {
-    val suffix = com.baraa.masroof.parsing.normalizer.MessageNormalizer().normalize(value).comparisonBody.trim()
+    val suffix = com.baraa.masroof.application.locale.AppDigits.display(value).trim()
     require(suffix.matches(Regex("[0-9]{4}")))
     return suffix
 }

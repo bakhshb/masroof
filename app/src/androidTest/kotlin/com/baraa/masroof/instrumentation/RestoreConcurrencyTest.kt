@@ -97,7 +97,7 @@ class RestoreConcurrencyTest {
             assertEquals(if (sharedGate) BackupImportOutcome.SuccessNeedsRestart else BackupImportOutcome.Failed, outcome)
             val reopened = open(context)
             try {
-                assertEquals(0, reopened.rawSmsDao().count())
+                assertEquals(0, reopened.rawSmsDao().listIdsByReceivedAt().size)
                 reopened.openHelper.readableDatabase.query("PRAGMA integrity_check").use {
                     assertTrue(it.moveToFirst())
                     assertEquals("ok", it.getString(0))
