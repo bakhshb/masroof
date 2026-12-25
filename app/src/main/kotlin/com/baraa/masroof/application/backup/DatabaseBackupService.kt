@@ -20,6 +20,7 @@ import java.io.BufferedInputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.OutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -79,6 +80,8 @@ class DatabaseBackupService(
             }
             // Logged on failure so a device report names the failing step (never data).
             var stage = "staging"
+            // Opening the picked file empties it, so only then is what it holds a partial export.
+            var destinationOpened = false
             runCatching {
                 val staging = createStagingDir("export")
                 try {
@@ -105,7 +108,11 @@ class DatabaseBackupService(
                     stage = "size"
                     com.baraa.masroof.application.analytics.AnalyticsBackup.validateExportSize(staging, archiveLimits)
                     stage = "write"
-                    writeEncryptedPackage(staging, destination, secret)
+                    // "w" alone does not empty the picked file on many providers; the tail of an older one breaks the package.
+                    val output = appContext.contentResolver.openOutputStream(destination, "wt")
+                        ?: throw BackupFailureException(BackupFailureCategory.EXPORT_FAILED)
+                    destinationOpened = true
+                    writeEncryptedPackage(staging, output, secret)
                 } finally {
                     // A cleanup error must not fail a written backup (onFailure would delete it) or hide the real error.
                     // The next staging sweep retries it.
@@ -120,7 +127,7 @@ class DatabaseBackupService(
                     (error as? BackupFailureException)?.category ?: BackupFailureCategory.EXPORT_FAILED,
                     "$stage/${AppLogService.describe(error)}",
                 )
-                deletePartialExport(destination)
+                if (destinationOpened || isEmptyDocument(destination)) deleteDocument(destination)
             }
         } finally {
             secret.fill('\u0000')
@@ -618,10 +625,7 @@ class DatabaseBackupService(
         maintenancePreferences
             ?: appContext.getSharedPreferences(MaintenancePreferences.PREFS_NAME, Context.MODE_PRIVATE)
 
-    private fun writeEncryptedPackage(staging: File, destination: Uri, passphrase: CharArray) {
-        // "w" alone does not empty the picked file on many providers; the tail of an older one breaks the package.
-        val output = appContext.contentResolver.openOutputStream(destination, "wt")
-            ?: throw BackupFailureException(BackupFailureCategory.EXPORT_FAILED)
+    private fun writeEncryptedPackage(staging: File, output: OutputStream, passphrase: CharArray) {
         output.use { raw ->
             BackupEnvelope.encrypt(
                 output = raw,
@@ -707,9 +711,16 @@ class DatabaseBackupService(
         )
     }
 
-    /** The picker already created the destination; a failed export must not leave an empty or partial file. */
-    private fun deletePartialExport(destination: Uri) {
-        runCatching { android.provider.DocumentsContract.deleteDocument(appContext.contentResolver, destination) }
+    /**
+     * True for the empty file the picker has just created. False when its size is not known (a stream, an error),
+     * so an older backup the user picked is never taken for one.
+     */
+    private fun isEmptyDocument(document: Uri): Boolean = runCatching {
+        appContext.contentResolver.openFileDescriptor(document, "r")?.use { it.statSize == 0L }
+    }.getOrNull() == true
+
+    private fun deleteDocument(document: Uri) {
+        runCatching { android.provider.DocumentsContract.deleteDocument(appContext.contentResolver, document) }
     }
 
     private fun logImportFailure(category: BackupFailureCategory, detail: String? = null) {
