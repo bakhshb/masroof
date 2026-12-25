@@ -108,14 +108,15 @@ class ReviewTeachingUiTest {
         compose.onNodeWithText("77").assertDoesNotExist()
     }
 
-    @Test fun theOutcomeOfAnAction_isOnScreen_whereverTheDetailWasScrolled() {
+    @Test fun theOutcomeOfAnAction_isOnScreen_whereverTheDetailWasScrolled_andARotationLeavesTheReaderInPlace() {
         val detail = ReviewDetailUi("review-long", "sms-long", ReviewKind.NEEDS_REVIEW,
             R.string.review_kind_needs_review, "TEST BANK", "Line\n".repeat(60), "26 Oct 2026",
             MessageFamily.PURCHASE, null, "SHOP", null, emptyList(), emptyList(),
             false, false, true, true, showCorrectionAction = true)
         val message = mutableStateOf<ReviewMessage?>(null)
         lateinit var notice: String
-        compose.setContent {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
             notice = LocalContext.current.getString(ReviewMessage.CORRECTION_PENDING.label)
             MasroofTheme { Surface {
                 ReviewDetailScreen(detail, false, message.value, null, null, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {})
@@ -124,6 +125,9 @@ class ReviewTeachingUiTest {
         compose.onNodeWithTag("review-correct-values").performScrollTo()
         compose.runOnIdle { message.value = ReviewMessage.CORRECTION_PENDING }
         compose.onNodeWithText(notice).assertIsDisplayed()
+        compose.onNodeWithTag("review-correct-values").performScrollTo()
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithTag("review-correct-values").assertIsDisplayed()
     }
 
     @Test fun recordedTransactionStartsWithItsCurrentTypeSelected_andRequiresAChange() {

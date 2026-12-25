@@ -14,7 +14,7 @@ import java.time.Instant
 /**
  * AlJazira notices with no amount are read as non-financial and its code messages as codes, so a fresh
  * install does not fill the review list with them (owner, 2026-12-06). The same wording with an amount
- * stays reviewable. Values are invented.
+ * stays reviewable, except the confirmation of a card payment, whose payment has its own message. Values are invented.
  */
 class AlJaziraInformationalNoticeTest {
     private val registry = BankSmsRegistry(listOf(engineFixtureAdapter()))
