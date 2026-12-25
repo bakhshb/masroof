@@ -223,24 +223,21 @@ internal class SettingsRegistryActions(
     /** A new sheet must not open showing an earlier action's failure. */
     fun clearError() = settingsState.update { it.copy(error = null) }
 
-    fun addManualAccount(bankId: String, last4: String, name: String?, onSaved: () -> Unit) {
-        if (settingsState.value.bankCatalog != null && settingsState.value.bankSummaries.none { it.bank.id == bankId }) {
-            settingsState.update { it.copy(error = SettingsError.UPDATE_FAILED) }; return
-        }
-        updateRegistry(onSaved) {
-            val ref = settingsRegistryWorkflow.addAccount(bankId, last4, name)
-            reconcileOwnershipChange(ReviewWorkflowService.OwnershipChange.Account(ref))
-        }
+    fun addManualAccount(bankId: String, last4: String, name: String?, onSaved: () -> Unit) = addToBank(bankId, onSaved) {
+        ReviewWorkflowService.OwnershipChange.Account(settingsRegistryWorkflow.addAccount(bankId, last4, name))
     }
 
-    fun addManualCard(bankId: String, last4: String, name: String?, configuration: com.baraa.masroof.domain.model.CardConfiguration, onSaved: () -> Unit) {
+    fun addManualCard(bankId: String, last4: String, name: String?, configuration: com.baraa.masroof.domain.model.CardConfiguration,
+        onSaved: () -> Unit) = addToBank(bankId, onSaved) {
+        ReviewWorkflowService.OwnershipChange.Card(settingsRegistryWorkflow.addCard(bankId, last4, name, configuration))
+    }
+
+    /** A manual entry is refused for a bank the loaded catalog does not list. */
+    private fun addToBank(bankId: String, onSaved: () -> Unit, add: suspend () -> ReviewWorkflowService.OwnershipChange) {
         if (settingsState.value.bankCatalog != null && settingsState.value.bankSummaries.none { it.bank.id == bankId }) {
             settingsState.update { it.copy(error = SettingsError.UPDATE_FAILED) }; return
         }
-        updateRegistry(onSaved) {
-            val ref = settingsRegistryWorkflow.addCard(bankId, last4, name, configuration)
-            reconcileOwnershipChange(ReviewWorkflowService.OwnershipChange.Card(ref))
-        }
+        updateRegistry(onSaved) { reconcileOwnershipChange(add()) }
     }
 
     private fun updateCardOwnership(card: ManagedCardUi, owned: Boolean, openSetup: Boolean = false) {

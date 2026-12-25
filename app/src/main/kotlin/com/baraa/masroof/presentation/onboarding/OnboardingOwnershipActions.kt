@@ -23,38 +23,37 @@ internal class OnboardingOwnershipActions(
     private val isBusy: () -> Boolean,
     private val appLogService: com.baraa.masroof.application.logging.AppLogService?,
 ) {
-    fun setAccountOwnership(candidate: OwnershipCandidateUi, owned: Boolean) {
-        if (isBusy() || candidate.bank.id !in uiState.value.selectedBankIds) return
-        uiState.update { it.copy(updatingOwnership = true, error = null) }
-        scope.launchLogged(appLogService, AppLogCategories.OWNERSHIP, "Onboarding setAccountOwnership", onError = {
-            reloadAfterOwnershipFailure()
-            uiState.update { it.copy(error = OnboardingError.OWNERSHIP_UPDATE_FAILED) }
-        }, onFinally = { uiState.update { it.copy(updatingOwnership = false) } }) {
+    fun setAccountOwnership(candidate: OwnershipCandidateUi, owned: Boolean) =
+        changeOwnership(candidate, "Onboarding setAccountOwnership") {
             val ref = AccountReference(candidate.bank, candidate.suffix)
             if (owned) {
                 onboardingOwnershipWorkflow.confirmAccountOwned(ref)
             } else {
                 onboardingOwnershipWorkflow.markAccountExternal(ref)
             }
-            reconcileOwnershipChange(ReviewWorkflowService.OwnershipChange.Account(ref))
-            loadCandidatesAndCounts()
+            ReviewWorkflowService.OwnershipChange.Account(ref)
         }
-    }
 
-    fun setCardOwnership(candidate: OwnershipCandidateUi, owned: Boolean) {
-        if (isBusy() || candidate.bank.id !in uiState.value.selectedBankIds) return
-        uiState.update { it.copy(updatingOwnership = true, error = null) }
-        scope.launchLogged(appLogService, AppLogCategories.OWNERSHIP, "Onboarding setCardOwnership", onError = {
-            reloadAfterOwnershipFailure()
-            uiState.update { it.copy(error = OnboardingError.OWNERSHIP_UPDATE_FAILED) }
-        }, onFinally = { uiState.update { it.copy(updatingOwnership = false) } }) {
+    fun setCardOwnership(candidate: OwnershipCandidateUi, owned: Boolean) =
+        changeOwnership(candidate, "Onboarding setCardOwnership") {
             val ref = CardReference(candidate.bank, candidate.suffix)
             if (owned) {
                 onboardingOwnershipWorkflow.confirmCardOwned(ref)
             } else {
                 onboardingOwnershipWorkflow.markCardExternal(ref)
             }
-            reconcileOwnershipChange(ReviewWorkflowService.OwnershipChange.Card(ref))
+            ReviewWorkflowService.OwnershipChange.Card(ref)
+        }
+
+    private fun changeOwnership(candidate: OwnershipCandidateUi, action: String,
+        change: suspend () -> ReviewWorkflowService.OwnershipChange) {
+        if (isBusy() || candidate.bank.id !in uiState.value.selectedBankIds) return
+        uiState.update { it.copy(updatingOwnership = true, error = null) }
+        scope.launchLogged(appLogService, AppLogCategories.OWNERSHIP, action, onError = {
+            reloadAfterOwnershipFailure()
+            uiState.update { it.copy(error = OnboardingError.OWNERSHIP_UPDATE_FAILED) }
+        }, onFinally = { uiState.update { it.copy(updatingOwnership = false) } }) {
+            reconcileOwnershipChange(change())
             loadCandidatesAndCounts()
         }
     }

@@ -80,20 +80,15 @@ fun SettingsAboutScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(SettingsSpacing.sectionGap),
             ) {
-            MasroofCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                horizontal = MasroofSpacing.periodDisplayHorizontalPadding + MasroofSpacing.borderWidth,
-                vertical = com.baraa.masroof.ui.theme.MasroofReference.headerTop + MasroofSpacing.borderWidth)) {
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(MasroofSpacing.sectionGap)) {
-                    MasroofLogo(size = com.baraa.masroof.ui.theme.MasroofReference.aboutLogo, contentDescription = null)
-                    Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.settings_about_version, appVersion), style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (isNightlyBuild) MasroofBadge(stringResource(R.string.badge_nightly_release), MasroofCardAccent.Liability)
-                    Text(stringResource(R.string.settings_about_tagline), style = MaterialTheme.typography.bodySmall,
-                        textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
+            com.baraa.masroof.presentation.common.MasroofCenteredCard {
+                MasroofLogo(size = com.baraa.masroof.ui.theme.MasroofReference.aboutLogo, contentDescription = null)
+                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.settings_about_version, appVersion), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (isNightlyBuild) MasroofBadge(stringResource(R.string.badge_nightly_release), MasroofCardAccent.Liability)
+                Text(stringResource(R.string.settings_about_tagline), style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
             AboutInfoCard(
                 icon = MasroofIcons.periodHint,
                 title = stringResource(R.string.settings_about_privacy_title),
@@ -172,48 +167,43 @@ internal fun UpdateSectionCard(
                 updateChannel == UpdateChannel.NIGHTLY, { onSelectUpdateChannel(UpdateChannel.NIGHTLY) })
         }
     }
-    MasroofCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(
-        horizontal = MasroofSpacing.periodDisplayHorizontalPadding + MasroofSpacing.borderWidth,
-        vertical = com.baraa.masroof.ui.theme.MasroofReference.headerTop + MasroofSpacing.borderWidth)) {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(MasroofSpacing.sectionGap)) {
-            androidx.compose.material3.Icon(if (failed) MasroofIcons.error else when (updateState) {
-                AppUpdateUiState.UpToDate -> MasroofIcons.success
-                AppUpdateUiState.Checking -> MasroofIcons.retry
-                else -> MasroofIcons.importBackup
-            }, null, Modifier.size(com.baraa.masroof.ui.theme.MasroofReference.iconBox), tint = MaterialTheme.colorScheme.primary)
-            when (updateState) {
-                AppUpdateUiState.Idle -> Text(if (failed && message != null) resolveUpdateMessage(message)
-                    else stringResource(R.string.reference_update_idle), style = MaterialTheme.typography.titleMedium,
-                    color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-                AppUpdateUiState.Checking -> {
-                    Text(stringResource(R.string.reference_update_checking), style = MaterialTheme.typography.titleMedium)
-                    CircularProgressIndicator()
-                }
-                AppUpdateUiState.UpToDate -> Text(stringResource(R.string.settings_updates_up_to_date), style = MaterialTheme.typography.titleMedium)
-                is AppUpdateUiState.Available -> {
-                    Text(stringResource(R.string.settings_updates_available, updateState.manifest.versionName), style = MaterialTheme.typography.titleMedium)
-                    updateState.manifest.releaseNotes?.let { notes -> Text(notes, style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    Button(onDownloadUpdate, Modifier.fillMaxWidth()) { Text(stringResource(R.string.settings_download_update)) }
-                }
-                is AppUpdateUiState.Downloading -> {
-                    val progress = if (updateState.totalBytes > 0) updateState.bytesRead.toFloat() / updateState.totalBytes.toFloat() else 0f
-                    Text(stringResource(R.string.reference_update_downloading, (progress.coerceIn(0f, 1f) * 100).toInt()), style = MaterialTheme.typography.titleMedium)
-                    androidx.compose.material3.LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
-                }
-                is AppUpdateUiState.ReadyToInstall -> {
-                    Text(stringResource(R.string.settings_updates_ready, updateState.manifest.versionName), style = MaterialTheme.typography.titleMedium)
-                    Button(onInstallUpdate, Modifier.fillMaxWidth()) { Text(stringResource(R.string.settings_install_update)) }
-                }
+    com.baraa.masroof.presentation.common.MasroofCenteredCard {
+        androidx.compose.material3.Icon(if (failed) MasroofIcons.error else when (updateState) {
+            AppUpdateUiState.UpToDate -> MasroofIcons.success
+            AppUpdateUiState.Checking -> MasroofIcons.retry
+            else -> MasroofIcons.importBackup
+        }, null, Modifier.size(com.baraa.masroof.ui.theme.MasroofReference.iconBox), tint = MaterialTheme.colorScheme.primary)
+        when (updateState) {
+            AppUpdateUiState.Idle -> Text(if (failed && message != null) resolveUpdateMessage(message)
+                else stringResource(R.string.reference_update_idle), style = MaterialTheme.typography.titleMedium,
+                color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+            AppUpdateUiState.Checking -> {
+                Text(stringResource(R.string.reference_update_checking), style = MaterialTheme.typography.titleMedium)
+                CircularProgressIndicator()
             }
-            if (updateState !is AppUpdateUiState.Downloading && updateState !is AppUpdateUiState.Checking) {
-                if (updateState is AppUpdateUiState.Available || updateState is AppUpdateUiState.ReadyToInstall) {
-                    OutlinedButton(onCheckForUpdates, Modifier.fillMaxWidth()) { Text(stringResource(R.string.settings_check_updates)) }
-                } else Button(onCheckForUpdates, Modifier.fillMaxWidth()) { Text(stringResource(R.string.settings_check_updates)) }
+            AppUpdateUiState.UpToDate -> Text(stringResource(R.string.settings_updates_up_to_date), style = MaterialTheme.typography.titleMedium)
+            is AppUpdateUiState.Available -> {
+                Text(stringResource(R.string.settings_updates_available, updateState.manifest.versionName), style = MaterialTheme.typography.titleMedium)
+                updateState.manifest.releaseNotes?.let { notes -> Text(notes, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                Button(onDownloadUpdate, Modifier.fillMaxWidth()) { Text(stringResource(R.string.settings_download_update)) }
+            }
+            is AppUpdateUiState.Downloading -> {
+                val progress = if (updateState.totalBytes > 0) updateState.bytesRead.toFloat() / updateState.totalBytes.toFloat() else 0f
+                Text(stringResource(R.string.reference_update_downloading, (progress.coerceIn(0f, 1f) * 100).toInt()), style = MaterialTheme.typography.titleMedium)
+                androidx.compose.material3.LinearProgressIndicator(progress = { progress.coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+            }
+            is AppUpdateUiState.ReadyToInstall -> {
+                Text(stringResource(R.string.settings_updates_ready, updateState.manifest.versionName), style = MaterialTheme.typography.titleMedium)
+                Button(onInstallUpdate, Modifier.fillMaxWidth()) { Text(stringResource(R.string.settings_install_update)) }
             }
         }
-    }
+        if (updateState !is AppUpdateUiState.Downloading && updateState !is AppUpdateUiState.Checking) {
+            if (updateState is AppUpdateUiState.Available || updateState is AppUpdateUiState.ReadyToInstall) {
+                OutlinedButton(onCheckForUpdates, Modifier.fillMaxWidth()) { Text(stringResource(R.string.settings_check_updates)) }
+            } else Button(onCheckForUpdates, Modifier.fillMaxWidth()) { Text(stringResource(R.string.settings_check_updates)) }
+        }
+}
     MasroofCard {
         com.baraa.masroof.presentation.common.MasroofGuidanceLabel(stringResource(R.string.reference_update_access),
             stringResource(R.string.settings_updates_hint), style = MaterialTheme.typography.titleMedium)

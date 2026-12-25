@@ -2,12 +2,7 @@
 package com.baraa.masroof.presentation.settings
 
 import com.baraa.masroof.ui.theme.MasroofSpacing
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import com.baraa.masroof.presentation.common.MasroofText as Text
@@ -27,7 +22,6 @@ import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.presentation.common.OwnershipInlinePrompt
 import com.baraa.masroof.presentation.common.MasroofIcons
 import com.baraa.masroof.presentation.common.formatCardLast4
-import com.baraa.masroof.presentation.common.MasroofSecondaryScaffold
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,98 +79,87 @@ fun SettingsBankCardsScreen(
         onDismiss = onDismissCardNetwork,
         onSave = onSaveCardSetup,
     )
-    MasroofSecondaryScaffold(
-        title = stringResource(R.string.reference_manage_cards),
-        onBack = onBack,
-        backContentDescription = stringResource(R.string.settings_back),
-    ) { contentModifier ->
-        Column(
-            modifier = contentModifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(SettingsSpacing.sectionGap),
-        ) {
-            SettingsScreenHeader(
-                bank = bank,
-                hint = stringResource(R.string.settings_cards_hint),
-                onOpenBank = onOpenBank,
+    SettingsScrollScreen(stringResource(R.string.reference_manage_cards), onBack) {
+        SettingsScreenHeader(
+            bank = bank,
+            hint = stringResource(R.string.settings_cards_hint),
+            onOpenBank = onOpenBank,
+        )
+        SettingsRegistryTabs(referenceTab) { referenceTab = it }
+
+
+        if (followedCards.isEmpty() && unregisteredCards.isEmpty() && stoppedCards.isEmpty()) {
+            Text(
+                stringResource(R.string.settings_cards_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            SettingsRegistryTabs(referenceTab) { referenceTab = it }
+        }
 
-
-            if (followedCards.isEmpty() && unregisteredCards.isEmpty() && stoppedCards.isEmpty()) {
-                Text(
-                    stringResource(R.string.settings_cards_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+        if (referenceTab == "unconfirmed" && unregisteredCards.isNotEmpty()) {
+            SettingsGroupTitle(stringResource(R.string.settings_cards_unregistered))
+            unregisteredCards.forEach { card ->
+                SettingsRegistryItemCard(
+                    icon = MasroofIcons.cardPayment,
+                    bank = card.bank,
+                    title = registryLabel(card),
+                    showBankLabel = false,
+                    headerAction = {
+                        SettingsDeleteOnlyMenu(registryLabel(card), !state.updating) {
+                            deleteActions.onRequest(StopTrackingTarget.Card(card))
+                        }
+                    },
+                    footer = {
+                        OwnershipInlinePrompt(
+                            titleRes = R.string.ownership_prompt_needs_confirm,
+                            confirmRes = R.string.onboarding_is_mine_card,
+                            enabled = !state.updating,
+                            onConfirmOwned = { onConfirmOwned(card) },
+                            onMarkExternal = { onMarkExternal(card) },
+                        )
+                    },
                 )
             }
-
-            if (referenceTab == "unconfirmed" && unregisteredCards.isNotEmpty()) {
-                SettingsGroupTitle(stringResource(R.string.settings_cards_unregistered))
-                unregisteredCards.forEach { card ->
-                    SettingsRegistryItemCard(
-                        icon = MasroofIcons.cardPayment,
-                        bank = card.bank,
-                        title = registryLabel(card),
-                        showBankLabel = false,
-                        headerAction = {
-                            SettingsDeleteOnlyMenu(registryLabel(card), !state.updating) {
-                                deleteActions.onRequest(StopTrackingTarget.Card(card))
-                            }
-                        },
-                        footer = {
-                            OwnershipInlinePrompt(
-                                titleRes = R.string.ownership_prompt_needs_confirm,
-                                confirmRes = R.string.onboarding_is_mine_card,
-                                enabled = !state.updating,
-                                onConfirmOwned = { onConfirmOwned(card) },
-                                onMarkExternal = { onMarkExternal(card) },
-                            )
-                        },
-                    )
-                }
-            }
-
-            if (referenceTab == "followed" && followedCards.isNotEmpty()) {
-
-                val cards = bankTree?.let { primaryFirst(it.creditCards) + it.allDebitCards.map { card -> card to false } }
-                    ?: primaryFirst(followedCards)
-                cards.forEach { (card, nested) ->
-                    SettingsRegistryCardRow(
-                        card = card,
-                        updating = state.updating,
-                        onRequestStopTracking = onRequestStopTracking,
-                        onRenameCard = onRenameCard,
-                        onPickCardNetwork = onPickCardNetwork,
-                        onRequestDelete = { deleteActions.onRequest(StopTrackingTarget.Card(it)) },
-                        modifier = if (nested) Modifier.padding(start = MasroofSpacing.largeGap) else Modifier,
-                    )
-                }
-            }
-
-            if (referenceTab == "stopped" && stoppedCards.isNotEmpty()) {
-                stoppedCards.forEach { card ->
-                    SettingsRegistryItemCard(
-                        icon = MasroofIcons.cardPayment,
-                        bank = card.bank,
-                        title = registryLabel(card),
-                        showBankLabel = false,
-                        headerAction = {
-                            SettingsStoppedItemMenu(registryLabel(card), !state.updating, { onResumeTracking(card) },
-                                { deleteActions.onRequest(StopTrackingTarget.Card(card)) })
-                        },
-                    )
-                }
-            }
-
-            state.error?.let { SettingsUpdateFailedText(it) }
-            onAddManual?.let { action -> com.baraa.masroof.presentation.common.MasroofOutlinedButton(action,
-                enabled = !state.updating, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.settings_add_card_manual))
-            } }
         }
-    }
+
+        if (referenceTab == "followed" && followedCards.isNotEmpty()) {
+
+            val cards = bankTree?.let { primaryFirst(it.creditCards) + it.allDebitCards.map { card -> card to false } }
+                ?: primaryFirst(followedCards)
+            cards.forEach { (card, nested) ->
+                SettingsRegistryCardRow(
+                    card = card,
+                    updating = state.updating,
+                    onRequestStopTracking = onRequestStopTracking,
+                    onRenameCard = onRenameCard,
+                    onPickCardNetwork = onPickCardNetwork,
+                    onRequestDelete = { deleteActions.onRequest(StopTrackingTarget.Card(it)) },
+                    modifier = if (nested) Modifier.padding(start = MasroofSpacing.largeGap) else Modifier,
+                )
+            }
+        }
+
+        if (referenceTab == "stopped" && stoppedCards.isNotEmpty()) {
+            stoppedCards.forEach { card ->
+                SettingsRegistryItemCard(
+                    icon = MasroofIcons.cardPayment,
+                    bank = card.bank,
+                    title = registryLabel(card),
+                    showBankLabel = false,
+                    headerAction = {
+                        SettingsStoppedItemMenu(registryLabel(card), !state.updating, { onResumeTracking(card) },
+                            { deleteActions.onRequest(StopTrackingTarget.Card(card)) })
+                    },
+                )
+            }
+        }
+
+        state.error?.let { SettingsUpdateFailedText(it) }
+        onAddManual?.let { action -> com.baraa.masroof.presentation.common.MasroofOutlinedButton(action,
+            enabled = !state.updating, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.settings_add_card_manual))
+        } }
+}
 }
 
 /**

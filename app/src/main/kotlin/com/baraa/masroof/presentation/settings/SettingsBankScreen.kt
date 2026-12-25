@@ -1,11 +1,7 @@
 package com.baraa.masroof.presentation.settings
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
@@ -14,7 +10,6 @@ import androidx.compose.ui.res.stringResource
 import com.baraa.masroof.R
 import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.presentation.common.MasroofIcons
-import com.baraa.masroof.presentation.common.MasroofSecondaryScaffold
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -35,56 +30,45 @@ fun SettingsBankScreen(
     val cardsSubtitle = SettingsRegistryCategory.Cards.bankRowSubtitle(summary)
     val loansSubtitle = SettingsRegistryCategory.Loans.bankRowSubtitle(summary)
 
-    MasroofSecondaryScaffold(
-        title = settingsBankLabel(bank),
-        onBack = onBack,
-        backContentDescription = stringResource(R.string.settings_back),
-    ) { contentModifier ->
-        Column(
-            modifier = contentModifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(SettingsSpacing.sectionGap),
-        ) {
-            definition?.let {
-                val (support, accent) = bankSupportLabel(it)
-                com.baraa.masroof.presentation.common.MasroofCard {
-                    androidx.compose.foundation.layout.Row(androidx.compose.ui.Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(SettingsSpacing.sectionGap),
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        com.baraa.masroof.presentation.common.MasroofText(stringResource(R.string.settings_bank_reading_messages),
-                            androidx.compose.ui.Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                        com.baraa.masroof.presentation.common.MasroofBadge(support, accent)
-                    }
+    SettingsScrollScreen(settingsBankLabel(bank), onBack) {
+        definition?.let {
+            val (support, accent) = bankSupportLabel(it)
+            com.baraa.masroof.presentation.common.MasroofCard {
+                androidx.compose.foundation.layout.Row(androidx.compose.ui.Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(SettingsSpacing.sectionGap),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    com.baraa.masroof.presentation.common.MasroofText(stringResource(R.string.settings_bank_reading_messages),
+                        androidx.compose.ui.Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                    com.baraa.masroof.presentation.common.MasroofBadge(support, accent)
                 }
             }
-            com.baraa.masroof.presentation.common.MasroofCard {
-                com.baraa.masroof.presentation.common.MasroofReferenceNavigationRow(stringResource(R.string.settings_bank_accounts_title), accountsSubtitle, MasroofIcons.moneyMovement, onOpenAccounts)
-                com.baraa.masroof.presentation.common.MasroofReferenceNavigationRow(stringResource(R.string.settings_bank_cards_title), cardsSubtitle, MasroofIcons.cardPayment, onOpenCards)
-                com.baraa.masroof.presentation.common.MasroofReferenceNavigationRow(stringResource(R.string.settings_bank_loans_title), loansSubtitle, MasroofIcons.savings, onOpenLoans, divider = false)
-            }
-            com.baraa.masroof.presentation.common.MasroofCard {
-                com.baraa.masroof.presentation.common.MasroofReferenceNavigationRow(stringResource(R.string.settings_statement_reconciliation_title), stringResource(R.string.settings_statement_reconciliation_subtitle), MasroofIcons.recentTransactions, onStatement, divider = definition != null)
-                if (definition != null) {
-                    com.baraa.masroof.presentation.common.MasroofReferenceNavigationRow(stringResource(R.string.settings_bank_teaching),
-                        pluralStringResource(R.plurals.teaching_patterns_count, definition.currentPatterns.size, definition.currentPatterns.size), MasroofIcons.sms, onOpenPatterns)
-                    com.baraa.masroof.presentation.common.MasroofReferenceNavigationRow(stringResource(R.string.settings_bank_details),
-                        if (definition.senders.isEmpty()) stringResource(R.string.settings_bank_senders)
-                        else pluralStringResource(R.plurals.settings_bank_sender_count, definition.senders.size, definition.senders.size),
-                        MasroofIcons.moneyMovement, onEditBank, divider = false)
-                }
-            }
-            if (definition != null) com.baraa.masroof.presentation.common.MasroofOutlinedButton(onImport,
-                modifier = androidx.compose.ui.Modifier.fillMaxWidth()) {
-                com.baraa.masroof.presentation.common.MasroofText(stringResource(R.string.pattern_import_bank))
-            }
-            else com.baraa.masroof.presentation.common.MasroofOutlinedButton(onEditBank,
-                modifier = androidx.compose.ui.Modifier.fillMaxWidth()) {
-                com.baraa.masroof.presentation.common.MasroofText(stringResource(R.string.settings_bank_setup_messages))
-            }
-
         }
-    }
+        com.baraa.masroof.presentation.common.MasroofCard {
+            com.baraa.masroof.presentation.common.MasroofReferenceNavigationRow(stringResource(R.string.settings_bank_accounts_title), accountsSubtitle, MasroofIcons.moneyMovement, onOpenAccounts)
+            com.baraa.masroof.presentation.common.MasroofReferenceNavigationRow(stringResource(R.string.settings_bank_cards_title), cardsSubtitle, MasroofIcons.cardPayment, onOpenCards)
+            com.baraa.masroof.presentation.common.MasroofReferenceNavigationRow(stringResource(R.string.settings_bank_loans_title), loansSubtitle, MasroofIcons.savings, onOpenLoans, divider = false)
+        }
+        com.baraa.masroof.presentation.common.MasroofCard {
+            com.baraa.masroof.presentation.common.MasroofReferenceNavigationRow(stringResource(R.string.settings_statement_reconciliation_title), stringResource(R.string.settings_statement_reconciliation_subtitle), MasroofIcons.recentTransactions, onStatement, divider = definition != null)
+            if (definition != null) {
+                com.baraa.masroof.presentation.common.MasroofReferenceNavigationRow(stringResource(R.string.settings_bank_teaching),
+                    pluralStringResource(R.plurals.teaching_patterns_count, definition.currentPatterns.size, definition.currentPatterns.size), MasroofIcons.sms, onOpenPatterns)
+                com.baraa.masroof.presentation.common.MasroofReferenceNavigationRow(stringResource(R.string.settings_bank_details),
+                    if (definition.senders.isEmpty()) stringResource(R.string.settings_bank_senders)
+                    else pluralStringResource(R.plurals.settings_bank_sender_count, definition.senders.size, definition.senders.size),
+                    MasroofIcons.moneyMovement, onEditBank, divider = false)
+            }
+        }
+        if (definition != null) com.baraa.masroof.presentation.common.MasroofOutlinedButton(onImport,
+            modifier = androidx.compose.ui.Modifier.fillMaxWidth()) {
+            com.baraa.masroof.presentation.common.MasroofText(stringResource(R.string.pattern_import_bank))
+        }
+        else com.baraa.masroof.presentation.common.MasroofOutlinedButton(onEditBank,
+            modifier = androidx.compose.ui.Modifier.fillMaxWidth()) {
+            com.baraa.masroof.presentation.common.MasroofText(stringResource(R.string.settings_bank_setup_messages))
+        }
+
+}
 }
 
 internal sealed interface RegistryCategorySubtitleState {
