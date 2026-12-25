@@ -28,6 +28,7 @@ class AutomaticInterpretationWriteGuard(
             val linked=transactions.isRawSmsLinked(id)
             val protected=ReviewCorrectionClosure.protects(decided, reviews.findByRawSmsId(id)) && linked
             if (protected || current != prior) true
+            else if (decided.isNonFinancial && !linked) { reason = "decided_non_financial"; true }
             else if (current.automationConfirmed || decided.confirmsFinancial) false
             else if (!patternsCurrent(current, linked)) { reason = "stale_pattern_definition"; true }
             // Posted evidence is never re-read, so a newer model must not stop it from pairing with its other leg.

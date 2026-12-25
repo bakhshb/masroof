@@ -342,7 +342,7 @@ One row per raw SMS whose derived pass (ownership discovery, reconciliation, rev
 - `LIVE`: written by `ProcessingRecovery.markExhausted` when `LiveSmsProcessingWorker` runs out of attempts, with a `processing_error` review unless the review is already resolved. `LiveSmsIntake.schedulePendingProcessing` hands each id back to the per-message worker at startup; a later complete live pass clears the row.
 - `HISTORICAL_BATCH`: written by `ProcessingRecovery.retryLater` (an incomplete historical batch, interactive reparse, correction, restore, ownership change or full `refreshReviewQueue`), which then enqueues the one `HistoricalDerivedRecoveryWorker` (unique work `historical-derived-recovery`, `KEEP`); startup enqueues it too. Parse paths that must survive process death write it in their parse transaction (`ParsedEventRepository.saveForHistoricalBatch`, `ModelRefreshWorkflow`). `HistoricalDerivedRecovery` runs one pass over the set and clears it only when `ReconciliationCompletionPolicy` reads the report as complete and the review update succeeded. The key is the raw SMS id, so a row has one mode; a later write replaces it, and startup leaves a `HISTORICAL_BATCH` id to the batch pass even if it also has a `processing_error` review.
 
-An SMS whose latest outcome decision posts nothing is never written and never listed (`RETRY_NOT_DECIDED_NON_FINANCIAL`). Every version since the column was added (schema v15) wrote only these two enum names, a later shrink of the enum changed no stored value.
+An SMS whose latest outcome decision posts nothing is never written and never listed (`RETRY_NOT_DECIDED_NON_FINANCIAL`), and the decision deletes the row it had. Every version since the column was added (schema v15) wrote only these two enum names, a later shrink of the enum changed no stored value.
 
 ### User decisions (`user_decision`)
 
@@ -404,7 +404,7 @@ Why the store equals the old reads: every writer that sets a review's user resol
 |---|---|
 | `TransactionReconciliationService`: skip a non-financial SMS, keep an external transfer, lift the gate for a financial decision, `preservesExplicitUserDecision`, transfer candidates | `outcome` |
 | `TransactionReconciliationService`: an SMS with a posting decision (`UserDecision.posting` columns) and no posted row | rebuilds the user's row from the decision and the effective evidence (`LedgerProjector.decidedRow`); a pair rebuilds one movement for both legs. Only an emptied ledger reaches it: every path that removes a decided row appends a superseding outcome. A rebuilt external transfer or pair still passes the automatic write guard: with stale pattern or inference evidence it is rejected on every pass and stays incomplete |
-| `AutomaticInterpretationWriteGuard` (protected posted SMS, financial decision) | `outcome` |
+| `AutomaticInterpretationWriteGuard` (protected posted SMS, unposted SMS dismissed as non-financial, financial decision) | `outcome` |
 | `ProcessingRecovery`, `ProcessingRetryDao`, `ParsedEventDao.markHistoricalIntent`, `PatternEvidenceProtection` (non-financial) | `isNonFinancial` |
 | `ProcessStoredSmsUseCase` reprocessing order, `PendingPatternsWorkflow` bank | `selectedBankId` |
 | `EffectiveParsedEventProvider`, `PatternEvidenceProtection`, `PendingPatternsWorkflow`, `BankInterpretationService.mayRefresh` (corrections) | `corrections` |

@@ -474,7 +474,10 @@ class ReviewWorkflowService(
                 resolutionKind = ReviewResolutionKind.USER_NON_FINANCIAL,
                 resolvedAt = now,
                 resolvedTransactionId = null,
-            )
+            )?.also {
+                // No pass lists the retry row of a dismissed message, so none would clear it.
+                processingRecovery.clear(listOf(review.rawSmsId))
+            }
         } ?: return ReviewWorkflowResult.Rejected("review_resolution_failed")
         logReviewAction("Dismissed as non-financial", reviewId)
         return ReviewWorkflowResult.Success(review = marked, transaction = null)
