@@ -54,14 +54,14 @@ object AnalyticsNotifications {
         manager.activeNotifications.filter { it.tag == "masroof-analysis" }.forEach { manager.cancel(it.tag, it.id) }
     }
     suspend fun publish(context: Context, database: AnalyticsDatabase, snapshot: AnalysisSnapshot, prefs: AnalysisPreferencesRow, now: Long) {
-        if (!prefs.phone || snapshot.quality.blocked) { clear(context); return }
+        if (!prefs.phone) { clear(context); return }
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL,
             context.getString(R.string.lab_analysis_channel), NotificationManager.IMPORTANCE_DEFAULT))
         for (row in database.analytics().alerts()) {
-            if (row.resolved || row.read || row.snoozedUntil > now) manager.cancel("masroof-analysis", row.id.hashCode())
+            if (row.resolved || row.read || row.snoozedUntil > now || !AnalysisAlertPolicy.mayGoOut(row.kind, snapshot)) manager.cancel("masroof-analysis", row.id.hashCode())
             if (!AnalysisAlertPolicy.eligibleForPhone(row, snapshot, prefs, now)) continue
             val intent = Intent(context, MainActivity::class.java).putExtra("lab_analysis_alert", row.id)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)

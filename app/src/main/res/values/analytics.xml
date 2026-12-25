@@ -115,7 +115,7 @@
     <string name="lab_analysis_quality_open_review">فتح قائمة المراجعة</string>
     <string name="lab_analysis_quality_permission">إذن قراءة الرسائل غير متاح؛ قد تنقص الحركات الجديدة.</string>
     <string name="lab_analysis_quality_permission_action">السماح بقراءة الرسائل</string>
-    <string name="lab_analysis_quality_retry">بعض الرسائل لم يكتمل تسجيل أثرها المالي. تنبيهات التحليل معلقة حتى اكتمال المعالجة.</string>
+    <string name="lab_analysis_quality_retry">بعض الرسائل لم يكتمل تسجيل أثرها المالي. تنبيهات الميزانية معلقة حتى اكتمال المعالجة.</string>
     <string name="lab_analysis_quality_retry_action">إعادة الفحص والتحديث</string>
     <string name="lab_analysis_quality_import">استيراد السجل لم يكتمل؛ نعرض الحركات المتاحة فقط.</string>
     <string name="lab_analysis_quality_gaps">توجد فجوات تغطية معروفة. اليوم غير المغطى لا يعامل كصرف صفري.</string>
