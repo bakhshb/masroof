@@ -182,6 +182,24 @@ class MessageIdentityAfterMoveTest {
         }
     }
 
+    @Test
+    fun aLiveMessage_thatAnotherPhoneAlreadyMetInItsInbox_isRecognisedHere_unlessTwoFit() = onPhone { app, phone ->
+        // The inbox copy came 40 seconds late, with no network time.
+        val copy = sms("5", amount = 10, minute = 0, second = 40)
+        app.live(sms("0", amount = 10, minute = 0))
+        phone.rows = listOf(copy)
+        assertEquals(1, app.scan().duplicates)
+
+        phone.rows = listOf(copy.copy(providerMessageId = "900"))
+        assertEquals(1, app.scan().duplicates)
+        assertEquals(1, app.scan().duplicates)
+        assertEquals(1, app.movements())
+
+        app.live(sms("0", amount = 10, minute = 1, second = 20))
+        phone.rows = listOf(copy.copy(providerMessageId = "901"))
+        assertEquals("two live rows fit, neither is chosen", 1, app.scan().inserted)
+    }
+
     private fun onPhone(restoring: File? = null, block: suspend (AppContainer, Phone) -> Unit) = runBlocking {
         val context = uniqueStorageContext("message-identity")
         if (restoring != null) {

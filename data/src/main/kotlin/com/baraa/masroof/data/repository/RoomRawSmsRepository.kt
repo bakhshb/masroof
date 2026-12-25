@@ -102,22 +102,6 @@ class RoomRawSmsRepository(
         dao.newestReceivedAtEpochMillis(notAfter.toEpochMilli())?.let(java.time.Instant::ofEpochMilli)
     }
 
-    override suspend fun listCrossSourceNearDuplicates(
-        sender: String,
-        bodyHash: String,
-        fromInclusive: Instant,
-        toInclusive: Instant,
-        lookingForLiveRow: Boolean,
-    ): List<RawSms> = accessGate.withAccess {
-        dao.listCrossSourceNearDuplicates(
-            sender = sender,
-            bodyHash = bodyHash,
-            fromMillis = fromInclusive.toEpochMilli(),
-            toMillis = toInclusive.toEpochMilli(),
-            requireDeviceMessageIdNull = lookingForLiveRow,
-        ).map(RawSmsMapper::toDomain)
-    }
-
     private fun providerQualifiedDedupeKey(baseKey: String, providerMessageId: String): String =
         "$baseKey|$providerMessageId"
 }

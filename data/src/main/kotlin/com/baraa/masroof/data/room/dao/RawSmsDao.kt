@@ -74,33 +74,6 @@ interface RawSmsDao {
         """,
     )
     suspend fun listSameContent(sender: String, bodyHash: String, fromMillis: Long, toMillis: Long): List<RawSmsEntity>
-
-    @Query(
-        """
-        SELECT * FROM raw_sms
-        WHERE sender = :sender
-          AND bodyHash = :bodyHash
-          AND receivedAtEpochMillis BETWEEN :fromMillis AND :toMillis
-          AND (
-            (:requireDeviceMessageIdNull = 1 AND deviceMessageId IS NULL)
-            OR
-            (:requireDeviceMessageIdNull = 0 AND deviceMessageId IS NOT NULL)
-          )
-          AND (
-            :requireDeviceMessageIdNull = 0
-            OR NOT EXISTS (SELECT 1 FROM raw_sms_provider_alias a WHERE a.rawSmsId = raw_sms.id)
-          )
-        ORDER BY receivedAtEpochMillis ASC, id ASC
-        LIMIT 2
-        """,
-    )
-    suspend fun listCrossSourceNearDuplicates(
-        sender: String,
-        bodyHash: String,
-        fromMillis: Long,
-        toMillis: Long,
-        requireDeviceMessageIdNull: Boolean,
-    ): List<RawSmsEntity>
 }
 
 /** Projection of [com.baraa.masroof.data.room.entity.RawSmsEntity] for time-only lookups. */

@@ -59,24 +59,6 @@ interface RawSmsRepository {
 
     /** Receipt time of the newest stored SMS not after [notAfter], or null when there is none. */
     suspend fun newestReceivedAt(notAfter: java.time.Instant): java.time.Instant? = null
-
-    /**
-     * Live↔historical near-duplicates: same sender + bodyHash within
-     * [fromInclusive]…[toInclusive], opposite deviceMessageId nullness; up to two rows
-     * so capture can tell a unique twin from an ambiguous pair. Ordered by receipt
-     * time, then id. A live-row lookup skips rows that already carry a provider alias.
-     *
-     * @param lookingForLiveRow when true, match rows with null deviceMessageId
-     * (incoming is historical). When false, match rows with non-null
-     * deviceMessageId (incoming is live).
-     */
-    suspend fun listCrossSourceNearDuplicates(
-        sender: String,
-        bodyHash: String,
-        fromInclusive: Instant,
-        toInclusive: Instant,
-        lookingForLiveRow: Boolean,
-    ): List<RawSms>
 }
 
 /**

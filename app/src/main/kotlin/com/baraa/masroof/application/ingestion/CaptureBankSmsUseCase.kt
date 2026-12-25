@@ -106,7 +106,8 @@ class CaptureBankSmsUseCase(
                 holder(it, providerId, inbox) == providerId }) return null
         val known = nearestNotHeld(rawSms, rawSms.receivedAt, inbox)
             ?: inbox?.let { nearestNotHeld(rawSms, it.row.arrivedAt, it) }
-            ?: crossSourceTwins(rawSms, CROSS_SOURCE_UNIQUE_SKEW_TOLERANCE, lookingForLiveRow = true).singleOrNull()
+            ?: sameContent(rawSms, rawSms.receivedAt, CROSS_SOURCE_UNIQUE_SKEW_TOLERANCE)
+                .filter { it.deviceMessageId == null && holder(it, providerId, inbox) == null }.singleOrNull()
         if (known != null) {
             rawSmsRepository.rememberProviderAlias(providerId, known.id)
             return null
@@ -131,12 +132,8 @@ class CaptureBankSmsUseCase(
 
     /** The nearest stored row equal to [rawSms] around [at] that this phone's inbox holds under none of the row's ids. */
     private suspend fun nearestNotHeld(rawSms: RawSms, at: Instant, inbox: InboxView?): RawSms? =
-        rawSmsRepository.listSameContent(
-            sender = rawSms.sender,
-            bodyHash = rawSms.bodyHash,
-            fromInclusive = at.minus(CROSS_SOURCE_RECEIVED_AT_TOLERANCE),
-            toInclusive = at.plus(CROSS_SOURCE_RECEIVED_AT_TOLERANCE),
-        ).sortedWith(compareBy({ Duration.between(it.receivedAt, at).abs() }, { it.id }))
+        sameContent(rawSms, at, CROSS_SOURCE_RECEIVED_AT_TOLERANCE)
+            .sortedWith(compareBy({ Duration.between(it.receivedAt, at).abs() }, { it.id }))
             .firstOrNull { holder(it, rawSms.deviceMessageId, inbox) == null }
 
     /**
@@ -162,24 +159,13 @@ class CaptureBankSmsUseCase(
     }
 
     /** True when a live [rawSms] is already stored from the inbox. */
-    private suspend fun hasInboxTwin(rawSms: RawSms): Boolean =
-        crossSourceTwins(rawSms, CROSS_SOURCE_RECEIVED_AT_TOLERANCE, lookingForLiveRow = false).isNotEmpty() ||
-            crossSourceTwins(rawSms, CROSS_SOURCE_UNIQUE_SKEW_TOLERANCE, lookingForLiveRow = false).size == 1
-
-    private suspend fun crossSourceTwins(
-        rawSms: RawSms,
-        tolerance: Duration,
-        lookingForLiveRow: Boolean,
-    ): List<RawSms> {
-        val receivedAt = rawSms.receivedAt
-        return rawSmsRepository.listCrossSourceNearDuplicates(
-            sender = rawSms.sender,
-            bodyHash = rawSms.bodyHash,
-            fromInclusive = receivedAt.minus(tolerance),
-            toInclusive = receivedAt.plus(tolerance),
-            lookingForLiveRow = lookingForLiveRow,
-        )
+    private suspend fun hasInboxTwin(rawSms: RawSms): Boolean {
+        val twins = sameContent(rawSms, rawSms.receivedAt, CROSS_SOURCE_UNIQUE_SKEW_TOLERANCE).filter { it.deviceMessageId != null }
+        return twins.size == 1 || twins.any { it.isSameMessage(rawSms.sender, rawSms.body, rawSms.receivedAt) }
     }
+
+    private suspend fun sameContent(rawSms: RawSms, at: Instant, tolerance: Duration): List<RawSms> =
+        rawSmsRepository.listSameContent(rawSms.sender, rawSms.bodyHash, at.minus(tolerance), at.plus(tolerance))
 
     companion object {
         /**
@@ -190,7 +176,7 @@ class CaptureBankSmsUseCase(
 
         /**
          * Residual provider/device skew beyond the 5-second window. A match counts
-         * only when exactly one opposite-source twin falls inside it. Two minutes
+         * only when exactly one opposite-source twin (for an inbox copy: one this phone's inbox does not hold) falls inside it. Two minutes
          * is enough for a late inbox clock and too short to treat a repeated
          * notification as the same SMS.
          */
