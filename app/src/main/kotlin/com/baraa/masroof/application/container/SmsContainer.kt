@@ -67,7 +67,9 @@ class SmsContainer(
                 reconciliation = StatementReconciliationService(
                     financialTransactionRepository = storage.financialTransactionRepository,
                     evidenceFor = { transactions ->
-                        statementLedgerEvidence(storage.parsedEventRepository, transactions)
+                        statementLedgerEvidence(storage.parsedEventRepository, transactions,
+                            registryCards = storage.cardRegistryRepository.listAll(),
+                            ownedAccounts = storage.accountRegistryRepository.listAll().filter { it.ownership == OwnershipStatus.OWNED })
                     },
                 ),
             ),

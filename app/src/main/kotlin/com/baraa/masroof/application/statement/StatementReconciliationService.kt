@@ -1,12 +1,18 @@
 package com.baraa.masroof.application.statement
 
+import com.baraa.masroof.application.dashboard.AccountFlowClassifier
+import com.baraa.masroof.application.dashboard.CurrentAccountTransactionScope
+import com.baraa.masroof.application.dashboard.DebitCardScopeFactory
 import com.baraa.masroof.application.dashboard.accountBehindMovement
 import com.baraa.masroof.application.dashboard.partyName
 import com.baraa.masroof.core.money.Currency
 import com.baraa.masroof.core.money.Money
 import com.baraa.masroof.domain.assembly.BankTransactionTimePolicy
+import com.baraa.masroof.domain.ids.FinancialContainerIdFactory
 import com.baraa.masroof.domain.ids.FinancialContainerIdParser
+import com.baraa.masroof.domain.model.AccountRegistryEntry
 import com.baraa.masroof.domain.model.Bank
+import com.baraa.masroof.domain.model.CardRegistryEntry
 import com.baraa.masroof.domain.model.FinancialTransaction
 import com.baraa.masroof.domain.model.FinancialTransactionType
 import com.baraa.masroof.domain.repository.FinancialTransactionRepository
@@ -100,6 +106,7 @@ class StatementReconciliationService(
         period: Pair<LocalDate, LocalDate>,
         evidence: LedgerEvidence,
     ): List<LedgerSide> {
+        if (evidence.creditCardCharge) return emptyList()
         val account = StatementMatchPolicy.qualifiedAccount(
             if (FinancialContainerIdParser.isCardContainer(containerId)) evidence.madaAccountId else containerId,
         ) ?: return emptyList()
@@ -343,19 +350,29 @@ class StatementReconciliationService(
  * What the messages linked to one posted row say about it. No [references]
  * cannot support a statement line that supplies one. [madaAccountId] is the
  * account behind a mada card, so a row stored on the card is compared on its
- * account. A credit card's message never gives one.
+ * account. A credit card's message never gives one, and a [creditCardCharge]
+ * is on no account's statement even when the row is stored on the account.
  */
 data class LedgerEvidence(
     val references: Set<String> = emptySet(),
     val madaAccountId: String? = null,
+    val creditCardCharge: Boolean = false,
 )
 
 suspend fun statementLedgerEvidence(
     parsedEventRepository: ParsedEventRepository,
     transactions: List<FinancialTransaction>,
+    registryCards: List<CardRegistryEntry>,
+    ownedAccounts: List<AccountRegistryEntry>,
 ): Map<String, LedgerEvidence> {
     val ids = transactions.flatMap { it.linkedParsedEventIds }.distinct()
     val byEvent = if (ids.isEmpty()) emptyMap() else parsedEventRepository.listByIds(ids).associateBy { it.event.id }
+    val scope = CurrentAccountTransactionScope(
+        ownedContainerIds = ownedAccounts.mapNotNullTo(mutableSetOf()) { FinancialContainerIdFactory.accountId(it.bank, it.maskedNumber) },
+        cards = DebitCardScopeFactory.fromRegistry(registryCards,
+            byEvent.values + parsedEventRepository.listLatestCreditCardRowFacts(), ownedAccounts),
+    )
+    val flowContext = AccountFlowClassifier.buildContext(byEvent.values.toList(), Currency.SAR, emptyMap())
     return transactions.associate { transaction ->
         val records = transaction.linkedParsedEventIds.mapNotNull(byEvent::get)
         transaction.id to LedgerEvidence(
@@ -365,6 +382,7 @@ suspend fun statementLedgerEvidence(
                 .toSet(),
             madaAccountId = records.filter { it.details.isDebitCardSms() }
                 .firstNotNullOfOrNull { it.accountBehindMovement() },
+            creditCardCharge = AccountFlowClassifier.isCreditCardCharge(transaction, scope, flowContext),
         )
     }
 }

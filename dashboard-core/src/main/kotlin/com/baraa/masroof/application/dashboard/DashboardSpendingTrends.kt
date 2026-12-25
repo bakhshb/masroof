@@ -1,6 +1,5 @@
 package com.baraa.masroof.application.dashboard
 
-import com.baraa.masroof.domain.ids.FinancialContainerIdFactory
 import com.baraa.masroof.domain.model.FinancialTransaction
 
 /** Precomputed display scopes. No presentation code sums or classifies money. */
@@ -40,12 +39,10 @@ object DashboardSpendingTrendsBuilder {
         val debitKeys = mutableSetOf<String>()
         cards.creditFacilities.facilities.flatMap { it.allCards }.forEach { card ->
             val key = CardTransactionInvolvementResolver.cardKey(card.bank.id, card.last4)
-            val container = FinancialContainerIdFactory.cardId(card.bank, card.last4)
             creditKeys.add(key)
             if (key in debitCardScope.ownedCreditCardKeys) provenCreditKeys.add(key)
             cardRows[key] = transactions.filter { transaction ->
-                key in cards.transactionCardInvolvement[transaction.id].orEmpty() ||
-                    transaction.sourceContainerId == container || transaction.destinationContainerId == container
+                key in cards.transactionCardInvolvement[transaction.id].orEmpty()
             }
         }
         cards.creditFacilities.debitCards.forEach { card ->

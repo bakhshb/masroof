@@ -7,10 +7,14 @@ import com.baraa.masroof.data.statement.statementFixture
 import com.baraa.masroof.domain.ids.FinancialContainerIdFactory
 import com.baraa.masroof.domain.model.AccountReference
 import com.baraa.masroof.domain.model.Bank
+import com.baraa.masroof.domain.model.CardReference
+import com.baraa.masroof.domain.model.CardRegistryEntry
+import com.baraa.masroof.domain.model.CardType
 import com.baraa.masroof.domain.model.Confidence
 import com.baraa.masroof.domain.model.FinancialTransaction
 import com.baraa.masroof.domain.model.FinancialTransactionType
 import com.baraa.masroof.domain.model.MessageFamily
+import com.baraa.masroof.domain.model.OwnershipStatus
 import com.baraa.masroof.domain.model.ParseStatus
 import com.baraa.masroof.domain.model.ParsedEvent
 import com.baraa.masroof.domain.repository.FinancialTransactionRepository
@@ -335,18 +339,26 @@ class StatementReconciliationServiceTest {
     }
 
     @Test
-    fun movementStoredOnACard_isComparedOnTheAccountItsMadaMessageNames_andACreditPurchaseStaysOut() = runBlocking {
+    fun movementStoredOnACard_isComparedOnTheAccountItsMadaMessageNames_andACreditChargeStaysOut() = runBlocking {
         val card = FinancialContainerIdFactory.cardId(Bank.BANK_ALJAZIRA, "7271")
         val at = local("2026-04-02T09:00:00")
         fun onCard(id: String, type: FinancialTransactionType, amount: String) =
             posted(id, type, amount, at, StatementDirection.DEBIT)
                 .copy(sourceContainerId = card, linkedParsedEventIds = listOf(id))
+        fun onAccount(id: String, type: FinancialTransactionType, amount: String) =
+            posted(id, type, amount, at, StatementDirection.DEBIT).copy(linkedParsedEventIds = listOf(id))
         val rows = listOf(
             onCard("mada", FinancialTransactionType.EXPENSE, "12.00"),
             onCard("mada-refund", FinancialTransactionType.REFUND, "4.00")
                 .copy(sourceContainerId = null, destinationContainerId = card),
             onCard("credit", FinancialTransactionType.EXPENSE, "30.00"),
+            // Stored on the account the message names: the card's debt grew, the account did not pay.
+            onAccount("credit-fee", FinancialTransactionType.FEE, "5.00"),
+            onAccount("registered-credit-bill", FinancialTransactionType.BILL_PAYMENT, "6.00"),
+            onAccount("credit-settlement", FinancialTransactionType.CREDIT_CARD_PAYMENT, "7.00"),
         )
+        val creditCard = CardRegistryEntry(id = "c", bank = Bank.BANK_ALJAZIRA, last4 = "9999", ownership = OwnershipStatus.OWNED,
+            cardType = CardType.CREDIT, firstSeenRawSmsId = null, lastSeenRawSmsId = null)
         val messages = object : EmptyParsedEventRepository() {
             override suspend fun listByIds(ids: Collection<String>) = ids.map { id ->
                 ParsedEventRecord(
@@ -358,9 +370,9 @@ class StatementReconciliationServiceTest {
                         direction = null,
                         amount = null,
                         purchaseChannel = null,
-                        sourceAccountRef = AccountReference(Bank.BANK_ALJAZIRA, "3001").takeIf { id == "credit" },
+                        sourceAccountRef = AccountReference(Bank.BANK_ALJAZIRA, "3001").takeIf { "credit" in id },
                         destinationAccountRef = null,
-                        cardRef = null,
+                        cardRef = CardReference(Bank.BANK_ALJAZIRA, "9999").takeIf { id == "registered-credit-bill" },
                         merchant = null,
                         counterparty = null,
                         occurredAt = at,
@@ -368,15 +380,15 @@ class StatementReconciliationServiceTest {
                         confidence = Confidence(1.0),
                         parseStatus = ParseStatus.SUCCESS,
                     ),
-                    details = if (id == "credit") {
-                        ParsedEventDetails(cardSmsChannel = CardSmsChannel.CREDIT)
-                    } else {
-                        ParsedEventDetails(cardSmsChannel = CardSmsChannel.DEBIT, debitSourceAccountLast4 = "3001")
+                    details = when {
+                        id == "registered-credit-bill" -> ParsedEventDetails()
+                        "credit" in id -> ParsedEventDetails(cardSmsChannel = CardSmsChannel.CREDIT)
+                        else -> ParsedEventDetails(cardSmsChannel = CardSmsChannel.DEBIT, debitSourceAccountLast4 = "3001")
                     },
                 )
             }
         }
-        val report = StatementReconciliationService(RecordingLedger(rows)) { statementLedgerEvidence(messages, it) }
+        val report = StatementReconciliationService(RecordingLedger(rows)) { statementLedgerEvidence(messages, it, listOf(creditCard), emptyList()) }
             .compare(
                 acceptedText(
                     statementCsv(
@@ -387,7 +399,7 @@ class StatementReconciliationServiceTest {
             )
         assertEquals("mada", report.line("MADA ANON").ledgerTransactionId)
         assertEquals("mada-refund", report.line("REFUND ANON").ledgerTransactionId)
-        assertEquals(setOf("mada", "mada-refund"), report.ledgerLines.map { it.transactionId }.toSet())
+        assertEquals(setOf("mada", "mada-refund", "credit-settlement"), report.ledgerLines.map { it.transactionId }.toSet())
     }
 
     @Test

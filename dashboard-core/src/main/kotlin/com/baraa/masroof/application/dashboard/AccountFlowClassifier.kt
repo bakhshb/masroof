@@ -54,7 +54,7 @@ object AccountFlowClassifier {
         context: AccountFlowClassificationContext,
     ): List<FlowAssignment> {
         val assignments = assignmentsByType(tx, scope, context)
-        return if (isCreditCardCharge(tx, scope, context) && assignments.none { it in SETTLEMENTS }) emptyList() else assignments
+        return if (isCreditCardCharge(tx, scope, context, assignments)) emptyList() else assignments
     }
 
     private val SETTLEMENTS = setOf(
@@ -73,14 +73,21 @@ object AccountFlowClassifier {
     /**
      * A credit-card charge or refund changes the card's debt, not the account's cash, also when its
      * message names an account: the account pays once, at the settlement. The message says which kind of
-     * card it is; the registry answers only when no message does.
+     * card it is; the registry answers only when no message does. The statement comparison asks the same.
      */
+    fun isCreditCardCharge(
+        tx: FinancialTransaction,
+        scope: CurrentAccountTransactionScope,
+        context: AccountFlowClassificationContext,
+    ): Boolean = isCreditCardCharge(tx, scope, context, assignmentsByType(tx, scope, context))
+
     private fun isCreditCardCharge(
         tx: FinancialTransaction,
         scope: CurrentAccountTransactionScope,
         context: AccountFlowClassificationContext,
+        assignments: List<FlowAssignment>,
     ): Boolean {
-        if (tx.type !in CARD_CHARGE_TYPES) return false
+        if (tx.type !in CARD_CHARGE_TYPES || assignments.any { it in SETTLEMENTS }) return false
         val records = linkedRecords(tx, context)
         if (records.any { it.details.isCreditCardSms() }) return true
         if (records.any { it.details.isDebitCardSms() }) return false
