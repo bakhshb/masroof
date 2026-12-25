@@ -6,6 +6,7 @@ import com.baraa.masroof.application.review.ReviewWorkflowResult
 import com.baraa.masroof.application.sms.HistoricalDerivedRecovery
 import com.baraa.masroof.data.repository.RoomProcessingRetryRepository
 import com.baraa.masroof.data.repository.RoomReviewRepository
+import com.baraa.masroof.data.repository.appendDecision
 import com.baraa.masroof.domain.ids.ReviewIdFactory
 import com.baraa.masroof.domain.model.AccountReference
 import com.baraa.masroof.domain.model.Bank
@@ -13,12 +14,13 @@ import com.baraa.masroof.domain.model.FinancialTransactionType
 import com.baraa.masroof.domain.model.MessageFamily
 import com.baraa.masroof.domain.model.ParseStatus
 import com.baraa.masroof.domain.model.ProcessingRetryMode
+import com.baraa.masroof.domain.model.RawSms
 import com.baraa.masroof.domain.model.ReviewKind
-import com.baraa.masroof.domain.model.ReviewResolutionKind
 import com.baraa.masroof.domain.model.UserDecision
 import com.baraa.masroof.domain.model.UserDecisionKind
 import com.baraa.masroof.domain.repository.RawSmsRepository
 import com.baraa.masroof.parsing.model.ParsedEventDetails
+import com.baraa.masroof.sms.hash.SmsBodyHasher
 import com.baraa.masroof.sms.time.InstantClock
 import com.baraa.masroof.testsupport.NoOpAppLog
 import com.baraa.masroof.testsupport.NoOpHistoricalBatchRecoveryScheduler
@@ -26,6 +28,9 @@ import com.baraa.masroof.testsupport.RoomReviewWiring
 import com.baraa.masroof.testsupport.noOpOwnershipConfirmation
 import com.baraa.masroof.testsupport.noOpOwnershipDiscovery
 import com.baraa.masroof.testsupport.noOpReclassificationRepository
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -46,12 +51,14 @@ class RestoredMessageReviewTest : ReconciliationTestFixture() {
     private val reviews by lazy { RoomReviewRepository(db.reviewItemDao()) }
     private val retries by lazy { RoomProcessingRetryRepository(db.processingRetryDao()) }
 
-    /** While true, a pass cannot read its messages and throws. */
-    private var passFails = false
+    /** Runs when a pass reads its messages. */
+    private var duringPass: suspend () -> Unit = {}
     private val wiring by lazy {
         RoomReviewWiring(db, clock, raw = object : RawSmsRepository by rawRepo {
-            override suspend fun receivedAtByIds(ids: Collection<String>) =
-                if (passFails) throw IOException("storage unavailable") else rawRepo.receivedAtByIds(ids)
+            override suspend fun receivedAtByIds(ids: Collection<String>): Map<String, Instant> {
+                duringPass()
+                return rawRepo.receivedAtByIds(ids)
+            }
         })
     }
     private val reviewId = ReviewIdFactory.fromRawSmsId(SMS)
@@ -113,12 +120,12 @@ class RestoredMessageReviewTest : ReconciliationTestFixture() {
     @Test
     fun aRestoreWhosePassFailed_waitsInReview_andTheRecoveryPassKeepsItThere() = runBlocking {
         ignoreUnreadMessage()
-        passFails = true
+        duringPass = { throw IOException("storage unavailable") }
         assertEquals(RestoreResult.AwaitingReview, restore().restore(SMS))
         assertEquals(listOf(SMS), reviews.listRequired().map { it.rawSmsId })
         assertEquals(listOf(SMS), retries.listRetryableRawSmsIds(ProcessingRetryMode.HISTORICAL_BATCH))
 
-        passFails = false
+        duringPass = {}
         recovery().recoverPending()
 
         assertWaitsAsUnread()
@@ -126,12 +133,52 @@ class RestoredMessageReviewTest : ReconciliationTestFixture() {
     }
 
     @Test
+    fun aRestoreCancelledDuringItsPass_leavesTheMessageInReview() = runBlocking {
+        ignoreUnreadMessage()
+        val restoring = launch(start = CoroutineStart.LAZY) { restore().restore(SMS) }
+        duringPass = {
+            restoring.cancel()
+            awaitCancellation()
+        }
+
+        restoring.join()
+
+        assertTrue(restoring.isCancelled)
+        assertEquals(UserDecisionKind.RESTORE, wiring.decisions.effectiveFor(SMS).outcome?.kind)
+        assertWaitsAsUnread()
+    }
+
+    @Test
+    fun aRestoredMessageOfAnUnknownBank_waitsInReview() = runBlocking {
+        rawRepo.insertIfAbsent(RawSms(SMS, "BANK", "body-$SMS", clock.now(), SMS, SmsBodyHasher.sha256Hex("body-$SMS")))
+        reviews.upsertRequired(SMS, ReviewKind.NEEDS_REVIEW, listOf(IngestionReviewService.REASON_AMBIGUOUS_BANK_ROUTE), clock.now())
+        assertTrue(wiring.workflow.resolveAsNonFinancial(reviewId) is ReviewWorkflowResult.Success)
+
+        assertEquals(RestoreResult.AwaitingReview, restore().restore(SMS, FinancialTransactionType.EXPENSE))
+
+        val review = reviews.listRequired().single()
+        assertEquals(listOf(IngestionReviewService.REASON_AMBIGUOUS_BANK_ROUTE), review.reasons)
+        assertEquals(UserDecisionKind.RESTORE, wiring.decisions.effectiveFor(SMS).outcome?.kind)
+    }
+
+    @Test
+    fun aReportBuiltWhileTheMessageWasIgnored_doesNotCloseItsRestoredReview() = runBlocking {
+        ignoreUnreadMessage()
+        val stale = wiring.reconciliation.reconcileAffectedRawSmsIds(listOf(SMS))
+        assertEquals(setOf(SMS), stale.settledRawSmsIds)
+        restore().restore(SMS)
+
+        wiring.updater.applyReport(stale)
+
+        assertWaitsAsUnread()
+    }
+
+    @Test
     fun aMessageStrandedByAnOlderVersion_returnsToReviewOnTheNextPassThatNamesIt() = runBlocking {
         ignoreUnreadMessage()
         // What restore() used to leave behind: a resolved review, no transaction and no list showing it.
-        wiring.decisions.recordWith(UserDecision(SMS, UserDecisionKind.RESTORE, clock.now()), { null }) {
-            reviews.markResolved(reviewId, ReviewResolutionKind.USER_FINANCIAL_TYPE, clock.now(), null)
-        }
+        db.appendDecision(UserDecision(SMS, UserDecisionKind.RESTORE, clock.now()))
+        db.openHelper.writableDatabase.execSQL("UPDATE review_item SET resolutionKind = 'USER_FINANCIAL_TYPE'")
         assertTrue(reviews.listRequired().isEmpty())
 
         wiring.workflow.refreshReviewQueue()

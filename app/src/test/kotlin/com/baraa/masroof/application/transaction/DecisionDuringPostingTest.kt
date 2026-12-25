@@ -13,6 +13,7 @@ import com.baraa.masroof.domain.model.FinancialTransactionType
 import com.baraa.masroof.domain.model.MessageFamily
 import com.baraa.masroof.domain.model.ProcessingRetryMode
 import com.baraa.masroof.domain.model.ReviewKind
+import com.baraa.masroof.domain.model.ReviewResolutionKind
 import com.baraa.masroof.sms.time.InstantClock
 import com.baraa.masroof.testsupport.NoOpAppLog
 import com.baraa.masroof.testsupport.NoOpHistoricalBatchRecoveryScheduler
@@ -74,6 +75,8 @@ class DecisionDuringPostingTest : ReconciliationTestFixture() {
 
         assertTrue(restore().restore(SMS) is RestoreResult.Success)
         assertEquals(FinancialTransactionType.EXPENSE, ftRepo.listAll().single().type)
+        val closed = reviews.findByRawSmsId(SMS)
+        assertEquals(ReviewResolutionKind.USER_FINANCIAL_TYPE to null, closed?.resolutionKind to closed?.resolvedTransactionId)
     }
 
     private fun processingRecovery() = ProcessingRecovery(retries, reviews,

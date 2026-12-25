@@ -40,7 +40,7 @@ class ReviewItemDaoMarkResolvedTest {
     }
 
     @Test
-    fun markResolvedAtomic_userNonFinancialToUserFinancialType_updatesResolution() = runBlocking {
+    fun aLateAutomaticSettlement_leavesTheMessageIgnored() = runBlocking {
         val now = Instant.parse("2026-08-01T12:00:00Z")
         db.rawSmsDao().insertIfAbsent(
             RawSmsEntity(
@@ -67,19 +67,15 @@ class ReviewItemDaoMarkResolvedTest {
         )
         dao.insertIfAbsent(entity)
 
-        val updated = dao.markResolvedAtomic(
+        dao.markResolvedAtomic(
             id = entity.id,
             status = ReviewStatus.RESOLVED.name,
-            resolutionKind = ReviewResolutionKind.USER_FINANCIAL_TYPE.name,
+            resolutionKind = ReviewResolutionKind.AUTO_NO_LONGER_REQUIRED.name,
             resolvedAtEpochMillis = now.toEpochMilli(),
             resolvedTransactionId = null,
             updatedAtEpochMillis = now.toEpochMilli(),
         )
 
-        assertEquals(ReviewResolutionKind.USER_FINANCIAL_TYPE.name, updated?.resolutionKind)
-        assertEquals(
-            ReviewResolutionKind.USER_FINANCIAL_TYPE.name,
-            dao.getById(entity.id)?.resolutionKind,
-        )
+        assertEquals(entity, dao.getById(entity.id))
     }
 }
