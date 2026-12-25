@@ -21,7 +21,7 @@ import com.baraa.masroof.application.sms.WorkManagerLiveSmsWorkScheduler
 import com.baraa.masroof.application.statement.ImportStatementUseCase
 import com.baraa.masroof.application.statement.StatementReconciliationService
 import com.baraa.masroof.application.statement.StatementReconciliationWorkflow
-import com.baraa.masroof.application.statement.statementLedgerReferences
+import com.baraa.masroof.application.statement.statementLedgerEvidence
 import com.baraa.masroof.application.transaction.FinancialTransactionEvidenceSyncer
 import com.baraa.masroof.bank.BankSmsAdapter
 import com.baraa.masroof.bank.BankSmsRegistry
@@ -66,8 +66,8 @@ class SmsContainer(
                 parser = CanonicalCsvStatementParser(),
                 reconciliation = StatementReconciliationService(
                     financialTransactionRepository = storage.financialTransactionRepository,
-                    referencesFor = { transactions ->
-                        statementLedgerReferences(storage.parsedEventRepository, transactions)
+                    evidenceFor = { transactions ->
+                        statementLedgerEvidence(storage.parsedEventRepository, transactions)
                     },
                 ),
             ),

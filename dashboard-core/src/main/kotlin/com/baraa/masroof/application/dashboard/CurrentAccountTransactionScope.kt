@@ -9,6 +9,15 @@ import com.baraa.masroof.domain.model.MessageFamily
 import com.baraa.masroof.parsing.model.isDebitCardSms
 import com.baraa.masroof.parsing.repository.ParsedEventRecord
 
+/** The account a message names as its source, or the one behind its mada card, as a container id. */
+fun ParsedEventRecord.accountBehindMovement(): String? {
+    event.sourceAccountRef?.let(FinancialContainerIdFactory::accountId)?.let { return it }
+    if (event.bank == Bank.UNKNOWN) return null
+    val last4 = details.debitSourceAccountLast4?.trim().orEmpty()
+    if (last4.length != 4 || !last4.all(Char::isDigit)) return null
+    return FinancialContainerIdFactory.accountId(event.bank, last4)
+}
+
 data class CurrentAccountTransactionScope(
     val ownedContainerIds: Set<String>,
     val mode: AccountFlowScopeMode = AccountFlowScopeMode.Fleet,
@@ -77,15 +86,7 @@ data class CurrentAccountTransactionScope(
     fun resolveOwnedAccountSourceId(
         tx: FinancialTransaction,
         parsedRecordsById: Map<String, ParsedEventRecord>,
-    ): String? {
-        for (record in linkedRecords(tx, parsedRecordsById)) {
-            record.event.sourceAccountRef
-                ?.let(FinancialContainerIdFactory::accountId)
-                ?.let { return it }
-            accountIdFromDebitSourceFact(record)?.let { return it }
-        }
-        return null
-    }
+    ): String? = linkedRecords(tx, parsedRecordsById).firstNotNullOfOrNull { it.accountBehindMovement() }
 
     fun isCreditCardSourcedExpenseWithoutOwnedAccount(
         tx: FinancialTransaction,
@@ -179,13 +180,6 @@ data class CurrentAccountTransactionScope(
                 (masked.length == 4 && ownedMasked.length > masked.length && ownedMasked.endsWith(masked))
         }
         return owners.size == 1
-    }
-
-    private fun accountIdFromDebitSourceFact(record: ParsedEventRecord): String? {
-        if (record.event.bank == Bank.UNKNOWN) return null
-        val last4 = record.details.debitSourceAccountLast4?.trim().orEmpty()
-        if (last4.length != 4 || !last4.all(Char::isDigit)) return null
-        return FinancialContainerIdFactory.accountId(record.event.bank, last4)
     }
 
     companion object {
