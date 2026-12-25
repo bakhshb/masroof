@@ -1,5 +1,12 @@
 package com.baraa.masroof.application.backup
 
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.database.Cursor
+import android.net.Uri
+import android.os.Bundle
+import android.os.ParcelFileDescriptor
+import org.robolectric.Robolectric
 import java.io.File
 import java.io.FileOutputStream
 import java.io.OutputStream
@@ -44,4 +51,47 @@ internal fun writeEncryptedPackage(
         BackupEnvelope.encrypt(output, passphrase, kdfIterations) { plain -> writeZip(plain, entries) }
     }
     return file
+}
+
+/**
+ * The document the user picked, behind a provider that empties it only when the open mode has a `t`.
+ * [beforeOpen] runs before that, so it can refuse the open.
+ */
+internal class PickedDocument : ContentProvider() {
+    override fun onCreate() = true
+
+    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+        if (mode != "r") {
+            openModes += mode
+            beforeOpen()
+        }
+        val truncate = if ('t' in mode) ParcelFileDescriptor.MODE_TRUNCATE else 0
+        return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_WRITE or truncate)
+    }
+
+    override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
+        if (method == "android:deleteDocument") file.delete()
+        return Bundle()
+    }
+
+    override fun query(uri: Uri, projection: Array<String>?, selection: String?, args: Array<String>?, order: String?): Cursor? = null
+    override fun getType(uri: Uri): String? = null
+    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+    override fun delete(uri: Uri, selection: String?, args: Array<String>?) = 0
+    override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<String>?) = 0
+
+    companion object {
+        lateinit var file: File
+            private set
+        val openModes = mutableListOf<String>()
+        private var beforeOpen: () -> Unit = {}
+
+        fun holding(file: File, content: ByteArray, beforeOpen: () -> Unit = {}): Uri {
+            this.file = file.apply { writeBytes(content) }
+            this.beforeOpen = beforeOpen
+            openModes.clear()
+            Robolectric.buildContentProvider(PickedDocument::class.java).create("picked.documents")
+            return Uri.parse("content://picked.documents/document/picked")
+        }
+    }
 }
