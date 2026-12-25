@@ -138,25 +138,43 @@ class CaptureBankSmsUseCase(
 
     /**
      * The id under which this phone's inbox holds [stored] now, or null: the row's own id, then its aliases in order.
-     * Only one id holds a row, so another equal message whose id also names it is stored as its own.
+     * Only one id holds a row, so another equal message whose id also names it is stored as its own. An id whose
+     * message fits a live row only loosely does not hold it when that message is exactly another stored row.
      */
     private suspend fun holder(stored: RawSms, providerId: String?, inbox: InboxView?): String? {
         val ids = rawSmsRepository.providerMessageIds(stored)
         if (inbox == null) return ids.firstOrNull { it == providerId } ?: ids.firstOrNull()
         return ids.firstOrNull { id ->
-            inbox.find(id)?.let { stored.isSameMessage(it.sender, it.body, it.receivedAt, it.arrivedAt) } == true
+            inbox.find(id)?.let { stored.isSameMessage(it) && !isExactlyAnotherRow(it, stored, inbox) } == true
         }
+    }
+
+    /** True when [message], further than the exact window from [stored], is within it of an equal row no other id holds here. */
+    private suspend fun isExactlyAnotherRow(message: ProviderSmsRecord, stored: RawSms, inbox: InboxView): Boolean {
+        if (stored.isSameMessage(message, CROSS_SOURCE_RECEIVED_AT_TOLERANCE)) return false
+        return listOfNotNull(message.receivedAt, message.arrivedAt).distinct()
+            .flatMap { sameContent(stored, it, CROSS_SOURCE_RECEIVED_AT_TOLERANCE) }
+            .any { other ->
+                rawSmsRepository.providerMessageIds(other).none { id ->
+                    id != message.providerMessageId &&
+                        inbox.find(id)?.let { other.isSameMessage(it, CROSS_SOURCE_RECEIVED_AT_TOLERANCE) } == true
+                }
+            }
     }
 
     /**
      * The stored time is one of the inbox row's two times: the network's, or the arrival that older imports stored.
      * A live row may be as far from them as the match that claims one; a repeat of the text later is another message.
      */
-    private fun RawSms.isSameMessage(sender: String, body: String, vararg clocks: Instant?): Boolean {
-        val tolerance = if (deviceMessageId == null) CROSS_SOURCE_UNIQUE_SKEW_TOLERANCE else CROSS_SOURCE_RECEIVED_AT_TOLERANCE
-        return this.sender == sender && this.body == body &&
+    private fun RawSms.isSameMessage(sender: String, body: String, vararg clocks: Instant?, tolerance: Duration = ownTolerance): Boolean =
+        this.sender == sender && this.body == body &&
             clocks.any { it != null && Duration.between(receivedAt, it).abs() <= tolerance }
-    }
+
+    private fun RawSms.isSameMessage(message: ProviderSmsRecord, tolerance: Duration = ownTolerance): Boolean =
+        isSameMessage(message.sender, message.body, message.receivedAt, message.arrivedAt, tolerance = tolerance)
+
+    private val RawSms.ownTolerance: Duration
+        get() = if (deviceMessageId == null) CROSS_SOURCE_UNIQUE_SKEW_TOLERANCE else CROSS_SOURCE_RECEIVED_AT_TOLERANCE
 
     /** True when a live [rawSms] is already stored from the inbox. */
     private suspend fun hasInboxTwin(rawSms: RawSms): Boolean {
