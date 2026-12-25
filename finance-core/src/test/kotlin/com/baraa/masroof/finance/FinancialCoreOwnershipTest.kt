@@ -20,7 +20,7 @@ class FinancialCoreOwnershipTest {
             "domain/ids" to listOf("FinancialContainerIdFactory", "FinancialContainerIdParser"),
             "domain/matching" to listOf("TransactionMatcher"),
             "domain/rules" to listOf(
-                "TransactionClassifier", "FinancialImpactCalculator", "FinancialImpact", "TransferOwnershipResolver",
+                "TransactionClassifier", "FinancialImpactCalculator", "TransferOwnershipResolver",
                 "InformationalMessagePolicy", "ClassificationEvidence", "ClassificationResult", "ResolvedContainerFacts",
             ),
             "domain/statement" to listOf("StatementMatchPolicy", "StatementDirection"),

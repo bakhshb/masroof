@@ -23,44 +23,36 @@ object TransactionClassifier {
             ->
                 ClassificationResult.NeedsReview(
                     tentativeType = null,
-                    transferOwnership = null,
-                    impact = FinancialImpactCalculator.unresolved(),
                     reasons = listOf("non_financial_or_informational_message"),
                 )
 
             MessageFamily.UNKNOWN ->
                 ClassificationResult.NeedsReview(
                     tentativeType = FinancialTransactionType.UNKNOWN,
-                    transferOwnership = null,
-                    impact = FinancialImpactCalculator.unresolved(),
                     reasons = listOf("unknown_message_family"),
                 )
 
             MessageFamily.REFUND ->
                 classified(
                     type = FinancialTransactionType.REFUND,
-                    transferOwnership = null,
                     reasons = listOf("message_family_refund"),
                 )
 
             MessageFamily.WITHDRAWAL ->
                 classified(
                     type = FinancialTransactionType.CASH_WITHDRAWAL,
-                    transferOwnership = null,
                     reasons = listOf("message_family_withdrawal"),
                 )
 
             MessageFamily.FEE ->
                 classified(
                     type = FinancialTransactionType.FEE,
-                    transferOwnership = null,
                     reasons = listOf("message_family_fee"),
                 )
 
             MessageFamily.BILL_PAYMENT ->
                 classified(
                     type = FinancialTransactionType.BILL_PAYMENT,
-                    transferOwnership = null,
                     reasons = listOf("message_family_bill_payment"),
                 )
 
@@ -85,14 +77,12 @@ object TransactionClassifier {
         if (instrument != null && instrument.ownership == OwnershipStatus.UNKNOWN) {
             return needsReview(
                 tentativeType = FinancialTransactionType.EXPENSE,
-                transferOwnership = null,
                 reasons = listOf("purchase_instrument_ownership_unknown"),
             )
         }
         if (instrument != null && instrument.ownership == OwnershipStatus.EXTERNAL) {
             return needsReview(
                 tentativeType = null,
-                transferOwnership = null,
                 reasons = listOf("purchase_on_external_instrument"),
             )
         }
@@ -102,7 +92,6 @@ object TransactionClassifier {
         if (instrument != null && instrument.ownership == OwnershipStatus.OWNED) {
             return classified(
                 type = FinancialTransactionType.EXPENSE,
-                transferOwnership = null,
                 reasons = listOf(
                     "owned_instrument_purchase",
                     evidence.purchaseChannel?.let { "channel_$it" } ?: "channel_unspecified",
@@ -114,7 +103,6 @@ object TransactionClassifier {
         // but flag for review when ownership of the funding instrument is missing.
         return needsReview(
             tentativeType = FinancialTransactionType.EXPENSE,
-            transferOwnership = null,
             reasons = listOf("purchase_without_resolved_owned_instrument"),
         )
     }
@@ -127,7 +115,6 @@ object TransactionClassifier {
         if (source == null || destination == null || loanType == null) {
             return needsReview(
                 tentativeType = FinancialTransactionType.LOAN_REPAYMENT,
-                transferOwnership = null,
                 reasons = listOf("loan_repayment_missing_containers_or_type"),
             )
         }
@@ -135,7 +122,6 @@ object TransactionClassifier {
         if (source.kind != ContainerKind.ACCOUNT || destination.kind != ContainerKind.LOAN) {
             return needsReview(
                 tentativeType = FinancialTransactionType.LOAN_REPAYMENT,
-                transferOwnership = null,
                 reasons = listOf("loan_repayment_invalid_container_shape"),
             )
         }
@@ -144,7 +130,6 @@ object TransactionClassifier {
         if (ownership == TransferOwnershipType.UNKNOWN) {
             return needsReview(
                 tentativeType = FinancialTransactionType.LOAN_REPAYMENT,
-                transferOwnership = ownership,
                 reasons = listOf("loan_repayment_ownership_unresolved"),
             )
         }
@@ -152,7 +137,6 @@ object TransactionClassifier {
         if (source.ownership == OwnershipStatus.OWNED && destination.ownership == OwnershipStatus.OWNED) {
             return classified(
                 type = FinancialTransactionType.LOAN_REPAYMENT,
-                transferOwnership = ownership,
                 reasons = listOf(
                     "owned_account_to_owned_loan",
                     "not_a_new_expense",
@@ -163,7 +147,6 @@ object TransactionClassifier {
 
         return needsReview(
             tentativeType = FinancialTransactionType.LOAN_REPAYMENT,
-            transferOwnership = ownership,
             reasons = listOf("loan_repayment_family_without_owned_account_to_loan_shape"),
         )
     }
@@ -175,7 +158,6 @@ object TransactionClassifier {
         if (source == null || destination == null) {
             return needsReview(
                 tentativeType = FinancialTransactionType.CREDIT_CARD_PAYMENT,
-                transferOwnership = null,
                 reasons = listOf("card_payment_missing_containers"),
             )
         }
@@ -184,7 +166,6 @@ object TransactionClassifier {
         if (ownership == TransferOwnershipType.UNKNOWN) {
             return needsReview(
                 tentativeType = FinancialTransactionType.CREDIT_CARD_PAYMENT,
-                transferOwnership = ownership,
                 reasons = listOf("card_payment_ownership_unresolved"),
             )
         }
@@ -194,7 +175,6 @@ object TransactionClassifier {
         if (isOwnedAccountToOwnedCardPaymentShape(source, destination)) {
             return classified(
                 type = FinancialTransactionType.CREDIT_CARD_PAYMENT,
-                transferOwnership = ownership,
                 reasons = listOf(
                     "owned_account_to_owned_credit_card",
                     "not_a_new_expense",
@@ -204,7 +184,6 @@ object TransactionClassifier {
 
         return needsReview(
             tentativeType = FinancialTransactionType.CREDIT_CARD_PAYMENT,
-            transferOwnership = ownership,
             reasons = listOf("card_payment_family_without_owned_account_to_credit_card_shape"),
         )
     }
@@ -216,10 +195,6 @@ object TransactionClassifier {
         if (source == null || destination == null) {
             return needsReview(
                 tentativeType = null,
-                transferOwnership = TransferOwnershipResolver.resolve(
-                    source?.ownership,
-                    destination?.ownership,
-                ),
                 reasons = listOf("transfer_missing_source_or_destination"),
             )
         }
@@ -230,7 +205,6 @@ object TransactionClassifier {
         if (isOwnedCashLikeToOwnedCreditCard(source, destination)) {
             return classified(
                 type = FinancialTransactionType.CREDIT_CARD_PAYMENT,
-                transferOwnership = TransferOwnershipType.SELF_TRANSFER,
                 reasons = listOf(
                     "owned_account_to_owned_credit_card",
                     "network_ignored_for_ownership",
@@ -244,7 +218,6 @@ object TransactionClassifier {
             TransferOwnershipType.SELF_TRANSFER ->
                 classified(
                     type = FinancialTransactionType.SELF_TRANSFER,
-                    transferOwnership = ownership,
                     reasons = listOf(
                         "owned_to_owned",
                         "network_ignored_for_ownership",
@@ -254,7 +227,6 @@ object TransactionClassifier {
             TransferOwnershipType.EXTERNAL_INCOMING ->
                 classified(
                     type = FinancialTransactionType.EXTERNAL_TRANSFER_IN,
-                    transferOwnership = ownership,
                     reasons = listOf(
                         "external_to_owned",
                         "not_automatically_income",
@@ -265,7 +237,6 @@ object TransactionClassifier {
             TransferOwnershipType.EXTERNAL_OUTGOING ->
                 classified(
                     type = FinancialTransactionType.EXTERNAL_TRANSFER_OUT,
-                    transferOwnership = ownership,
                     reasons = listOf(
                         "owned_to_external",
                         "not_automatically_expense",
@@ -276,7 +247,6 @@ object TransactionClassifier {
             TransferOwnershipType.UNKNOWN ->
                 needsReview(
                     tentativeType = null,
-                    transferOwnership = ownership,
                     reasons = listOf("transfer_ownership_unknown_no_guess"),
                 )
         }
@@ -314,26 +284,19 @@ object TransactionClassifier {
 
     private fun classified(
         type: FinancialTransactionType,
-        transferOwnership: TransferOwnershipType?,
         reasons: List<String>,
     ): ClassificationResult.Classified =
         ClassificationResult.Classified(
             transactionType = type,
-            transferOwnership = transferOwnership,
-            impact = FinancialImpactCalculator.forType(type),
             reasons = reasons,
         )
 
     private fun needsReview(
         tentativeType: FinancialTransactionType?,
-        transferOwnership: TransferOwnershipType?,
         reasons: List<String>,
     ): ClassificationResult.NeedsReview =
         ClassificationResult.NeedsReview(
             tentativeType = tentativeType,
-            transferOwnership = transferOwnership,
-            impact = tentativeType?.let { FinancialImpactCalculator.forType(it) }
-                ?: FinancialImpactCalculator.unresolved(),
             reasons = reasons,
         )
 }

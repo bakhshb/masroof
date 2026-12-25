@@ -20,7 +20,7 @@ class FinancialPolicyCompatibilityTest {
     @Test
     fun financialEffectsRetainTheirPersistedTypeMeaning() {
         val actual = FinancialTransactionType.entries.joinToString("\n") { type ->
-            "$type|${FinancialImpactCalculator.forType(type).countsAsExpense}"
+            "$type|${FinancialImpactCalculator.countsAsExpense(type)}"
         }
         val expected = javaClass.getResource("/finance-compatibility/financial-effects.txt")!!.readText()
             .lineSequence().joinToString("\n").trim()
