@@ -1029,7 +1029,8 @@
                   "حالة: غير نشط",
                   "حالة: نشط",
                   "status: inactive",
-                  "status: active"
+                  "status: active",
+                  "بطاقة ائتمانية: تأكيد السداد"
                 ],
                 "excludes": [],
                 "labels": {
