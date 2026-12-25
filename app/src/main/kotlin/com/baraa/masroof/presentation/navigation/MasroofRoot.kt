@@ -287,8 +287,7 @@ private fun MasroofContent(
 
         // Bank display names come from the pattern catalog, so home screens never show raw ids (BANK_STC).
         LaunchedEffect(Unit) { settingsViewModel.loadBankCatalog() }
-        androidx.compose.runtime.CompositionLocalProvider(com.baraa.masroof.presentation.settings.LocalSettingsBankNames provides
-            settingsState.bankCatalog?.banks.orEmpty().mapNotNull { bank -> bank.displayName?.let { bank.bankId to it } }.toMap()) {
+        com.baraa.masroof.presentation.settings.ProvideSettingsBankNames(settingsState.bankCatalog) {
         destinationStateHolder.SaveableStateProvider(top.id) {
         when (top.destination) {
             HomeDestination.Dashboard -> Box {

@@ -32,7 +32,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.rememberScrollState
@@ -80,16 +79,14 @@ fun OnboardingRoute(
     LaunchedEffect(state.step, registry.updating, registry.followedCards, registry.followedAccounts) {
         if (!registry.updating) viewModel.refreshOwnership()
     }
-    CompositionLocalProvider(LocalSettingsBankNames provides state.bankCatalog?.banks.orEmpty().mapNotNull { bank ->
-        bank.displayName?.let { bank.bankId to it }
-    }.toMap()) {
+    com.baraa.masroof.presentation.settings.ProvideSettingsBankNames(state.bankCatalog) {
     val workflow = viewModel.messagePatternsWorkflow
     val catalog = state.bankCatalog
     if (editingBank && catalog != null && workflow != null) {
         SettingsBankEditorScreen(catalog, null, workflow, { editingBank = false }, { id ->
             editingBank = false; viewModel.onBankAdded(id)
         })
-        return@CompositionLocalProvider
+        return@ProvideSettingsBankNames
     }
     OnboardingScreen(
         state = state,
