@@ -87,7 +87,7 @@ object DailySpendingTrendBuilder {
         transactions.distinctBy { it.id }.forEach { transaction ->
             val signedAmount = signedAmounts[transaction.id] ?: return@forEach
             val date = transaction.occurredAt.atZone(zoneId).toLocalDate()
-            if (date.isBefore(period.startDate) || !date.isBefore(period.endDateExclusive) || date.isAfter(today)) return@forEach
+            if (!countsOn(date, period, today)) return@forEach
             idsByDay.getOrPut(date) { mutableSetOf() }.add(transaction.id)
             if (signedAmount.signum() >= 0) grossByDay[date] = (grossByDay[date] ?: BigDecimal.ZERO).add(signedAmount)
             else refundsByDay[date] = (refundsByDay[date] ?: BigDecimal.ZERO).subtract(signedAmount)
@@ -127,6 +127,10 @@ object DailySpendingTrendBuilder {
             ),
         )
     }
+
+    /** The days a period's spending covers: its own, up to [today]. */
+    internal fun countsOn(date: LocalDate, period: FinancialPeriod, today: LocalDate): Boolean =
+        !date.isBefore(period.startDate) && date.isBefore(period.endDateExclusive) && !date.isAfter(today)
 
     internal fun signedSpendingAmount(
         transaction: FinancialTransaction,

@@ -48,6 +48,7 @@ class CardsDashboardProjection(
             parsedRecords = cardEvidence.parsedRecords,
             rawSmsById = cardEvidence.rawSmsById,
             zoneId = zoneId,
+            today = today,
             primaryCurrency = primaryCurrency,
             sarEquivalents = cardSarEquivalents,
             displayLocale = displayLocale,

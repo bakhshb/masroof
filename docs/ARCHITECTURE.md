@@ -508,7 +508,10 @@ ledger or the deduplicated overall Home expense scope.
   Bills, repayments and standalone fees appear only in All daily expenses.
 - Credit charts and the card's spending numbers share one rule: purchases, bills and ordinary fees
   less refunds that involve the card by its message or its stored container; settling the card is not
-  spending, and more refunds than spending give a negative net in both. Mada charts: only confirmed
+  spending, and more refunds than spending give a negative net in both. Chart and salary-period
+  number stop at today; the statement-period number runs to the period end. A card with no saved type and
+  no credit message is listed, but is in no credit total or credit chart (`CardRegistryDebitClassifier.hasCreditEvidence`)
+  and its charge stays in the account its message names. Mada charts: only confirmed
   card purchases, cash withdrawals and refunds; an account link alone never assigns an
   unidentified withdrawal to a card.
 - Account charts (`AccountDailySpendingTrendsBuilder`) use confirmed single-account source

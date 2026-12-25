@@ -122,42 +122,36 @@ class StatementReconciliationService(
         )
     }
 
+    /**
+     * A line and a ledger side match when each is the other's only candidate; any other candidate leaves both
+     * unsettled. Counts and the last candidate are enough: thousands of equal rows would make millions of pairs.
+     */
     private fun pair(statementEntries: List<BankStatementEntry>, ledgerSides: List<LedgerSide>): Paired {
-        val edges = mutableListOf<Edge>()
+        val statementCounts = IntArray(statementEntries.size)
+        val statementCandidate = IntArray(statementEntries.size)
+        val ledgerCounts = IntArray(ledgerSides.size)
+        val ledgerCandidate = IntArray(ledgerSides.size)
         statementEntries.forEachIndexed { statementIndex, entry ->
-            ledgerSides.forEachIndexed ledger@{ ledgerIndex, ledgerSide ->
-                if (!ledgerSide.comparable) return@ledger
-                if (compatible(entry, ledgerSide)) {
-                    edges += Edge(statementIndex, ledgerIndex)
+            ledgerSides.forEachIndexed { ledgerIndex, ledgerSide ->
+                if (ledgerSide.comparable && compatible(entry, ledgerSide)) {
+                    statementCounts[statementIndex]++
+                    statementCandidate[statementIndex] = ledgerIndex
+                    ledgerCounts[ledgerIndex]++
+                    ledgerCandidate[ledgerIndex] = statementIndex
                 }
             }
         }
-        val ambiguousStatements = mutableSetOf<Int>()
-        val ambiguousLedgers = mutableSetOf<Int>()
-        val byStatement = edges.groupBy { it.statementIndex }
-        val byLedger = edges.groupBy { it.ledgerIndex }
-        val crowdedStatements = byStatement.filterValues { it.size > 1 }.keys
-        val crowdedLedgers = byLedger.filterValues { it.size > 1 }.keys
-        edges.forEach { edge ->
-            if (edge.statementIndex in crowdedStatements || edge.ledgerIndex in crowdedLedgers) {
-                ambiguousStatements += edge.statementIndex
-                ambiguousLedgers += edge.ledgerIndex
-            }
-        }
-        val matched = mutableMapOf<Int, Int>()
-        byStatement.forEach { (statementIndex, statementEdges) ->
-            if (statementIndex in ambiguousStatements || statementEdges.size != 1) return@forEach
-            val ledgerIndex = statementEdges.single().ledgerIndex
-            if (ledgerIndex !in ambiguousLedgers && byLedger[ledgerIndex]?.size == 1) {
-                matched[statementIndex] = ledgerIndex
-            }
+        val (matched, ambiguousStatements) = statementEntries.indices.filter { statementCounts[it] > 0 }
+            .partition { statementCounts[it] == 1 && ledgerCounts[statementCandidate[it]] == 1 }
+        val ambiguousLedgers = ledgerSides.indices.filter {
+            ledgerCounts[it] > 1 || (ledgerCounts[it] == 1 && statementCounts[ledgerCandidate[it]] > 1)
         }
         return Paired(
             statementEntries = statementEntries,
             ledgerSides = ledgerSides,
-            matched = matched,
-            ambiguousStatements = ambiguousStatements,
-            ambiguousLedgers = ambiguousLedgers,
+            matched = matched.associateWith { statementCandidate[it] },
+            ambiguousStatements = ambiguousStatements.toSet(),
+            ambiguousLedgers = ambiguousLedgers.toSet(),
         )
     }
 
@@ -328,11 +322,6 @@ class StatementReconciliationService(
         val localDateTime: LocalDateTime,
         val references: Set<String>,
         val comparable: Boolean,
-    )
-
-    private data class Edge(
-        val statementIndex: Int,
-        val ledgerIndex: Int,
     )
 
     private data class Paired(

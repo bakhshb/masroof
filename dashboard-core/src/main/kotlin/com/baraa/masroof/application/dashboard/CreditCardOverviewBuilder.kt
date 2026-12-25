@@ -44,6 +44,7 @@ object CreditCardOverviewBuilder {
         parsedRecords: List<ParsedEventRecord>,
         rawSmsById: Map<String, RawSms>,
         zoneId: ZoneId,
+        today: LocalDate,
         primaryCurrency: Currency = Currency.SAR,
         sarEquivalents: Map<String, Money> = emptyMap(),
         displayLocale: Locale = Locale.forLanguageTag(AppLocale.TAG_AR),
@@ -52,7 +53,7 @@ object CreditCardOverviewBuilder {
         val dayMonth = dayMonthFormatter(displayLocale)
         // A card the user registered as credit spends even when no message names its type.
         val creditCardMeta = registryCards
-            .filter { it.ownership == OwnershipStatus.OWNED && CardRegistryDebitClassifier.isCreditRegistryEntry(it, parsedRecords) }
+            .filter { it.ownership == OwnershipStatus.OWNED && CardRegistryDebitClassifier.hasCreditEvidence(it, parsedRecords) }
             .associateTo(mutableMapOf()) { FinancialContainerIdFactory.cardId(it.bank, it.last4) to CardReference(it.bank, it.last4) }
         val snapshotCandidates = mutableListOf<SnapshotCandidate>()
 
@@ -87,7 +88,6 @@ object CreditCardOverviewBuilder {
             zoneId,
         )
         val windows = statementWindows(parsedRecords, rawSmsById, zoneId, periodEndExclusive)
-        val salaryPeriodStart = FinancialPeriodPolicy.toInclusiveStartInstant(salaryPeriod.startDate, zoneId)
         val salaryPeriodLabel = dayMonth.format(salaryPeriod.startDate)
 
         val latestStatementByCard = snapshotCandidates
@@ -109,11 +109,8 @@ object CreditCardOverviewBuilder {
         val rows = creditCardMeta.map { (cardId, ref) ->
             val cardKey = CardTransactionInvolvementResolver.cardKey(ref.bank.id, ref.last4.orEmpty())
             // The card chart's own rule: every charge or refund that involves the card, however the row is stored.
-            fun netSpending(startInclusive: Instant) = SignedMoneyAmount(
-                cardTransactions.filter {
-                    cardKey in involvement.getValue(it.id) &&
-                        !it.occurredAt.isBefore(startInclusive) && it.occurredAt.isBefore(periodEndExclusive)
-                }.mapNotNull {
+            fun netSpending(covers: (Instant) -> Boolean) = SignedMoneyAmount(
+                cardTransactions.filter { cardKey in involvement.getValue(it.id) && covers(it.occurredAt) }.mapNotNull {
                     DailySpendingTrendBuilder.signedSpendingAmount(it, primaryCurrency, sarEquivalents, parsedById,
                         includeFinancialOutflows = false)
                 }.fold(BigDecimal.ZERO.setScale(Money.SCALE), BigDecimal::add),
@@ -125,8 +122,10 @@ object CreditCardOverviewBuilder {
             CreditCardDashboardRow(
                 bank = ref.bank,
                 last4 = ref.last4.orEmpty(),
-                statementSpendingNet = netSpending(cardStatementStart),
-                salaryPeriodSpendingNet = netSpending(salaryPeriodStart),
+                statementSpendingNet = netSpending { !it.isBefore(cardStatementStart) && it.isBefore(periodEndExclusive) },
+                salaryPeriodSpendingNet = netSpending {
+                    DailySpendingTrendBuilder.countsOn(it.atZone(zoneId).toLocalDate(), salaryPeriod, today)
+                },
                 statementPeriodLabel = statementLabel,
                 snapshot = buildCardSnapshot(
                     latestAvailable = latestAvailableByCard[cardId],
