@@ -109,16 +109,11 @@ jobs:
         run: |
           ./scripts/resolve-next-version.sh --type "${{ inputs.type || 'release' }}" --bump "${{ inputs.bump || 'patch' }}"
 
-      - name: Install Java 21 toolchain
+      - name: Set up Java 21
         uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
           distribution: temurin
           java-version: '21'
-      - name: Set up current JDK
-        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
-        with:
-          distribution: temurin
-          java-version: '27'
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
       - name: Set up Android SDK

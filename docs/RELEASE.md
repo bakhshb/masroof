@@ -139,4 +139,4 @@ Output: `app/build/outputs/apk/release/app-release.apk`
 
 ## Tooling and version calculation
 
-Release retains its existing Ubuntu runner label. Gradle runs on Temurin 27 with the JDK 21 compilation toolchain installed first; setup-gradle owns its cache. Actions are pinned to reviewed release commits. `resolve-next-version.sh` shares semantic version calculation and validates consumed version codes for both release channels, including conflict retries. Full tests stay in PR/main CI; release only verifies that evidence and builds the APK.
+Release retains its existing Ubuntu runner label. Gradle and compilation run on JDK 21; setup-gradle owns its cache. Actions are pinned to reviewed release commits. `resolve-next-version.sh` shares semantic version calculation and validates consumed version codes for both release channels, including conflict retries. Full tests stay in PR/main CI; release only verifies that evidence and builds the APK.

@@ -63,7 +63,7 @@ The financial database is at **schema version 1** (the numbering restarted on 20
 
 ## Build and contribute
 
-Install JDK 27 for Gradle, JDK 21 for compilation/Android unit tests, and Android SDK 37 with Build Tools 37.0.0. Set `sdk.dir` in your local, untracked `local.properties` file.
+Install JDK 21 and Android SDK 37 with Build Tools 37.0.0. Set `sdk.dir` in your local, untracked `local.properties` file.
 
 ```bash
 ./gradlew :app:assembleDebug
