@@ -72,8 +72,7 @@ class ReviewViewModel(
         refreshJob?.cancel()
         refreshJob = launchLogged(appLogService, AppLogCategories.REVIEW, "Review refresh", onError = { _uiState.update { it.copy(loading = false, error = ReviewError.LOAD_FAILED) } }) {
             _uiState.update { it.copy(loading = true, error = null) }
-            val summaries = loads.loadCurrentSummaries()
-            loads.applySummaries(summaries)
+            loads.applyCurrentSummaries()
         }
     }
 
@@ -111,11 +110,20 @@ class ReviewViewModel(
                 return@launchLogged
             }
             if (detail.review.reasons.contains("missing_amount")) {
+                val wasWaiting = detail.review.status != ReviewStatus.RESOLVED
                 reparseStoredSms(detail.review.rawSmsId)
-                detail = detailLoader.loadDetail(reviewId) ?: run {
-                    if (current()) _uiState.update { it.copy(loading = false, error = ReviewError.LOAD_FAILED) }
+                val reread = detailLoader.loadDetail(reviewId)
+                if (reread == null || (wasWaiting && reread.review.status == ReviewStatus.RESOLVED)) {
+                    // The amount was found and the message settled itself: nothing is left to choose.
+                    if (current()) {
+                        // Closed before the list is read: by then he may have opened another message.
+                        requestedDetailId = null
+                        _uiState.update { it.copy(loading = false, selectedDetail = null, message = ReviewMessage.RESOLVED) }
+                        loads.applyCurrentSummaries()
+                    }
                     return@launchLogged
                 }
+                detail = reread
             }
             val pairCandidates = loads.pairCandidatesFor(detail)
             if (!current()) return@launchLogged
@@ -141,7 +149,7 @@ class ReviewViewModel(
             val detail = detailLoader.loadDetail(id)
             val resolved = detail?.review?.status == ReviewStatus.RESOLVED
             val updated = if (detail == null || resolved) null else mapper.toDetailUi(detail, loads.pairCandidatesFor(detail))
-            loads.applySummaries(loads.loadCurrentSummaries())
+            loads.applyCurrentSummaries()
             _uiState.update {
                 if (it.selectedDetail?.id != id) it
                 else it.copy(selectedDetail = updated, message = if (resolved) ReviewMessage.RESOLVED else null)

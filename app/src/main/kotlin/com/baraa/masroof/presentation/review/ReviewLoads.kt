@@ -15,8 +15,7 @@ internal class ReviewLoads(
         message: ReviewMessage,
         closeDetail: Boolean,
     ) {
-        val summaries = loadCurrentSummaries()
-        val items = summaries.map(mapper::toListItem)
+        val items = loadCurrentItems()
         state.update {
             it.copy(
                 loading = false,
@@ -30,11 +29,17 @@ internal class ReviewLoads(
         }
     }
 
-    suspend fun loadCurrentSummaries(): List<ReviewDetailLoader.ReviewSummary> =
-        when (state.value.listMode) {
-            ReviewListMode.PENDING -> detailLoader.loadSummaries()
-            ReviewListMode.IGNORED -> detailLoader.loadIgnoredSummaries()
+    /** Reads again when the user changed the tab meanwhile, so one tab's rows never show under the other's heading. */
+    private suspend fun loadCurrentItems(): List<ReviewListItemUi> {
+        while (true) {
+            val mode = state.value.listMode
+            val summaries = when (mode) {
+                ReviewListMode.PENDING -> detailLoader.loadSummaries()
+                ReviewListMode.IGNORED -> detailLoader.loadIgnoredSummaries()
+            }
+            if (state.value.listMode == mode) return summaries.map(mapper::toListItem)
         }
+    }
 
     suspend fun pairCandidatesFor(detail: ReviewDetailLoader.ReviewDetail): List<ReviewListItemUi> =
         if (detail.review.kind == ReviewKind.PENDING_MATCH) {
@@ -43,8 +48,9 @@ internal class ReviewLoads(
             emptyList()
         }
 
-    fun applySummaries(summaries: List<ReviewDetailLoader.ReviewSummary>) {
-        val items = summaries.map(mapper::toListItem)
+    /** Shows the list of the tab the user is on now, which may not be the one an action started from. */
+    suspend fun applyCurrentSummaries() {
+        val items = loadCurrentItems()
         state.update {
             it.copy(
                 loading = false,

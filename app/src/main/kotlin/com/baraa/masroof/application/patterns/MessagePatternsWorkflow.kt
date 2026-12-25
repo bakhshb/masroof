@@ -26,6 +26,18 @@ class MessagePatternsWorkflow(
     fun reportFailure(action: String, error: Throwable) {
         appLogService.failure(com.baraa.masroof.application.logging.AppLogCategories.PARSE, action, error)
     }
+
+    /** Runs a step of the pattern screen [action]; a failure is reported and shown by [onFailed], never thrown. */
+    suspend fun attempt(action: String, onFailed: () -> Unit, step: suspend () -> Unit) {
+        try {
+            step()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            reportFailure(action, e)
+            onFailed()
+        }
+    }
     val canPreviewPending: Boolean get() = pendingPreview != null
     val canApplyPending: Boolean get() = pendingPreview?.canApply == true
     val canApprove: Boolean get() = activation != null

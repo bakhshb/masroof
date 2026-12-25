@@ -84,6 +84,9 @@ fun ReviewRoute(viewModel: ReviewViewModel, onBack: (() -> Unit)? = null) {
             shown = selected
         }
     }
+    // A message that settled itself while it opened was never shown: forget it, so returning stays on the list.
+    val settledUnseen = state.selectedDetail == null && state.message == ReviewMessage.RESOLVED
+    LaunchedEffect(settledUnseen) { if (settledUnseen) openReviewId = null }
     // Recorded before the load ends, so a rotation mid-load keeps the message the user tapped. A hidden older
     // message is closed first, so Back while the new one loads acts on what is on screen.
     fun open(id: String) {

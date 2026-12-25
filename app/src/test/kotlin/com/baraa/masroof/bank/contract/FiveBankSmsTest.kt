@@ -62,6 +62,20 @@ class FiveBankSmsTest {
         }
     }
 
+    /** The salary words belong to money coming in; paying someone's salary is an ordinary outgoing transfer (owner, 2026-12-25). */
+    @Test fun anOutgoingTransferTitledSalary_postsLikeAnyOther() {
+        val transfers = rows.filter { it.text("family") == "TRANSFER_OUT" && it.text("status") == "SUCCESS" }
+        assertTrue(transfers.isNotEmpty())
+        // Every bank reads a transfer it has a fixture for; the drift test keeps the other banks' rule the same.
+        for (row in transfers) {
+            val title = row.text("body").lineSequence().first()
+            val result = BankSmsAdapterContract.parse(adapters.getValue(row.text("bankId")),
+                ContractSms(row.text("id"), row.text("sender"), row.text("body").replaceFirst(title, "$title راتب")))
+            assertTrue("${row.text("id")}: $result", result is ParseResult.Success)
+            assertEquals("TRANSFER_OUT", result.event.messageFamily.name)
+        }
+    }
+
     @Test fun exactSenders_routeOnceAndDoNotOverlapOtherBanks() {
         val registry = BankSmsRegistry(BankSmsAdapterContractTest.cases().map { it.adapter })
         rows.forEach { row ->

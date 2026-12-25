@@ -116,7 +116,7 @@ class ProcessStoredSmsUseCase(
         val rawSms = rawSmsRepository.getById(rawSmsId)
             ?: return SmsIngestionResult.Failed(rawSmsId = rawSmsId, message = REASON_RAW_SMS_NOT_FOUND)
         val result = processStoredEvidence(rawSms, logOutcome)
-        scheduleExchangeRateEnrichment()
+        exchangeRateEnrichmentScheduler.scheduleBestEffort()
         return result
     }
 
@@ -497,16 +497,6 @@ class ProcessStoredSmsUseCase(
             )
         }
         return ReconcileDerivedResult.Ready(report)
-    }
-
-    private fun scheduleExchangeRateEnrichment() {
-        try {
-            exchangeRateEnrichmentScheduler.schedule()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // Scheduling is best-effort. The financial outcome is already durable.
-        }
     }
 
     private suspend fun refreshReviewQueue(

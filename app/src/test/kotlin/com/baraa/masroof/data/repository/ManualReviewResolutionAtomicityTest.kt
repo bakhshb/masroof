@@ -18,6 +18,7 @@ import com.baraa.masroof.domain.model.MessageFamily
 import com.baraa.masroof.domain.model.MoneyDirection
 import com.baraa.masroof.domain.model.ParsedEvent
 import com.baraa.masroof.domain.model.RawSms
+import com.baraa.masroof.domain.model.ReviewItem
 import com.baraa.masroof.domain.model.ReviewKind
 import com.baraa.masroof.domain.model.ReviewResolutionKind
 import com.baraa.masroof.domain.model.ReviewStatus
@@ -70,34 +71,7 @@ class ManualReviewResolutionAtomicityTest {
 
     @Test
     fun singleResolution_missingReview_rollsBackFinancialTransaction() = runBlocking {
-        persistSmsAndEvent(
-            smsId = "sms-bill",
-            event = event(
-                id = "pe-bill",
-                rawSmsId = "sms-bill",
-                family = MessageFamily.BILL_PAYMENT,
-                amount = money("80.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-            ),
-        )
-        reviewRepo.upsertRequired(
-            rawSmsId = "sms-bill",
-            kind = ReviewKind.NEEDS_REVIEW,
-            reasons = listOf("bill_payment_financial_treatment_unresolved"),
-            now = Instant.parse("2026-08-11T12:00:00Z"),
-        )
-        val tx = FinancialTransaction(
-            id = TransactionIdFactory.fromRawSmsIds(listOf("sms-bill")),
-            type = FinancialTransactionType.EXPENSE,
-            amount = money("80.00"),
-            occurredAt = Instant.parse("2026-08-11T12:00:00Z"),
-            sourceContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
-            destinationContainerId = null,
-            merchant = null,
-            counterparty = null,
-            categoryId = null,
-            linkedParsedEventIds = listOf("pe-bill"),
-        )
+        val (_, tx) = billInReview()
         val result = store.persistSingleResolution(
             transaction = tx,
             rawSmsIds = listOf("sms-bill"),
@@ -182,6 +156,32 @@ class ManualReviewResolutionAtomicityTest {
 
     @Test
     fun singleResolution_success_commitsFtAndReviewTogether() = runBlocking {
+        val (review, tx) = billInReview()
+        val stale = store.persistSingleResolution(tx, listOf("sms-bill"), review.id,
+            ReviewResolutionKind.USER_FINANCIAL_TYPE, Instant.parse("2026-08-11T12:05:00Z"),
+            validateBeforeWrite = {
+                assertTrue("Evidence must be checked under the financial write transaction", db.inTransaction())
+                false
+            })
+        assertEquals("transfer_evidence_changed", (stale as ManualReviewResolutionResult.Failed).reason)
+        assertTrue(ftRepo.listAll().isEmpty())
+        assertEquals(ReviewStatus.REQUIRED, reviewRepo.findByRawSmsId("sms-bill")!!.status)
+        val result = store.persistSingleResolution(
+            transaction = tx,
+            rawSmsIds = listOf("sms-bill"),
+            reviewId = review.id,
+            resolutionKind = ReviewResolutionKind.USER_FINANCIAL_TYPE,
+            resolvedAt = Instant.parse("2026-08-11T12:05:00Z"),
+        ) as ManualReviewResolutionResult.Success
+        assertEquals(1, ftRepo.listAll().size)
+        assertTrue(ftRepo.isRawSmsLinked("sms-bill"))
+        assertEquals(ReviewStatus.RESOLVED, result.reviews.single().status)
+        assertEquals(ReviewResolutionKind.USER_FINANCIAL_TYPE, result.reviews.single().resolutionKind)
+        assertEquals(tx.id, result.reviews.single().resolvedTransactionId)
+    }
+
+    /** A bill waiting in review, and the expense the user would post for it. */
+    private suspend fun billInReview(): Pair<ReviewItem, FinancialTransaction> {
         persistSmsAndEvent(
             smsId = "sms-bill",
             event = event(
@@ -210,27 +210,7 @@ class ManualReviewResolutionAtomicityTest {
             categoryId = null,
             linkedParsedEventIds = listOf("pe-bill"),
         )
-        val stale = store.persistSingleResolution(tx, listOf("sms-bill"), review.id,
-            ReviewResolutionKind.USER_FINANCIAL_TYPE, Instant.parse("2026-08-11T12:05:00Z"),
-            validateBeforeWrite = {
-                assertTrue("Evidence must be checked under the financial write transaction", db.inTransaction())
-                false
-            })
-        assertEquals("transfer_evidence_changed", (stale as ManualReviewResolutionResult.Failed).reason)
-        assertTrue(ftRepo.listAll().isEmpty())
-        assertEquals(ReviewStatus.REQUIRED, reviewRepo.findByRawSmsId("sms-bill")!!.status)
-        val result = store.persistSingleResolution(
-            transaction = tx,
-            rawSmsIds = listOf("sms-bill"),
-            reviewId = review.id,
-            resolutionKind = ReviewResolutionKind.USER_FINANCIAL_TYPE,
-            resolvedAt = Instant.parse("2026-08-11T12:05:00Z"),
-        ) as ManualReviewResolutionResult.Success
-        assertEquals(1, ftRepo.listAll().size)
-        assertTrue(ftRepo.isRawSmsLinked("sms-bill"))
-        assertEquals(ReviewStatus.RESOLVED, result.reviews.single().status)
-        assertEquals(ReviewResolutionKind.USER_FINANCIAL_TYPE, result.reviews.single().resolutionKind)
-        assertEquals(tx.id, result.reviews.single().resolvedTransactionId)
+        return review to tx
     }
 
     private suspend fun persistSmsAndEvent(

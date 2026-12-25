@@ -42,6 +42,8 @@ object ReviewReasonLabels {
             "missing_source" -> R.string.review_reason_transfer_missing_side
             "destination_not_owned" -> R.string.review_reason_transfer_ownership
             "source_not_owned" -> R.string.review_reason_transfer_ownership
+            "loan_missing_source", "loan_source_not_owned" -> R.string.review_error_loan_source
+            "loan_type_missing" -> R.string.review_error_loan_type
             "owned_transfer_requires_self_type" -> com.baraa.masroof.R.string.lab_owned_transfer_requires_self
             "same_transfer_account" -> com.baraa.masroof.R.string.lab_same_transfer_account
             "not_a_transfer" -> R.string.review_error_not_transfer

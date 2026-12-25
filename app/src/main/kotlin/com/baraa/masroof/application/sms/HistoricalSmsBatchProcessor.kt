@@ -118,7 +118,7 @@ class HistoricalSmsBatchProcessor(
             check(!finished) { "Batch already finished" }
             val derived = runDerivedPass()
             finished = true
-            scheduleExchangeRates()
+            exchangeRateEnrichmentScheduler.scheduleBestEffort()
             return derived
         }
 
@@ -217,16 +217,6 @@ class HistoricalSmsBatchProcessor(
 
         private suspend fun clearRecovered() {
             processingRecovery.clear(storedEvents.map { it.event.rawSmsId })
-        }
-
-        private fun scheduleExchangeRates() {
-            try {
-                exchangeRateEnrichmentScheduler.schedule()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // Scheduling is best-effort; pending rows are retried by the next run.
-            }
         }
 
         private fun affectedRawSmsIds(): List<String> =

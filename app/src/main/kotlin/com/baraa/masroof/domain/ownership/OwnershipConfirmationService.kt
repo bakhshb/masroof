@@ -37,8 +37,12 @@ class OwnershipConfirmationService(
         loanRegistry.setOwnership(reference, OwnershipStatus.OWNED)
     }
 
+    /** A repayment the user posted makes its loan his, unless he already answered for that loan. */
+    suspend fun confirmLoanOwnedIfUnknown(reference: LoanReference) {
+        if (loanRegistry.resolve(reference) == OwnershipStatus.UNKNOWN) confirmLoanOwned(reference)
+    }
+
     suspend fun markLoanExternal(reference: LoanReference) {
         loanRegistry.setOwnership(reference, OwnershipStatus.EXTERNAL)
     }
-
 }
