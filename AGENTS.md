@@ -15,26 +15,14 @@ When rules pull against each other, the earlier one wins:
 Design serves the feature. A design rule never blocks a correctness fix, delays a feature or justifies rework of a screen that works; if one gets in the way, ship the fix and report the conflict.
 
 ## Workflow
-The orchestrator owns the project (owner, 2026-11-13): it reads the code, decides the design and builds the change itself by default. Run this for each change (a feature, a fix):
-1. Plan: what changes and the tests that prove it is done. Any change to numbers or behavior the owner sees is asked before implementing, and so is any schema or backup-format change. For a new screen, describe its layout in the plan using existing components; make a design mock-up only when the owner asks for one.
-2. Implement with its tests, and run them: `./gradlew testDebugUnitTest :bank-engine:test :finance-core:test :ml-assist:test :ledger:test :dashboard-core:test detekt`, unless the task narrows or widens it.
-3. Simplify the code and its tests once, and rerun the tests.
-4. Review for bugs, fix, rerun the tests; repeat until the review finds no real bug. Owner decisions are reported, not looped on.
-5. On the final commit, before the pull request is opened: every test passes here, the device tests too (`python3 scripts/local_device_tests.py run`, then `report` after the push; `docs/CI.md`). Put small changes together in one pull request, so the run happens once.
-
-Finish the whole change, up to an open, reviewed pull request with CI green, before you stop. Don't offer to continue: continue. Never merge on your own: the merge waits for the owner's word (owner, 2026-11-28). Stop only for an ask-first item in this file.
-
-Steps 3 and 4 use `/simplify` and `/code-review` for a large or high-risk change; for a small one, simplify and review directly.
-
-Delivery: each change is built in its own git worktree from the latest `main` and goes to `main` as one pull request (no rebases). It deletes the code, tests, imports, fixtures and string resources it makes obsolete, and updates `AGENTS.md`, `CLAUDE.md` and `docs/` when a rule or module changes. At the end of the PR: one review of the whole PR, then CI and the `device-tests` status green; the orchestrator stops there, leaves the PR open and reports, with a short recap in plain words for someone who saw none of the work: what changed, what was asked or left open. The merge happens only when the owner says so.
-
-### Agents
-Agents are used only where splitting the work really helps, and their cost counts. By default the orchestrator does small and medium changes, review fixes and CI fixes itself; hand one to an agent only when splitting saves real time or cost.
-- A general agent: a large, clearly described task, or independent parts in parallel (Opus for intricate or high-risk work). The task brief names the worktree, the criteria and the tests to run.
-- Review: an independent review of a high-risk change (money, schema, backup and restore, concurrency) is `/code-review <PR> high --comment` on the pull request, from a fresh agent that did not write the code, in place of the direct review. Every other change gets `/code-review <PR> medium --comment` or the direct review described above.
-- A read-only search agent: a broad read where only the conclusion is needed.
-
-A review compares the diff with the acceptance criteria and this file, and reports only real bugs, ranked by severity, each with `file:line` and the failing scenario; no style remarks. It checks money correctness, data loss, privacy and logging (no SMS bodies, account numbers or secrets), layer boundaries, and schema and identity rules. Every removed test has a named replacement, or the behavior it covered was removed, and nothing obsolete is left behind (code, imports, resources, docs). A review is read-only unless the task says to fix.
+How code is written, tested, reviewed and delivered is in the code skill (`.claude/skills/code/SKILL.md` at the workspace root): read it first. Here is only what is particular to Masroof:
+- Ask the owner before implementing any change to numbers or behavior he sees, and any schema or backup-format change.
+- Describe a new screen's layout in the plan using existing components; make a design mock-up only when the owner asks for one.
+- The quick tests: `./gradlew testDebugUnitTest :bank-engine:test :finance-core:test :ml-assist:test :ledger:test :dashboard-core:test detekt`.
+- The long test: the device tests, `python3 scripts/local_device_tests.py run` on the final commit before the pull request is opened, then `report` after the push (`docs/CI.md`). Put small changes together in one pull request, so the run happens once.
+- The pull request is ready for the owner when CI and the `device-tests` status are green. No rebases.
+- A change also deletes the fixtures and string resources it makes obsolete, and updates `docs/` when a rule or module changes. Every removed test has a named replacement, or the behavior it covered was removed.
+- The review also checks money correctness, data loss, privacy and logging, layer boundaries, and schema and identity rules, against this file. A concurrency change is reviewed at `high`, like money and schema.
 
 Patterns ship in the app (`app/src/main/assets/bank-patterns/`); ask the owner before adding a remote pattern download. Wiring stays manual; no DI library unless the owner asks.
 
