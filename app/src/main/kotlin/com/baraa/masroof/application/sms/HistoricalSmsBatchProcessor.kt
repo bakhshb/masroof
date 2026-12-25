@@ -2,6 +2,7 @@ package com.baraa.masroof.application.sms
 
 import com.baraa.masroof.application.ingestion.BankSmsCaptureResult
 import com.baraa.masroof.application.ingestion.CaptureBankSmsUseCase
+import com.baraa.masroof.application.ingestion.InboxView
 import com.baraa.masroof.application.ingestion.DerivedProcessingStage
 import com.baraa.masroof.application.ingestion.ProcessStoredSmsUseCase
 import com.baraa.masroof.application.ingestion.ProcessingRecovery
@@ -83,9 +84,9 @@ class HistoricalSmsBatchProcessor(
         val storedEventCount: Int get() = storedEvents.size
 
         /** Not cancellable: a row captured but not parsed has no retry marker, so no batch recovery would reach it. */
-        suspend fun ingest(rawSms: RawSms): SmsIngestionResult = withContext(NonCancellable) {
+        suspend fun ingest(rawSms: RawSms, inbox: InboxView? = null): SmsIngestionResult = withContext(NonCancellable) {
             check(!finished) { "Batch already finished" }
-            val result = when (val captured = capture.capture(rawSms, logOutcome = false, bankScopes = bankScopes)) {
+            val result = when (val captured = capture.capture(rawSms, logOutcome = false, bankScopes = bankScopes, inbox = inbox)) {
                 is BankSmsCaptureResult.NotRelevant -> SmsIngestionResult.NotRelevant(reason = captured.reason)
                 BankSmsCaptureResult.Duplicate -> SmsIngestionResult.Duplicate
                 is BankSmsCaptureResult.Failed -> SmsIngestionResult.Failed(

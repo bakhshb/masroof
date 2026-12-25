@@ -1,5 +1,6 @@
 package com.baraa.masroof.data.patterns
 
+import android.database.Cursor
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.baraa.masroof.data.room.DatabaseAccessGate
@@ -14,8 +15,9 @@ import com.baraa.masroof.engine.bank.patterns.SenderIdentity
  * `pattern_configuration` row of `masroof.db`. Each write reads, checks and replaces the row in one
  * database transaction, so the generation check holds across threads; no lock is held around database access, so
  * a read from inside a financial transaction joins it and never waits on a writer. Each touch holds a blocking
- * admission of the access gate (immediate inside a lease), so a read during a restore can never reopen the file. The decoded document is
- * reused only while the stored row is unchanged, so any writer, restore or other database is seen.
+ * admission of the access gate (immediate inside a lease), so a read during a restore can never reopen the file. The document is
+ * read and decoded again only when the stored generation changed, so any writer is seen. The decoded copy belongs
+ * to this store, never to the process: a restored or imported file can repeat a generation with other patterns.
  */
 class MessagePatternStore(
     private val database: () -> SupportSQLiteDatabase,
@@ -26,12 +28,14 @@ class MessagePatternStore(
     constructor(database: RoomDatabase, accessGate: DatabaseAccessGate = DatabaseAccessGate(), beforeCommit: () -> Unit = {}) :
         this({ database.openHelper.writableDatabase }, accessGate, beforeCommit)
 
+    @Volatile private var decoded: MessagePatternConfiguration? = null
+
     fun load(): MessagePatternConfiguration {
+        decoded?.takeIf { it.generation == storedGeneration() }?.let { return it }
         val (generation, raw) = readRow() ?: return MessagePatternConfiguration()
-        decoded?.takeIf { it.generation == generation && it.raw == raw }?.let { return it.configuration }
         val configuration = MessagePatternConfigurationCodec.decode(raw)
         check(configuration.generation == generation) { "Pattern configuration generation mismatch" }
-        decoded = Decoded(generation, raw, configuration)
+        decoded = configuration
         return configuration
     }
 
@@ -82,9 +86,13 @@ class MessagePatternStore(
         return MessagePatternConfigurationCodec.decode(raw)
     }
 
-    private fun readRow(): Pair<Long, String>? = accessGate.withBlockingAccess {
-        database().query("SELECT generation, document FROM pattern_configuration WHERE id = ${PatternConfigurationEntity.ROW_ID}")
-            .use { if (it.moveToFirst()) it.getLong(0) to it.getString(1) else null }
+    private fun storedGeneration(): Long? = row("generation") { it.getLong(0) }
+
+    private fun readRow(): Pair<Long, String>? = row("generation, document") { it.getLong(0) to it.getString(1) }
+
+    private fun <T> row(columns: String, read: (Cursor) -> T): T? = accessGate.withBlockingAccess {
+        database().query("SELECT $columns FROM pattern_configuration WHERE id = ${PatternConfigurationEntity.ROW_ID}")
+            .use { if (it.moveToFirst()) read(it) else null }
     }
 
     private fun put(generation: Long, raw: String) = database().execSQL(
@@ -143,9 +151,5 @@ class MessagePatternStore(
             patterns.groupBy { it.id }.values.flatMap { history -> history.sortedByDescending { it.revision }.take(KEPT_REVISIONS) }
 
         internal const val KEPT_REVISIONS = 4
-
-        /** One slot: the app has one document; tests that make many must not keep every copy. */
-        private class Decoded(val generation: Long, val raw: String, val configuration: MessagePatternConfiguration)
-        @Volatile private var decoded: Decoded? = null
     }
 }

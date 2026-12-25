@@ -128,7 +128,7 @@ class RoomRawSmsRepositoryTest {
     }
 
     @Test
-    fun listCrossSourceNearDuplicates_matchesOnlyTheOppositeSourceInsideInclusiveBounds() = runBlocking {
+    fun listSameContent_matchesSenderAndBodyInsideInclusiveBounds() = runBlocking {
         val body = "same-body"
         val liveEarly = evidence("live-early", "2026-08-03T14:00:00.000Z", deviceMessageId = null, body = body)
         val liveMiddle = evidence("live-middle", "2026-08-03T14:00:01.000Z", deviceMessageId = null, body = body)
@@ -153,46 +153,9 @@ class RoomRawSmsRepositoryTest {
 
         val from = Instant.parse("2026-08-03T14:00:00.000Z")
         val to = Instant.parse("2026-08-03T14:00:02.000Z")
-        assertEquals(
-            listOf(liveEarly.id, liveMiddle.id),
-            repo.listCrossSourceNearDuplicates(
-                sender = "AlJazira",
-                bodyHash = liveEarly.bodyHash,
-                fromInclusive = from,
-                toInclusive = to,
-                lookingForLiveRow = true,
-            ).map { it.id },
-        )
-        assertEquals(
-            listOf(inbox.id),
-            repo.listCrossSourceNearDuplicates(
-                sender = "AlJazira",
-                bodyHash = liveEarly.bodyHash,
-                fromInclusive = from,
-                toInclusive = to,
-                lookingForLiveRow = false,
-            ).map { it.id },
-        )
-        assertEquals(
-            listOf(liveMiddle.id),
-            repo.listCrossSourceNearDuplicates(
-                sender = "AlJazira",
-                bodyHash = liveEarly.bodyHash,
-                fromInclusive = from.plusMillis(1),
-                toInclusive = to.minusMillis(1),
-                lookingForLiveRow = true,
-            ).map { it.id },
-        )
-        assertEquals(
-            listOf(liveLate.id),
-            repo.listCrossSourceNearDuplicates(
-                sender = "AlJazira",
-                bodyHash = liveEarly.bodyHash,
-                fromInclusive = liveLate.receivedAt,
-                toInclusive = liveLate.receivedAt,
-                lookingForLiveRow = true,
-            ).map { it.id },
-        )
+        suspend fun found(from: Instant, to: Instant) = repo.listSameContent("AlJazira", liveEarly.bodyHash, from, to).map { it.id }
+        assertEquals(listOf(liveEarly.id, liveMiddle.id, inbox.id, liveLate.id), found(from, to))
+        assertEquals(listOf(liveMiddle.id, inbox.id), found(from.plusMillis(1), to.minusMillis(1)))
     }
 
     private fun raw(id: String, at: String, body: String = "body-$id"): RawSms =

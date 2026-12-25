@@ -6,10 +6,11 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
- * A later inbox provider id that names an already stored live [RawSmsEntity].
+ * An inbox provider id of this phone that names an already stored [RawSmsEntity]: a live SMS, a message that came
+ * from another phone, or one whose id was reused.
  *
- * The original row stays immutable. This alias is only the cross-source identity
- * so a second, different provider id is not collapsed into that live evidence.
+ * The original row stays immutable. This alias is only the inbox identity
+ * so a second, different provider id is not collapsed into that evidence.
  */
 @Entity(
     tableName = "raw_sms_provider_alias",

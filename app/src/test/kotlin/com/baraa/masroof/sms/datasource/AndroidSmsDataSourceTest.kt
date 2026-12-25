@@ -8,6 +8,8 @@ import android.net.Uri
 import android.provider.Telephony
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,13 +32,26 @@ class AndroidSmsDataSourceTest {
         assertTrue(provider.cursor!!.isClosed)
     }
 
+    @Test
+    fun find_asksForOneRowById_andReadsBothOfItsClocks() = runBlocking {
+        val provider = Robolectric.setupContentProvider(InboxProvider::class.java, Telephony.Sms.Inbox.CONTENT_URI.authority)
+        val source = AndroidSmsDataSource(ApplicationProvider.getApplicationContext<android.content.Context>().contentResolver)
+
+        val found = requireNotNull(source.find("1"))
+        assertEquals("body 1", found.body)
+        assertEquals(listOf(1_700_000_000_000L, 1_700_000_060_000L), listOf(found.receivedAt, found.arrivedAt).map { it.toEpochMilli() })
+        assertTrue(provider.cursor!!.isClosed)
+        assertNull(source.find("9"))
+    }
+
     class InboxProvider : ContentProvider() {
         var cursor: MatrixCursor? = null
 
         override fun query(uri: Uri, projection: Array<out String>?, selection: String?,
             selectionArgs: Array<out String>?, sortOrder: String?): Cursor =
             MatrixCursor(projection).apply {
-                repeat(3) { addRow(arrayOf<Any>("$it", "BANK", "body $it", 1_700_000_000_000L, 1_700_000_000_000L)) }
+                (0..2).map { "$it" }.filter { selection != "_id = ?" || it in selectionArgs!! }
+                    .forEach { addRow(arrayOf<Any>(it, "BANK", "body $it", 1_700_000_060_000L, 1_700_000_000_000L)) }
             }.also { cursor = it }
 
         override fun onCreate() = true

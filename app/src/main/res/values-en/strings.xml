@@ -166,6 +166,7 @@
     <string name="settings_export_subtitle">Save an encrypted copy to move to another phone</string>
     <string name="settings_export_passphrase_label">Export passphrase</string>
     <string name="settings_export_passphrase_hint">Required to encrypt this backup. It is not stored in the file.</string>
+    <string name="settings_export_passphrase_short">Short and easy to guess if someone gets the file. 12 characters or more is better, but you can continue.</string>
     <string name="settings_import_subtitle">Replace current data with a saved copy</string>
     <string name="settings_import_passphrase_label">Import passphrase</string>
     <string name="settings_backup_passphrase_required">Enter a passphrase first</string>

@@ -29,13 +29,6 @@ internal open class EmptyRawSmsRepository : RawSmsRepository {
     override suspend fun getById(id: String): RawSms? = null
     override suspend fun findByDeviceMessageId(deviceMessageId: String): RawSms? = null
     override suspend fun listIdsByReceivedAt(): List<String> = emptyList()
-    override suspend fun listCrossSourceNearDuplicates(
-        sender: String,
-        bodyHash: String,
-        fromInclusive: Instant,
-        toInclusive: Instant,
-        lookingForLiveRow: Boolean,
-    ): List<RawSms> = emptyList()
 }
 
 internal open class EmptyReviewRepository : ReviewRepository {

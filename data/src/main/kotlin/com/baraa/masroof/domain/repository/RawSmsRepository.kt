@@ -25,20 +25,24 @@ interface RawSmsRepository {
     suspend fun findByDeviceMessageId(deviceMessageId: String): RawSms?
 
     /**
-     * Resolves a provider id stored on a RawSms row or only as a live↔inbox alias.
-     * The alias does not change the original row.
+     * The rows a provider id names: the one that carries it and the one it is an alias of. Both exist when one of
+     * the two ids came from another phone, so the caller compares the message itself.
      */
-    suspend fun findByProviderMessageId(providerMessageId: String): RawSms? =
-        findByDeviceMessageId(providerMessageId)
+    suspend fun findByProviderMessageId(providerMessageId: String): List<RawSms> =
+        listOfNotNull(findByDeviceMessageId(providerMessageId))
 
-    /** Subset of [rawSmsIds] that already have a provider alias. */
-    suspend fun providerAliasRawSmsIds(rawSmsIds: Collection<String>): Set<String> = emptySet()
+    /** Every provider id that names the stored row [rawSms]: its own and its aliases. */
+    suspend fun providerMessageIds(rawSms: RawSms): List<String> = listOfNotNull(rawSms.deviceMessageId)
 
     /**
-     * Records that [providerMessageId] names the already stored live row [rawSmsId].
-     * Does not update that row. Returns false when the provider id is already taken.
+     * Records that [providerMessageId] names the already stored row [rawSmsId] in this phone's inbox, and no longer
+     * the row it was an alias of before. Does not update any RawSms row.
      */
-    suspend fun rememberProviderAlias(providerMessageId: String, rawSmsId: String): Boolean = false
+    suspend fun rememberProviderAlias(providerMessageId: String, rawSmsId: String) = Unit
+
+    /** Every stored row with this sender and body received within [fromInclusive]…[toInclusive], oldest first. */
+    suspend fun listSameContent(sender: String, bodyHash: String, fromInclusive: Instant, toInclusive: Instant): List<RawSms> =
+        emptyList()
 
     /**
      * Every stored RawSms id, oldest receipt first. Used by bulk reprocessing so
@@ -55,24 +59,6 @@ interface RawSmsRepository {
 
     /** Receipt time of the newest stored SMS not after [notAfter], or null when there is none. */
     suspend fun newestReceivedAt(notAfter: java.time.Instant): java.time.Instant? = null
-
-    /**
-     * Live↔historical near-duplicates: same sender + bodyHash within
-     * [fromInclusive]…[toInclusive], opposite deviceMessageId nullness; up to two rows
-     * so capture can tell a unique twin from an ambiguous pair. Ordered by receipt
-     * time, then id. A live-row lookup skips rows that already carry a provider alias.
-     *
-     * @param lookingForLiveRow when true, match rows with null deviceMessageId
-     * (incoming is historical). When false, match rows with non-null
-     * deviceMessageId (incoming is live).
-     */
-    suspend fun listCrossSourceNearDuplicates(
-        sender: String,
-        bodyHash: String,
-        fromInclusive: Instant,
-        toInclusive: Instant,
-        lookingForLiveRow: Boolean,
-    ): List<RawSms>
 }
 
 /**

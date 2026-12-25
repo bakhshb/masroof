@@ -326,13 +326,6 @@ class HistoricalSmsScannerTest {
             override suspend fun getById(id: String): RawSms? = null
             override suspend fun findByDeviceMessageId(deviceMessageId: String): RawSms? = null
             override suspend fun listIdsByReceivedAt(): List<String> = emptyList()
-            override suspend fun listCrossSourceNearDuplicates(
-                sender: String,
-                bodyHash: String,
-                fromInclusive: Instant,
-                toInclusive: Instant,
-                lookingForLiveRow: Boolean,
-            ): List<com.baraa.masroof.domain.model.RawSms> = emptyList()
         }
         val svc = batchProcessor(failingRawRepo)
         val source = FakeSmsDataSource(

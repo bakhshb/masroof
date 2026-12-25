@@ -39,7 +39,7 @@ internal class PrimaryFieldExtractor(
             CompiledPatterns.of("(?m)^ *" + source.role(label).pattern).findAll(source.text).forEach { mention ->
                 val longerRole = labels(field).any { other -> SourceText(other).text.length > SourceText(label).text.length &&
                     CompiledPatterns.of("(?m)^ *" + source.phrase(other).pattern).find(source.text, mention.range.first)?.range?.first == mention.range.first }
-                if (!longerRole && (field != ExtractionField.AMOUNT || !overlaps(mention.range)) && matches.none { it.range.first == mention.range.first } && separate.none { it.range.first == mention.range.first })
+                if (!longerRole && !(field == ExtractionField.AMOUNT && mention.range.first in maskedCardLines) && (field != ExtractionField.AMOUNT || !overlaps(mention.range)) && matches.none { it.range.first == mention.range.first } && separate.none { it.range.first == mention.range.first })
                     problem("MALFORMED_${field.name}", Blocker.VALIDATION_ERROR)
             }
             separate + matches.mapNotNull { match ->
@@ -67,13 +67,21 @@ internal class PrimaryFieldExtractor(
         return allHits.firstOrNull()?.value
     }
 
+    /** Starts of lines that name a card by its masked number; a word shared by both roles (`مدى*1234`) is no amount there. */
+    private val maskedCardLines: Set<Int> by lazy {
+        labels(ExtractionField.CARD).flatMap(::identifierLines)
+            .filter { line -> source.text.substring(line.groups[1]!!.range.first, line.range.last + 1).any { it == '*' || it == 'x' } }
+            .map { it.range.first }.toSet()
+    }
+
+    // Masked suffixes only (XX1234, **1234, 1234*, (1234)); a full IBAN or account number is never shortened.
+    // A mask that continues after the digits (4567****1234) shows a prefix, not the last four, so it is no match.
+    private fun identifierLines(label: String): List<MatchResult> =
+        CompiledPatterns.of("(?m)^ *" + source.role(label).pattern + "[ \\t]*:?[ \\t]*\\(?((?:[a-z]{2})?[*x]*[0-9]{4})[*x]*\\)?(?![\\p{L}\\p{N}_*])")
+            .findAll(source.text).toList()
+
     fun identifier(field: ExtractionField): String? {
-        val hits = labels(field).flatMap { label ->
-            // Masked suffixes only (XX1234, **1234, 1234*, (1234)); a full IBAN or account number is never shortened.
-            // A mask that continues after the digits (4567****1234) shows a prefix, not the last four, so it is no match.
-            CompiledPatterns.of("(?m)^ *" + source.role(label).pattern + "[ \\t]*:?[ \\t]*\\(?((?:[a-z]{2})?[*x]*[0-9]{4})[*x]*\\)?(?![\\p{L}\\p{N}_*])")
-                .findAll(source.text).map { Hit(it.groupValues[1].takeLast(4), it.groups[1]!!.range) }.toList()
-        }.filterNot { hit ->
+        val hits = labels(field).flatMap(::identifierLines).map { Hit(it.groupValues[1].takeLast(4), it.groups[1]!!.range) }.filterNot { hit ->
             // A compact amount role (بـ25) must not double as an identifier.
             val span = source.evidence("extract.identifier", field.name, hit.range)
             evidence.any { it.field == ExtractionField.AMOUNT.name && span.start < it.end && it.start < span.end }

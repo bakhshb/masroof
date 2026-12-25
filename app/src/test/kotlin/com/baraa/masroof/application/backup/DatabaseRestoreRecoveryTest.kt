@@ -570,31 +570,8 @@ class DatabaseRestoreRecoveryTest {
     @Test
     fun rollbackWithoutJournal_crashAfterMainMoves_keepsOriginalPreferences() {
         live.writeText("imported-broken")
-        val rollback = File(live.path + ".rollback")
-        writeDatabase(rollback, "original")
-        File(rollback.path + "-wal").writeText("wal-bytes")
-        File(rollback.path + "-shm").writeText("shm-bytes")
-        DatabaseRestoreRecovery.writeSnapshots(
-            live,
-            preferenceSnapshot(onboardingCompleted = false, reparsedSchemaVersion = 6),
-            preferenceSnapshot(onboardingCompleted = true, reparsedSchemaVersion = null),
-        )
-        applyMixedPreferences(onboardingCompleted = true, reparsedSchemaVersion = 1)
-        DatabaseRestoreRecovery.afterOriginalRestoreStep = { step ->
-            if (step == DatabaseRestoreRecovery.OriginalRestoreStep.AFTER_MAIN) {
-                throw DatabaseRestoreRecovery.ProcessTerminated(DatabaseRestoreRecovery.Stage.ORIGINAL_SELECTED)
-            }
-        }
-
-        try {
-            DatabaseRestoreRecovery.recover(context)
-            org.junit.Assert.fail("expected interruption after the original main file moved")
-        } catch (error: DatabaseRestoreRecovery.ProcessTerminated) {
-            assertTrue(journal().readText().startsWith("stage=ORIGINAL_SELECTED"))
-        }
-        DatabaseRestoreRecovery.afterOriginalRestoreStep = null
-
-        DatabaseRestoreRecovery.recover(context)
+        val rollback = originalBundleInRollback()
+        interruptThenRecover(DatabaseRestoreRecovery.OriginalRestoreStep.AFTER_MAIN) { DatabaseRestoreRecovery.recover(context) }
 
         assertOriginalRestored(rollback)
     }
@@ -925,16 +902,7 @@ class DatabaseRestoreRecoveryTest {
 
     private fun resumeCommittedFallback(stopAfter: DatabaseRestoreRecovery.OriginalRestoreStep?) {
         live.writeText("imported-broken")
-        val rollback = File(live.path + ".rollback")
-        writeDatabase(rollback, "original")
-        File(rollback.path + "-wal").writeText("wal-bytes")
-        File(rollback.path + "-shm").writeText("shm-bytes")
-        DatabaseRestoreRecovery.writeSnapshots(
-            live,
-            preferenceSnapshot(onboardingCompleted = false, reparsedSchemaVersion = 6),
-            preferenceSnapshot(onboardingCompleted = true, reparsedSchemaVersion = null),
-        )
-        applyMixedPreferences(onboardingCompleted = true, reparsedSchemaVersion = 1)
+        val rollback = originalBundleInRollback()
         DatabaseRestoreRecovery.writeJournal(
             live,
             DatabaseRestoreRecovery.Stage.COMMITTED,
@@ -969,6 +937,36 @@ class DatabaseRestoreRecoveryTest {
         assertFalse(File(live.path + ".prefs-incoming").exists())
     }
 
+    /** The original database with its sidecars parked in `.rollback`, under the import's half-applied preferences. */
+    private fun originalBundleInRollback(): File {
+        val rollback = File(live.path + ".rollback")
+        writeDatabase(rollback, "original")
+        File(rollback.path + "-wal").writeText("wal-bytes")
+        File(rollback.path + "-shm").writeText("shm-bytes")
+        DatabaseRestoreRecovery.writeSnapshots(
+            live,
+            preferenceSnapshot(onboardingCompleted = false, reparsedSchemaVersion = 6),
+            preferenceSnapshot(onboardingCompleted = true, reparsedSchemaVersion = null),
+        )
+        applyMixedPreferences(onboardingCompleted = true, reparsedSchemaVersion = 1)
+        return rollback
+    }
+
+    /** The process ends at [step] of the original's return, and the next start finishes it. */
+    private fun interruptThenRecover(step: DatabaseRestoreRecovery.OriginalRestoreStep, restore: () -> Unit) {
+        DatabaseRestoreRecovery.afterOriginalRestoreStep = {
+            if (it == step) throw DatabaseRestoreRecovery.ProcessTerminated(DatabaseRestoreRecovery.Stage.ORIGINAL_SELECTED)
+        }
+        try {
+            restore()
+            org.junit.Assert.fail("expected interruption at $step")
+        } catch (error: DatabaseRestoreRecovery.ProcessTerminated) {
+            assertTrue(journal().readText().startsWith("stage=ORIGINAL_SELECTED"))
+        }
+        DatabaseRestoreRecovery.afterOriginalRestoreStep = null
+        DatabaseRestoreRecovery.recover(context)
+    }
+
     private fun assertOriginalRestored(rollback: File) {
         assertEquals("wal-bytes", File(live.path + "-wal").readText())
         assertEquals("shm-bytes", File(live.path + "-shm").readText())
@@ -983,34 +981,13 @@ class DatabaseRestoreRecoveryTest {
 
     private fun resumeOriginalRollback(stopAfter: DatabaseRestoreRecovery.OriginalRestoreStep) {
         writeDatabase(live, "imported")
-        val rollback = File(live.path + ".rollback")
-        writeDatabase(rollback, "original")
-        File(rollback.path + "-wal").writeText("wal-bytes")
-        File(rollback.path + "-shm").writeText("shm-bytes")
-        DatabaseRestoreRecovery.writeSnapshots(
-            live,
-            preferenceSnapshot(onboardingCompleted = false, reparsedSchemaVersion = 6),
-            preferenceSnapshot(onboardingCompleted = true, reparsedSchemaVersion = null),
-        )
-        applyMixedPreferences(onboardingCompleted = true, reparsedSchemaVersion = 1)
+        val rollback = originalBundleInRollback()
         DatabaseRestoreRecovery.writeJournal(
             live,
             DatabaseRestoreRecovery.Stage.NEW_INSTALLED,
             preservedRollback = false,
         )
-        DatabaseRestoreRecovery.afterOriginalRestoreStep = { step ->
-            if (step == stopAfter) throw DatabaseRestoreRecovery.ProcessTerminated(DatabaseRestoreRecovery.Stage.ORIGINAL_SELECTED)
-        }
-
-        try {
-            DatabaseRestoreRecovery.restoreOriginalFilesForTest(context, live)
-            org.junit.Assert.fail("expected interruption at $stopAfter")
-        } catch (error: DatabaseRestoreRecovery.ProcessTerminated) {
-            assertTrue(journal().readText().startsWith("stage=ORIGINAL_SELECTED"))
-        }
-        DatabaseRestoreRecovery.afterOriginalRestoreStep = null
-
-        DatabaseRestoreRecovery.recover(context)
+        interruptThenRecover(stopAfter) { DatabaseRestoreRecovery.restoreOriginalFilesForTest(context, live) }
 
         assertOriginalRestored(rollback)
         assertFalse(File(rollback.path + "-wal").exists())

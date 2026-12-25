@@ -21,6 +21,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.baraa.masroof.R
 import com.baraa.masroof.presentation.common.MasroofIcons
+import com.baraa.masroof.ui.theme.MasroofThemeExtras
 
 enum class BackupPage { Hub, Export, Restore, Tools }
 
@@ -163,6 +164,10 @@ fun SettingsDataBackupScreen(
             trailingIcon = {
                 com.baraa.masroof.presentation.common.MasroofGuidanceButton(title = stringResource(R.string.settings_export_passphrase_label), message = stringResource(R.string.settings_export_passphrase_hint))
             },
+            supportingText = if (state.exportPassphraseIsShort) ({
+                Text(stringResource(R.string.settings_export_passphrase_short), style = MaterialTheme.typography.bodySmall,
+                    color = MasroofThemeExtras.extendedColors.liability)
+            }) else null,
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             singleLine = true,

@@ -153,26 +153,9 @@ class DatabaseBackupService(
                 operationMutex.withLock {
                     val directory = createStagingDir("verify")
                     staging = directory
-                    val plainZip = createOwnerOnlyFile(directory, "decrypted-package.zip")
                     val raw = appContext.contentResolver.openInputStream(source)
                         ?: return@withLock BackupVerificationOutcome.INVALID_PACKAGE
-                    raw.use { input ->
-                        FileOutputStream(plainZip).use { output ->
-                            BackupEnvelope.decrypt(input, output, passphrase,
-                                maxPlaintextBytes = archiveLimits.maxTotalUncompressedBytes)
-                        }
-                    }
-                    FileInputStream(plainZip).use { extractValidated(it, directory) }
-                    // Same outcomes as importOnIo: an unreadable manifest or preferences file is an invalid package.
-                    val manifest = runCatching {
-                        BackupPackageCodec.decodeManifest(File(directory, BackupPackageFormat.MANIFEST_ENTRY).readText())
-                    }.getOrElse { return@withLock BackupVerificationOutcome.INVALID_PACKAGE }
-                    if (!hasKnownSchema(manifest, File(directory, BackupPackageFormat.DATABASE_ENTRY))) {
-                        return@withLock BackupVerificationOutcome.INVALID_PACKAGE
-                    }
-                    runCatching {
-                        BackupPackageCodec.decodePreferences(File(directory, BackupPackageFormat.PREFERENCES_ENTRY).readText())
-                    }.getOrElse { return@withLock BackupVerificationOutcome.INVALID_PACKAGE }
+                    raw.use { openPackage(it, directory, passphrase) } ?: return@withLock BackupVerificationOutcome.INVALID_PACKAGE
                     BackupVerificationOutcome.VERIFIED
                 }
             }
@@ -220,67 +203,22 @@ class DatabaseBackupService(
                     BackupImportOutcome.Failed,
                     BackupFailureCategory.IMPORT_FAILED,
                 )
-            BufferedInputStream(raw).use { buffered ->
+            val opened = BufferedInputStream(raw).use { buffered ->
                 buffered.mark(BackupEnvelope.PEEK_MARK)
                 val peek = ByteArray(BackupEnvelope.HEADER_SIZE)
                 val read = readPrefix(buffered, peek)
                 buffered.reset()
-                when {
-                    BackupEnvelope.looksLikeEnvelope(peek, read) -> {
-                        val directory = createStagingDir("import")
-                        staging = directory
-                        val plainZip = createOwnerOnlyFile(directory, "decrypted-package.zip")
-                        try {
-                            FileOutputStream(plainZip).use { plain ->
-                                BackupEnvelope.decrypt(
-                                    input = buffered,
-                                    output = plain,
-                                    passphrase = secret,
-                                    maxPlaintextBytes = archiveLimits.maxTotalUncompressedBytes,
-                                )
-                            }
-                        } catch (error: BackupFailureException) {
-                            wipeFile(plainZip)
-                            plainZip.delete()
-                            throw error
-                        }
-                        try {
-                            FileInputStream(plainZip).use { plain ->
-                                extractValidated(plain, directory)
-                            }
-                        } finally {
-                            wipeFile(plainZip)
-                            plainZip.delete()
-                        }
-                    }
-                    // Only the encrypted envelope is a backup; nothing else is read further.
-                    else -> return loggedImport(BackupImportOutcome.InvalidPackage, BackupFailureCategory.INVALID_PACKAGE)
+                // Only the encrypted envelope is a backup; nothing else is read further.
+                if (!BackupEnvelope.looksLikeEnvelope(peek, read)) {
+                    return loggedImport(BackupImportOutcome.InvalidPackage, BackupFailureCategory.INVALID_PACKAGE)
                 }
-            }
-            val packageDir = staging ?: return loggedImport(
-                BackupImportOutcome.InvalidPackage,
-                BackupFailureCategory.INVALID_PACKAGE,
-            )
-            val manifestFile = File(packageDir, BackupPackageFormat.MANIFEST_ENTRY)
-            val dbFile = File(packageDir, BackupPackageFormat.DATABASE_ENTRY)
-            val prefsFile = File(packageDir, BackupPackageFormat.PREFERENCES_ENTRY)
-            if (!manifestFile.exists() || !dbFile.exists() || !prefsFile.exists()) {
-                return BackupImportOutcome.InvalidPackage
-            }
-
-            val manifest = runCatching {
-                BackupPackageCodec.decodeManifest(manifestFile.readText())
-            }.getOrElse { return BackupImportOutcome.InvalidPackage }
-
-            if (!hasKnownSchema(manifest, dbFile)) return BackupImportOutcome.InvalidPackage
-
-            val preferences = runCatching {
-                BackupPackageCodec.decodePreferences(prefsFile.readText())
-            }.getOrElse { return BackupImportOutcome.InvalidPackage }
+                openPackage(buffered, createStagingDir("import").also { staging = it }, secret)
+            } ?: return BackupImportOutcome.InvalidPackage
+            val dbFile = opened.database
 
             // An older schema migrates here, on the staged copy, while the live database is still open and untouched.
             // A current-schema copy is only validated after close, as before.
-            if (manifest.roomVersion != schema.version) openAndValidate(dbFile)
+            if (opened.manifest.roomVersion != schema.version) openAndValidate(dbFile)
 
             checkpointWal()
             databaseAccessGate.retire()
@@ -301,7 +239,7 @@ class DatabaseBackupService(
                 DatabaseRestoreRecovery.writeSnapshots(
                     live = liveDb,
                     original = DatabaseRestoreRecovery.capturePreferences(appContext),
-                    incoming = DatabaseRestoreRecovery.incomingPreferences(preferences),
+                    incoming = DatabaseRestoreRecovery.incomingPreferences(opened.preferences),
                 )
                 DatabaseRestoreRecovery.writeJournal(
                     liveDb,
@@ -336,7 +274,7 @@ class DatabaseBackupService(
                 // The incoming snapshot has no maintenance markers (both retired; they schedule nothing).
                 DatabaseRestoreRecovery.applyPreferences(
                     appContext,
-                    DatabaseRestoreRecovery.incomingPreferences(preferences),
+                    DatabaseRestoreRecovery.incomingPreferences(opened.preferences),
                     maintenance = maintenancePrefs(),
                 )
                 DatabaseRestoreRecovery.writeJournal(
@@ -346,7 +284,7 @@ class DatabaseBackupService(
                 )
                 afterRestoreStage(DatabaseRestoreRecovery.Stage.COMMITTED)
                 // The import is committed; a staging cleanup error must not report it as failed. The finally block retries it.
-                runCatching { SensitiveFileCleanup.delete(packageDir) }
+                runCatching { staging?.let(SensitiveFileCleanup::delete) }
                 if (!DatabaseRestoreRecovery.cleanupCommitted(appContext, liveDb)) {
                     error("Imported database failed verification; original database restored")
                 }
@@ -421,12 +359,8 @@ class DatabaseBackupService(
             readSnapshotString(raw, "PRAGMA busy_timeout = $SNAPSHOT_BUSY_TIMEOUT_MS")
             try {
                 executeVacuumInto(raw, destination)
-            } catch (error: android.database.SQLException) {
-                SensitiveFileCleanup.delete(destination)
-                deleteSidecarFiles(destination)
-                if (isOnlineBackupUnsupported(error)) return false
-                throw error
-            } catch (error: IllegalStateException) {
+            } catch (error: RuntimeException) {
+                if (error !is android.database.SQLException && error !is IllegalStateException) throw error
                 SensitiveFileCleanup.delete(destination)
                 deleteSidecarFiles(destination)
                 if (isOnlineBackupUnsupported(error)) return false
@@ -640,6 +574,34 @@ class DatabaseBackupService(
         }
     }
 
+    private class OpenedPackage(val manifest: BackupManifest, val preferences: BackupPreferencesSnapshot, val database: File)
+
+    /**
+     * Decrypts [input] into [directory] and reads the package, for a check and for an import alike. Null when a part
+     * is missing or unreadable, or the schema is not a known one. The plain zip never outlives this call.
+     */
+    private fun openPackage(input: java.io.InputStream, directory: File, passphrase: CharArray): OpenedPackage? {
+        val plainZip = createOwnerOnlyFile(directory, "decrypted-package.zip")
+        try {
+            FileOutputStream(plainZip).use { plain ->
+                BackupEnvelope.decrypt(input, plain, passphrase, maxPlaintextBytes = archiveLimits.maxTotalUncompressedBytes)
+            }
+            FileInputStream(plainZip).use { extractValidated(it, directory) }
+        } finally {
+            SensitiveFileCleanup.wipe(plainZip)
+            plainZip.delete()
+        }
+        val database = File(directory, BackupPackageFormat.DATABASE_ENTRY)
+        val manifest = runCatching {
+            BackupPackageCodec.decodeManifest(File(directory, BackupPackageFormat.MANIFEST_ENTRY).readText())
+        }.getOrElse { return null }
+        if (!database.exists() || !hasKnownSchema(manifest, database)) return null
+        val preferences = runCatching {
+            BackupPackageCodec.decodePreferences(File(directory, BackupPackageFormat.PREFERENCES_ENTRY).readText())
+        }.getOrElse { return null }
+        return OpenedPackage(manifest, preferences, database)
+    }
+
     private fun extractValidated(input: java.io.InputStream, staging: File) {
         try {
             BackupArchiveValidator(archiveLimits).extractInto(input, staging)
@@ -649,8 +611,6 @@ class DatabaseBackupService(
             throw BackupArchiveException(BackupArchiveRejection.MALFORMED)
         }
     }
-
-    private fun wipeFile(file: File) = SensitiveFileCleanup.wipe(file)
 
     private fun createOwnerOnlyFile(directory: File, name: String): File {
         val file = File(directory, name)

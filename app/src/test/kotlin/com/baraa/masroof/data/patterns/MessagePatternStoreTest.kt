@@ -1,5 +1,6 @@
 package com.baraa.masroof.data.patterns
 
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.baraa.masroof.testsupport.patternDocument
 import com.baraa.masroof.testsupport.clearPatterns
 import com.baraa.masroof.testsupport.putPatterns
@@ -46,7 +47,25 @@ class MessagePatternStoreTest {
         assertEquals(deleted, store.load())
     }
 
-    /** Routing loads the document for every SMS; it is decoded again only when the stored text changes. */
+    /** Routing loads the document for every SMS: about 180 KB of text that must not be read again each time. */
+    @Test fun theDocumentIsReadOnlyWhenItsGenerationChanged() = withPatternDatabase { db ->
+        var documentReads = 0
+        val real = db.openHelper.writableDatabase
+        val store = MessagePatternStore({ object : SupportSQLiteDatabase by real {
+            override fun query(query: String) = real.query(query).also { if ("document" in query) documentReads++ }
+        } })
+        store.saveBank(0, bank(pattern("STC", "STC Bank")))
+        val first = store.load()
+        documentReads = 0
+        repeat(5) { assertSame(first, store.load()) }
+        assertEquals(0, documentReads)
+
+        MessagePatternStore(db).saveBank(1, bank(pattern("OTHER", "Other Bank")))
+        assertEquals("another writer is seen", 2, store.load().banks.size)
+        assertEquals(1, documentReads)
+    }
+
+    /** Routing loads the document for every SMS; it is decoded again only when the stored generation changes. */
     @Test fun unchangedRowReusesTheDecodedDocumentAndAnyChangeIsSeen() = withPatternDatabase { db ->
         val store = MessagePatternStore(db)
         store.saveBank(0, bank(pattern("STC", "STC Bank")))

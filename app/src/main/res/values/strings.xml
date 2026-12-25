@@ -171,6 +171,7 @@
     <string name="settings_export_subtitle">حفظ نسخة مشفرة لنقلها إلى جوال آخر</string>
     <string name="settings_export_passphrase_label">عبارة مرور التصدير</string>
     <string name="settings_export_passphrase_hint">مطلوبة لتشفير النسخة، ولا تحفظ داخل الملف</string>
+    <string name="settings_export_passphrase_short">عبارة قصيرة يسهل تخمينها لو وصل الملف لغيرك. الأفضل 12 حرفا أو أكثر، وتقدر تكمل بها.</string>
     <string name="settings_import_subtitle">استبدال البيانات الحالية بنسخة محفوظة</string>
     <string name="settings_import_passphrase_label">عبارة مرور الاستيراد</string>
     <string name="settings_backup_passphrase_required">أدخل عبارة المرور أولا</string>
