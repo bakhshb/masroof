@@ -84,8 +84,6 @@ internal open class EmptyFinancialTransactionRepository : FinancialTransactionRe
 
 internal open class EmptyParsedEventRepository : ParsedEventRepository {
     override suspend fun save(event: ParsedEvent, details: ParsedEventDetails) = Unit
-    override suspend fun getById(id: String): ParsedEventRecord? = null
     override suspend fun findByRawSmsId(rawSmsId: String): ParsedEventRecord? = null
-    override suspend fun deleteByRawSmsId(rawSmsId: String) = Unit
     override suspend fun listAll(): List<ParsedEventRecord> = emptyList()
 }

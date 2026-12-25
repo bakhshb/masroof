@@ -3,7 +3,6 @@ package com.baraa.masroof.presentation.onboarding
 import com.baraa.masroof.application.onboarding.ImportDatePolicy
 import com.baraa.masroof.application.onboarding.HistoricalImportGateway
 import com.baraa.masroof.application.onboarding.OnboardingPreferencesRepository
-import com.baraa.masroof.domain.model.CardNetwork
 import com.baraa.masroof.domain.model.CardType
 import com.baraa.masroof.domain.model.AccountReference
 import com.baraa.masroof.domain.model.AccountRegistryEntry
@@ -759,9 +758,5 @@ AccountRegistryEntry.forTest(
         override suspend fun listAll(): List<CardRegistryEntry> = entries.toList()
 
         override suspend fun updateDisplayName(reference: CardReference, displayName: String?) = Unit
-
-        override suspend fun updateCardNetwork(reference: CardReference, network: CardNetwork?) = Unit
-
-        override suspend fun updateCardType(reference: CardReference, cardType: CardType?) = Unit
     }
 }

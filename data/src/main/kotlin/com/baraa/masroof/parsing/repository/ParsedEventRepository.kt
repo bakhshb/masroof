@@ -35,15 +35,7 @@ interface ParsedEventRepository {
         save(event, details)
     }
 
-    suspend fun getById(id: String): ParsedEventRecord?
-
     suspend fun findByRawSmsId(rawSmsId: String): ParsedEventRecord?
-
-    /**
-     * Removes the parsed result row(s) for [rawSmsId] only.
-     * Never deletes the related [com.baraa.masroof.domain.model.RawSms] evidence.
-     */
-    suspend fun deleteByRawSmsId(rawSmsId: String)
 
     /** All persisted parse results (for ownership discovery backlog). */
     suspend fun listAll(): List<ParsedEventRecord>

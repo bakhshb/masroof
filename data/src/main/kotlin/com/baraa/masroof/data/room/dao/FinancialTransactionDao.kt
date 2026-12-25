@@ -183,9 +183,6 @@ interface FinancialTransactionDao {
     @Query("SELECT * FROM financial_transaction_raw_sms_link WHERE rawSmsId IN (:rawSmsIds)")
     suspend fun listLinksForRawSmsIds(rawSmsIds: List<String>): List<FinancialTransactionRawSmsLinkEntity>
 
-    @Query("SELECT COUNT(*) FROM financial_transaction")
-    suspend fun count(): Int
-
     @Query("DELETE FROM financial_transaction_raw_sms_link WHERE rawSmsId = :rawSmsId")
     suspend fun deleteLinkByRawSmsId(rawSmsId: String): Int
 
