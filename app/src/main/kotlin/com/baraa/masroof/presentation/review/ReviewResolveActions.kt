@@ -81,7 +81,7 @@ internal class ReviewResolveActions(
             val message = when {
                 result is ReviewWorkflowResult.Success && result.review.status != ReviewStatus.RESOLVED -> ReviewMessage.CORRECTION_PENDING
                 result is ReviewWorkflowResult.Success && result.transaction != null -> ReviewMessage.CORRECTED
-                result is ReviewWorkflowResult.Rejected && result.reason !in CORRECTION_SAVED_REASONS -> {
+                result is ReviewWorkflowResult.Rejected && result.reason in CORRECTION_REFUSALS -> {
                     showRejection(result.reason)
                     return@launchAction
                 }
@@ -260,7 +260,7 @@ internal class ReviewResolveActions(
     }
 
     private companion object {
-        /** Refusals that come after the correction was written: it is kept, and the pass is retried in the background. */
-        val CORRECTION_SAVED_REASONS = setOf("reconciliation_incomplete", "review_update_incomplete")
+        /** The refusals before the correction is written; after any other one it is kept, only its pass did not finish. */
+        val CORRECTION_REFUSALS = setOf("review_not_found", "review_not_required", "raw_sms_already_finalized")
     }
 }
