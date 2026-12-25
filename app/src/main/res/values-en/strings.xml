@@ -497,7 +497,7 @@
     <string name="review_correct_title">Correct message</string>
     <string name="review_correct_amount">Amount (%1$s)</string>
     <string name="review_correct_merchant">Merchant</string>
-    <string name="review_correct_amount_invalid">Enter an amount above zero</string>
+    <string name="review_correct_amount_invalid">Enter an amount above zero, with two decimals at most</string>
     <string name="review_corrected">Correction saved and transaction recorded</string>
     <string name="review_correction_pending">Correction saved. The transaction still needs review</string>
     <string name="review_correction_incomplete">Correction saved, but recording did not finish. Masroof will try again automatically</string>

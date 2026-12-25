@@ -79,8 +79,11 @@ internal class ReviewResolveActions(
                 correctedMerchant = correction.merchant,
             )
             val message = when {
+                result is ReviewWorkflowResult.Success && result.transaction != null -> {
+                    loads.refreshAfterAction(ReviewMessage.CORRECTED, closeDetail = true)
+                    return@launchAction
+                }
                 result is ReviewWorkflowResult.Success && result.review.status != ReviewStatus.RESOLVED -> ReviewMessage.CORRECTION_PENDING
-                result is ReviewWorkflowResult.Success && result.transaction != null -> ReviewMessage.CORRECTED
                 result is ReviewWorkflowResult.Rejected && result.reason in CORRECTION_REFUSALS -> {
                     showRejection(result.reason)
                     return@launchAction

@@ -28,6 +28,7 @@ import com.baraa.masroof.presentation.common.MasroofText as Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -366,11 +367,14 @@ internal fun ReviewDetailScreen(
     val unfamiliar = !detail.showRestoreActions && detail.messageFamily in listOf(null, MessageFamily.UNKNOWN) &&
         detail.reasonLabels.any { it in setOf("unknown_message_family", "unsupported_bank_message_format", "parse_review_required", "parse_partial") }
     // Bound to the values it corrects: a saved correction changes them, which closes the sheet and drops its draft.
-    var showCorrection by rememberSaveable(detail.id, detail.amount, detail.merchant) { mutableStateOf(false) }
+    // Keyed by message too: saved state is restored without its inputs being compared.
+    var showCorrection by key(detail.id) { rememberSaveable(detail.amount, detail.merchant) { mutableStateOf(false) } }
     val sheetError = if (error != ReviewError.ACTION_FAILED) null
         else stringResource(actionErrorDetail?.let(ReviewReasonLabels::labelRes) ?: R.string.review_action_failed)
     if (showTypeSheet) ReviewTypeSheet(resolving, { if (!resolving) showTypeSheet = false }, onResolveType, error = sheetError)
-    if (showCorrection) ReviewCorrectionSheet(detail, resolving, sheetError, onDismiss = { showCorrection = false }, onSave = onCorrect)
+    if (showCorrection && detail.showCorrectionAction) key(detail.id) {
+        ReviewCorrectionSheet(detail, resolving, sheetError, onDismiss = { showCorrection = false }, onSave = onCorrect)
+    }
     if (showReport) ReviewReportSheet(detail) { showReport = false }
     MasroofSecondaryScaffold(
         title = stringResource(R.string.review_detail_title),

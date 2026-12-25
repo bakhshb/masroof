@@ -505,7 +505,7 @@
     <string name="review_correct_title">تصحيح الرسالة</string>
     <string name="review_correct_amount">المبلغ (%1$s)</string>
     <string name="review_correct_merchant">التاجر</string>
-    <string name="review_correct_amount_invalid">اكتب مبلغ أكبر من صفر</string>
+    <string name="review_correct_amount_invalid">اكتب مبلغ أكبر من صفر، والكسور خانتين بالكثير</string>
     <string name="review_corrected">انحفظ التصحيح وتسجلت الحركة</string>
     <string name="review_correction_pending">انحفظ التصحيح، والحركة لا تزال تحتاج مراجعة</string>
     <string name="review_correction_incomplete">انحفظ التصحيح ولم يكتمل تسجيل الحركة. سيعيد مصروف المحاولة تلقائيا</string>

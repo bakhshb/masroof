@@ -202,19 +202,15 @@ class ReviewWorkflowService(
         refused?.let { return it }
 
         val incomplete = reconcileAffectedAndUpdateReviews(listOf(review.rawSmsId))
+        val tx = financialTransactionRepository.findByRawSmsId(review.rawSmsId)
         if (incomplete != null) {
-            return ReviewWorkflowResult.Rejected(
-                if (incomplete.stage == ReconciliationCompletionPolicy.STAGE_REVIEW_UPDATE) {
-                    "review_update_incomplete"
-                } else {
-                    "reconciliation_incomplete"
-                },
-            )
+            if (incomplete.stage != ReconciliationCompletionPolicy.STAGE_REVIEW_UPDATE) return ReviewWorkflowResult.Rejected("reconciliation_incomplete")
+            // Recorded already: only its review still waits, for the retry kept with it.
+            return if (tx != null) ReviewWorkflowResult.Success(review, tx, correction) else ReviewWorkflowResult.Rejected("review_update_incomplete")
         }
 
         val updated = reviewRepository.findByRawSmsId(review.rawSmsId)
             ?: return ReviewWorkflowResult.Rejected("review_missing_after_refresh")
-        val tx = financialTransactionRepository.findByRawSmsId(review.rawSmsId)
         if (tx != null && updated.status == ReviewStatus.RESOLVED) {
             val marked = reviewRepository.markResolved(
                 id = updated.id,
