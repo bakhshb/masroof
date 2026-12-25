@@ -24,7 +24,7 @@ class ReconciliationCharacterizationFixtureTest {
     fun nonTransfer_postsOneExpense() = runBlocking {
         ReconciliationCharacterizationFixture.open(ApplicationProvider.getApplicationContext()).use { world ->
             world.seedNonTransfer()
-            world.reconciliation().reconcileStoredEvents()
+            world.reconciliation().reconcileStoredEventsDetailed()
 
             val posted = world.snapshot().single()
             assertEquals(FinancialTransactionType.EXPENSE, posted.type)
@@ -40,7 +40,7 @@ class ReconciliationCharacterizationFixtureTest {
     fun externalTransfer_staysExternalWhenDestinationIsUnowned() = runBlocking {
         ReconciliationCharacterizationFixture.open(ApplicationProvider.getApplicationContext()).use { world ->
             world.seedExternalTransfer()
-            world.reconciliation().reconcileStoredEvents()
+            world.reconciliation().reconcileStoredEventsDetailed()
 
             val posted = world.snapshot().single()
             assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, posted.type)
@@ -66,7 +66,7 @@ class ReconciliationCharacterizationFixtureTest {
     fun matchedSelfTransfer_postsOneTransactionWithBothLegs() = runBlocking {
         ReconciliationCharacterizationFixture.open(ApplicationProvider.getApplicationContext()).use { world ->
             world.seedMatchedSelfTransfer()
-            world.reconciliation().reconcileStoredEvents()
+            world.reconciliation().reconcileStoredEventsDetailed()
 
             val posted = world.snapshot().single()
             assertEquals(FinancialTransactionType.SELF_TRANSFER, posted.type)
@@ -109,7 +109,7 @@ class ReconciliationCharacterizationFixtureTest {
             assertEquals(listOf(ReconciliationCharacterizationFixture.STALE_OUT_EVENT), stale.linkedParsedEventIds)
 
             world.seedStaleIncomingCounterpart()
-            world.reconciliation().reconcileStoredEvents()
+            world.reconciliation().reconcileStoredEventsDetailed()
 
             val healed = world.snapshot().single()
             assertEquals(FinancialTransactionType.SELF_TRANSFER, healed.type)
@@ -135,11 +135,11 @@ class ReconciliationCharacterizationFixtureTest {
     fun userCorrectedAmount_liftsTheReviewGate() = runBlocking {
         ReconciliationCharacterizationFixture.open(ApplicationProvider.getApplicationContext()).use { world ->
             world.seedReviewRequiredPurchase()
-            world.reconciliationWithCorrections().reconcileStoredEvents()
+            world.reconciliationWithCorrections().reconcileStoredEventsDetailed()
             assertTrue(world.snapshot().isEmpty())
 
             world.saveAmountCorrection()
-            world.reconciliationWithCorrections().reconcileStoredEvents()
+            world.reconciliationWithCorrections().reconcileStoredEventsDetailed()
 
             val posted = world.snapshot().single()
             assertEquals(FinancialTransactionType.EXPENSE, posted.type)

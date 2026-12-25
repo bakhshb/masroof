@@ -117,12 +117,12 @@ class LiveSmsWorkSchedulerTest {
         val infos = uniqueWork(raw.id)
         assertEquals(listOf(pending.id), infos.map { it.id })
         assertEquals(WorkInfo.State.ENQUEUED, infos.single().state)
-        assertEquals(0, harness.db.financialTransactionDao().count())
+        assertEquals(0, harness.db.financialTransactionDao().listAll().size)
 
         WorkManagerTestInitHelper.getTestDriver(context)!!.setInitialDelayMet(pending.id)
 
         assertEquals(WorkInfo.State.SUCCEEDED, finishedWork(raw.id).single().state)
-        assertEquals(1, harness.db.financialTransactionDao().count())
+        assertEquals(1, harness.db.financialTransactionDao().listAll().size)
     }
 
     @Test
@@ -135,9 +135,9 @@ class LiveSmsWorkSchedulerTest {
         scheduler.schedule(raw.id)
 
         assertTrue(finishedWork(raw.id).all { it.state == WorkInfo.State.SUCCEEDED })
-        assertEquals(1, harness.db.rawSmsDao().count())
-        assertEquals(1, harness.db.parsedEventDao().count())
-        assertEquals(1, harness.db.financialTransactionDao().count())
+        assertEquals(1, harness.db.rawSmsDao().listIdsByReceivedAt().size)
+        assertEquals(1, harness.db.parsedEventDao().listAll().size)
+        assertEquals(1, harness.db.financialTransactionDao().listAll().size)
     }
 
     @Test
@@ -156,7 +156,7 @@ class LiveSmsWorkSchedulerTest {
         assertEquals(1, scheduled)
         assertEquals(WorkInfo.State.SUCCEEDED, finishedWork(orphan.id).single().state)
         assertEquals(1, finishedWork(processed.id).size)
-        assertEquals(2, harness.db.financialTransactionDao().count())
+        assertEquals(2, harness.db.financialTransactionDao().listAll().size)
     }
 
     private fun uniqueWork(rawSmsId: String): List<WorkInfo> =

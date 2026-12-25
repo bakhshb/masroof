@@ -230,7 +230,7 @@ object GoldenLedgerRunner {
         for (card in scenario.ownedCards) {
             val reference = CardReference(Bank.fromId(card.bank), card.last4)
             world.cards.setOwnership(reference, OwnershipStatus.OWNED)
-            world.cards.updateCardType(reference, CardType.valueOf(card.type))
+            world.db.cardRegistryDao().updateCardType(reference.bank.id, card.last4, CardType.valueOf(card.type).name)
         }
         if (scenario.messages.isNotEmpty()) {
             requireSuccessfulImport(

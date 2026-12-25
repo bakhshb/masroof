@@ -44,7 +44,7 @@ class ReconciliationTimingTest : ReconciliationTestFixture() {
             )
         }
         for (deviceZone in listOf("Asia/Tokyo", "America/New_York")) {
-            inDeviceZone(deviceZone) { service().reconcileStoredEvents() }
+            inDeviceZone(deviceZone) { service().reconcileStoredEventsDetailed() }
             for (bank in listOf(Bank.BANK_ALJAZIRA, Bank("OTHER"))) {
                 val row = ftRepo.findByRawSmsId("sms-${bank.id}")!!
                 assertEquals(bank.id, riyadhInstant, row.occurredAt)

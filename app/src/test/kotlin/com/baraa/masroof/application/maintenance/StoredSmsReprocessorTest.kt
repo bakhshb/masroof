@@ -123,7 +123,7 @@ class StoredSmsReprocessorTest {
         val record = parsedRepo.findByRawSmsId(raw.id)!!
         assertEquals(ParseStatus.SUCCESS, record.event.parseStatus)
         assertEquals(Money.of("51.99", Currency.SAR), record.event.amount)
-        assertEquals(1, db.rawSmsDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
         assertEquals(FinancialTransactionType.EXPENSE, ftRepo.findByRawSmsId(raw.id)!!.type)
     }
 
@@ -138,7 +138,7 @@ class StoredSmsReprocessorTest {
         reprocessor(EngineFixtureParser()).reprocessAll()
 
         assertNotNull(parsedRepo.findByRawSmsId(raw.id))
-        assertEquals(1, db.rawSmsDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
         val review = reviewRepo.findByRawSmsId(raw.id)!!
         assertEquals(ReviewStatus.RESOLVED, review.status)
         assertEquals(ReviewResolutionKind.AUTO_NO_LONGER_REQUIRED, review.resolutionKind)
@@ -156,8 +156,8 @@ class StoredSmsReprocessorTest {
         val second = reprocessor.reprocessAll()
 
         assertEquals(first, second)
-        assertEquals(2, db.rawSmsDao().count())
-        assertEquals(2, db.parsedEventDao().count())
+        assertEquals(2, db.rawSmsDao().listIdsByReceivedAt().size)
+        assertEquals(2, db.parsedEventDao().listAll().size)
         assertEquals(transactionsAfterFirst, ftRepo.listAll().sortedBy { it.id })
     }
 

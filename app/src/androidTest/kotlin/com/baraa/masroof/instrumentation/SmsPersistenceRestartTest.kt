@@ -852,9 +852,9 @@ private class DeviceSmsSession(
     }
 
     suspend fun counts(): EvidenceCounts = EvidenceCounts(
-        rawSms = database.rawSmsDao().count(),
-        parsedEvents = database.parsedEventDao().count(),
-        transactions = database.financialTransactionDao().count(),
+        rawSms = database.rawSmsDao().listIdsByReceivedAt().size,
+        parsedEvents = database.parsedEventDao().listAll().size,
+        transactions = database.financialTransactionDao().listAll().size,
         reviews = reviewRepo.listAll().size,
     )
 

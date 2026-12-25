@@ -224,10 +224,7 @@ class RoomCardRegistryRepositoryTest {
             CardRole.PRIMARY -> repository.configure(CardReference(Bank.BANK_ALJAZIRA, last4),
                 com.baraa.masroof.domain.model.CardConfiguration(null, CardType.CREDIT, CardRole.PRIMARY))
             CardRole.SUPPLEMENTARY -> error("configure a supplementary card with its primary")
-            CardRole.STANDALONE -> repository.updateCardType(
-                CardReference(Bank.BANK_ALJAZIRA, last4),
-                CardType.CREDIT,
-            )
+            CardRole.STANDALONE -> database.cardRegistryDao().updateCardType(Bank.BANK_ALJAZIRA.id, last4, CardType.CREDIT.name)
         }
     }
 }

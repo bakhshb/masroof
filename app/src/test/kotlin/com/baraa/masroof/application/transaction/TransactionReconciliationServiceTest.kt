@@ -54,7 +54,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
             ),
         )
-        val summary = reconciliation.reconcileStoredEvents()
+        val summary = reconciliation.reconcileStoredEventsDetailed().summary
         assertEquals(1, summary.assembledSingle)
         assertEquals(0, summary.ignored)
         assertEquals(FinancialTransactionType.EXPENSE, ftRepo.listAll().single().type)
@@ -75,7 +75,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
             ),
         )
         confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7271"))
-        val summary = reconciliation.reconcileStoredEvents()
+        val summary = reconciliation.reconcileStoredEventsDetailed().summary
         assertEquals(1, summary.assembledSingle)
         val tx = ftRepo.listAll().single()
         assertEquals(FinancialTransactionType.EXPENSE, tx.type)
@@ -99,7 +99,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
             ),
         )
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         val tx = ftRepo.listAll().single()
         assertEquals(FinancialTransactionType.CREDIT_CARD_PAYMENT, tx.type)
         assertNotEquals(FinancialTransactionType.EXPENSE, tx.type)
@@ -136,7 +136,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
             ),
             at = Instant.parse("2026-08-02T12:00:00Z"),
         )
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         val txs = ftRepo.listAll()
         assertEquals(2, txs.size)
         assertEquals(1, txs.count { it.type == FinancialTransactionType.EXPENSE })
@@ -156,7 +156,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
             ),
         )
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         val tx = ftRepo.listAll().single()
         assertEquals(FinancialTransactionType.REFUND, tx.type)
         assertNotEquals(FinancialTransactionType.INCOME, tx.type)
@@ -176,7 +176,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
             ),
         )
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         val tx = ftRepo.listAll().single()
         assertEquals(FinancialTransactionType.REFUND, tx.type)
         assertNull(tx.sourceContainerId)
@@ -195,7 +195,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
             ),
         )
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         assertEquals(FinancialTransactionType.CASH_WITHDRAWAL, ftRepo.listAll().single().type)
     }
 
@@ -211,7 +211,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
             ),
         )
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         assertEquals(FinancialTransactionType.FEE, ftRepo.listAll().single().type)
     }
 
@@ -233,7 +233,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 network = BankNetworkType.INTRA_BANK,
             ),
         )
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         val tx = ftRepo.listAll().single()
         assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_IN, tx.type)
         assertNotEquals(FinancialTransactionType.SELF_TRANSFER, tx.type)
@@ -256,7 +256,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 network = BankNetworkType.INTRA_BANK,
             ),
         )
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         val tx = ftRepo.listAll().single()
         assertEquals(FinancialTransactionType.SELF_TRANSFER, tx.type)
         assertEquals(FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"), tx.sourceContainerId)
@@ -314,7 +314,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 network = BankNetworkType.INTER_BANK,
             ),
         )
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         val tx = ftRepo.listAll().single()
         assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_IN, tx.type)
         assertEquals(FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"), tx.destinationContainerId)
@@ -334,7 +334,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 network = BankNetworkType.INTER_BANK,
             ),
         )
-        val summary = reconciliation.reconcileStoredEvents()
+        val summary = reconciliation.reconcileStoredEventsDetailed().summary
         assertEquals(0, ftRepo.listAll().size)
         assertTrue(summary.pendingMatch >= 1)
     }
@@ -372,7 +372,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
             details = ParsedEventDetails(occurredAtLocal = t.plusMinutes(1)),
             at = Instant.parse("2026-08-10T09:01:00Z"),
         )
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         val tx = ftRepo.listAll().single()
         assertEquals(FinancialTransactionType.SELF_TRANSFER, tx.type)
         assertEquals(2, tx.linkedParsedEventIds.size)
@@ -402,9 +402,9 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 destination = AccountReference(Bank.BANK_ALJAZIRA, "3002"),
             ),
         )
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         val first = ftRepo.listAll()
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         assertEquals(first, ftRepo.listAll())
         assertEquals(1, first.size)
     }
@@ -454,7 +454,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
             } else {
                 inn(); out()
             }
-            reconciliation.reconcileStoredEvents()
+            reconciliation.reconcileStoredEventsDetailed()
             return ftRepo.listAll().single()
         }
 
@@ -513,8 +513,8 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 if (incremental) reconciliation.reconcileAffectedRawSmsIds(listOf(event.rawSmsId))
             }
             if (incremental) {
-                reconciliation.reconcileStoredEvents()
-                reconciliation.reconcileStoredEvents()
+                reconciliation.reconcileStoredEventsDetailed()
+                reconciliation.reconcileStoredEventsDetailed()
             } else {
                 reconciliation.reconcileAffectedRawSmsIds(rawRepo.listIdsByReceivedAt())
             }
@@ -549,7 +549,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
             ),
         )
         confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7271"))
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         val txId = ftRepo.findByRawSmsId("sms-re")!!.id
 
         parsedRepo.save(
@@ -580,7 +580,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
             ),
         )
-        val summary = reconciliation.reconcileStoredEvents()
+        val summary = reconciliation.reconcileStoredEventsDetailed().summary
         assertEquals(1, ftRepo.listAll().size)
         assertEquals(FinancialTransactionType.BILL_PAYMENT, ftRepo.listAll().single().type)
         assertEquals(0, summary.needsReview)
@@ -650,7 +650,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
             at = Instant.parse("2026-08-27T01:10:00Z"),
         )
 
-        val summary = reconciliation.reconcileStoredEvents()
+        val summary = reconciliation.reconcileStoredEventsDetailed().summary
 
         assertEquals(1, summary.assembledSingle)
         assertEquals(OwnershipStatus.OWNED, loans.resolve(LoanReference(Bank.BANK_ALJAZIRA, LoanType.PERSONAL)))
@@ -703,7 +703,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
         )
         ftRepo.save(staleFee, listOf("sms-loan"))
 
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
 
         val tx = ftRepo.listAll().single()
         assertEquals(FinancialTransactionType.LOAN_REPAYMENT, tx.type)
@@ -738,7 +738,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
             at = Instant.parse("2026-08-27T01:10:00Z"),
         )
 
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
 
         assertEquals(
             OwnershipStatus.EXTERNAL,
@@ -814,7 +814,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
             at = Instant.parse("2026-08-27T01:10:00Z"),
         )
 
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
 
         assertEquals(OwnershipStatus.UNKNOWN, loans.resolve(LoanReference(Bank.BANK_ALJAZIRA, LoanType.PERSONAL)))
         assertTrue(ftRepo.listAll().isEmpty())

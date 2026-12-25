@@ -63,7 +63,7 @@ class LiveCaptureFailureTest {
         val result = CaptureBankSmsUseCase(rawRepo, BankSmsRegistry(listOf(throwingAdapter())), appLogService = NoOpAppLog).capture(live())
 
         assertTrue(result is BankSmsCaptureResult.Failed)
-        assertEquals(0, db.rawSmsDao().count())
+        assertEquals(0, db.rawSmsDao().listIdsByReceivedAt().size)
     }
 
     @Test
@@ -97,7 +97,7 @@ class LiveCaptureFailureTest {
 
         assertTrue(result is BankSmsCaptureResult.Failed)
         assertEquals(1, recoveryScheduled.size)
-        assertEquals(0, db.rawSmsDao().count())
+        assertEquals(0, db.rawSmsDao().listIdsByReceivedAt().size)
     }
 
     @Test

@@ -146,7 +146,7 @@ class ReconciliationCharacterizationFixture private constructor(
                 counterparty = "براء بخش",
             ),
         )
-        reconciliation().reconcileStoredEvents()
+        reconciliation().reconcileStoredEventsDetailed()
         return snapshot().single()
     }
 

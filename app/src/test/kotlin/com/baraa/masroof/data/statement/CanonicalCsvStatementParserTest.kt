@@ -20,7 +20,6 @@ class CanonicalCsvStatementParserTest {
     fun canonicalFixture_readsVersionedRowsAndBalances() {
         val parsed = parser.parse(fixture("nine_matched_one_statement_only.csv"), known)
         val statement = (parsed as StatementParseResult.Accepted).statement
-        assertEquals(CanonicalStatementFormat.VERSION, statement.formatVersion)
         assertEquals(10, statement.entries.size)
         assertEquals(Money.of("10000.00", Currency.SAR), statement.balances.single().opening)
         assertEquals(Money.of("9000.00", Currency.SAR), statement.balances.single().closing)
@@ -28,6 +27,14 @@ class CanonicalCsvStatementParserTest {
         assertEquals("2026-03-31", statement.coverage.periodEnd.toString())
         assertEquals("2026-03-09", statement.entries[8].bookedDate.toString())
         assertEquals("MISSING ANON", statement.entries.last().description)
+    }
+
+    @Test
+    fun otherFormatVersion_isRejected() {
+        val text = statementFixture("nine_matched_one_statement_only.csv").readText()
+        val other = text.replace(CanonicalStatementFormat.VERSION_DIRECTIVE, "# masroof-statement-v2")
+        assertTrue(other != text)
+        assertEquals(StatementRejection.UNRECOGNIZED, parser.parse(ByteArrayInputStream(other.toByteArray()), known).reason())
     }
 
     @Test

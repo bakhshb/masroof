@@ -160,9 +160,9 @@ class ProcessStoredSmsUseCaseTest {
 
         assertEquals(first, second)
         assertEquals(first, third)
-        assertEquals(1, db.rawSmsDao().count())
-        assertEquals(1, db.parsedEventDao().count())
-        assertEquals(1, db.financialTransactionDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
+        assertEquals(1, db.parsedEventDao().listAll().size)
+        assertEquals(1, db.financialTransactionDao().listAll().size)
         assertEquals(transaction, ftRepo.findByRawSmsId(raw.id))
     }
 

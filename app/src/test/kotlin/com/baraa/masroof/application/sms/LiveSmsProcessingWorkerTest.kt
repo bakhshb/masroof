@@ -72,7 +72,7 @@ class LiveSmsProcessingWorkerTest {
 
         assertEquals(ListenableWorker.Result.success(), worker(raw.id).doWork())
         assertEquals(ParseStatus.NON_FINANCIAL, harness.parsedRepo.findByRawSmsId(raw.id)!!.event.parseStatus)
-        assertEquals(0, harness.db.financialTransactionDao().count())
+        assertEquals(0, harness.db.financialTransactionDao().listAll().size)
     }
 
     @Test
@@ -102,9 +102,9 @@ class LiveSmsProcessingWorkerTest {
 
         assertEquals(ListenableWorker.Result.retry(), first)
         assertEquals(ListenableWorker.Result.success(), retried)
-        assertEquals(1, harness.db.rawSmsDao().count())
-        assertEquals(1, harness.db.parsedEventDao().count())
-        assertEquals(1, harness.db.financialTransactionDao().count())
+        assertEquals(1, harness.db.rawSmsDao().listIdsByReceivedAt().size)
+        assertEquals(1, harness.db.parsedEventDao().listAll().size)
+        assertEquals(1, harness.db.financialTransactionDao().listAll().size)
         assertEquals(FinancialTransactionType.EXPENSE, harness.ftRepo.findByRawSmsId(raw.id)!!.type)
     }
 
@@ -153,7 +153,7 @@ class LiveSmsProcessingWorkerTest {
                 ListenableWorker.Result.failure(),
             results,
         )
-        assertEquals(1, harness.db.rawSmsDao().count())
+        assertEquals(1, harness.db.rawSmsDao().listIdsByReceivedAt().size)
         assertNull(harness.ftRepo.findByRawSmsId(raw.id))
         val review = harness.reviewRepo.listAll().single { it.rawSmsId == raw.id }
         assertEquals(listOf(IngestionReviewService.REASON_PROCESSING_ERROR), review.reasons)
@@ -194,8 +194,8 @@ class LiveSmsProcessingWorkerTest {
             assertEquals(ListenableWorker.Result.success(), worker(raw.id, attempt = attempt).doWork())
         }
 
-        assertEquals(1, harness.db.rawSmsDao().count())
-        assertEquals(1, harness.db.financialTransactionDao().count())
+        assertEquals(1, harness.db.rawSmsDao().listIdsByReceivedAt().size)
+        assertEquals(1, harness.db.financialTransactionDao().listAll().size)
     }
 
     @Test
@@ -212,7 +212,7 @@ class LiveSmsProcessingWorkerTest {
         assertNull(harness.ftRepo.findByRawSmsId(raw.id))
 
         assertEquals(ListenableWorker.Result.success(), worker(raw.id, processStored = processStored).doWork())
-        assertEquals(1, harness.db.financialTransactionDao().count())
+        assertEquals(1, harness.db.financialTransactionDao().listAll().size)
         assertEquals(FinancialTransactionType.EXPENSE, harness.ftRepo.findByRawSmsId(raw.id)!!.type)
     }
 
@@ -230,7 +230,7 @@ class LiveSmsProcessingWorkerTest {
             ListenableWorker.Result.success(),
             worker(raw.id, attempt = 1, processStored = processStored).doWork(),
         )
-        assertEquals(1, harness.db.financialTransactionDao().count())
+        assertEquals(1, harness.db.financialTransactionDao().listAll().size)
         assertEquals(FinancialTransactionType.EXPENSE, harness.ftRepo.findByRawSmsId(raw.id)!!.type)
     }
 
@@ -290,7 +290,7 @@ class LiveSmsProcessingWorkerTest {
         val review = harness.reviewRepo.findByRawSmsId(raw.id)!!
         assertEquals(ReviewStatus.RESOLVED, review.status)
         assertEquals(ReviewResolutionKind.AUTO_NO_LONGER_REQUIRED, review.resolutionKind)
-        assertEquals(1, harness.db.financialTransactionDao().count())
+        assertEquals(1, harness.db.financialTransactionDao().listAll().size)
         assertEquals(0, harness.intake { }.schedulePendingProcessing())
         assertTrue(harness.processingRetryRepo.listRetryableRawSmsIds().isEmpty())
     }
@@ -383,7 +383,7 @@ class LiveSmsProcessingWorkerTest {
 
         assertEquals(ListenableWorker.Result.success(), worker(raw.id, processStored = processStored).doWork())
         assertEquals(posted!!.id, harness.ftRepo.findByRawSmsId(raw.id)!!.id)
-        assertEquals(1, harness.db.financialTransactionDao().count())
+        assertEquals(1, harness.db.financialTransactionDao().listAll().size)
         assertEquals(ReviewStatus.RESOLVED, harness.reviewRepo.findByRawSmsId(raw.id)!!.status)
     }
 
@@ -445,7 +445,7 @@ class LiveSmsProcessingWorkerTest {
         val outcome = processStored.process(raw.id)
         assertTrue(outcome is SmsIngestionResult.Parsed)
         assertEquals(ListenableWorker.Result.success(), worker(raw.id, processStored = processStored).doWork())
-        assertEquals(1, harness.db.financialTransactionDao().count())
+        assertEquals(1, harness.db.financialTransactionDao().listAll().size)
         assertEquals(FinancialTransactionType.EXPENSE, harness.ftRepo.findByRawSmsId(raw.id)!!.type)
     }
 

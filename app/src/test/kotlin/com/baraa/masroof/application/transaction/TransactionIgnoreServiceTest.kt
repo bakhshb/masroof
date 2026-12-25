@@ -110,7 +110,7 @@ class TransactionIgnoreServiceTest {
         val txId = TransactionIdFactory.fromRawSmsIds(listOf("sms-buy"))
         assertTrue(service.ignore(txId) is IgnoreResult.Success)
 
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
 
         assertNull(ftRepo.findByRawSmsId("sms-buy"))
     }
@@ -163,7 +163,7 @@ class TransactionIgnoreServiceTest {
         assertEquals(listOf("sms-atomic-ignore"), ftRepo.listRawSmsIds(id))
         assertNull(reviewRepo.findByRawSmsId("sms-atomic-ignore"))
         assertTrue(service.ignore(id) is IgnoreResult.Success)
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         assertNull(ftRepo.getById(id))
     }
 

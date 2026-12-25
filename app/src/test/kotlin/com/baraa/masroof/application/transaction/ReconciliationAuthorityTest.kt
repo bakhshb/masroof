@@ -69,7 +69,7 @@ class ReconciliationAuthorityTest : ReconciliationTestFixture() {
         ftRepo.save(staleTx, listOf("sms-otp-dup"))
         assertEquals(1, ftRepo.listAll().size)
 
-        val summary = reconciliation.reconcileStoredEvents()
+        val summary = reconciliation.reconcileStoredEventsDetailed().summary
         assertEquals(0, summary.assembledSingle)
         assertEquals(1, summary.ignored)
         assertTrue(ftRepo.listAll().isEmpty())
@@ -93,7 +93,7 @@ class ReconciliationAuthorityTest : ReconciliationTestFixture() {
                 status = ParseStatus.REVIEW_REQUIRED,
             ),
         )
-        val summary = reconciliation.reconcileStoredEvents()
+        val summary = reconciliation.reconcileStoredEventsDetailed().summary
         assertEquals(0, summary.ignored)
         assertEquals(0, summary.assembledSingle)
         assertEquals(1, summary.needsReview)
@@ -114,10 +114,10 @@ class ReconciliationAuthorityTest : ReconciliationTestFixture() {
                 card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
             ),
         )
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         assertEquals(1, ftRepo.listAll().size)
 
-        val summary = reconciliation.reconcileStoredEvents()
+        val summary = reconciliation.reconcileStoredEventsDetailed().summary
         assertEquals(1, summary.alreadyLinked)
         assertEquals(0, summary.ignored)
         assertEquals(1, ftRepo.listAll().size)
@@ -143,7 +143,7 @@ class ReconciliationAuthorityTest : ReconciliationTestFixture() {
             ),
             body = body,
         )
-        val summary = reconciliation.reconcileStoredEvents()
+        val summary = reconciliation.reconcileStoredEventsDetailed().summary
         assertEquals(0, ftRepo.listAll().size)
         assertEquals(0, summary.ignored)
         assertEquals(1, summary.needsReview)
@@ -164,7 +164,7 @@ class ReconciliationAuthorityTest : ReconciliationTestFixture() {
                 amount = null,
             ),
         )
-        val summary = reconciliation.reconcileStoredEvents()
+        val summary = reconciliation.reconcileStoredEventsDetailed().summary
         assertEquals(0, ftRepo.listAll().size)
         assertEquals(1, summary.ignored)
         assertEquals(0, summary.needsReview)
@@ -182,7 +182,7 @@ class ReconciliationAuthorityTest : ReconciliationTestFixture() {
             ),
             body = "عملية غير معروفة بمبلغ: 15000.00 SAR",
         )
-        val summary = reconciliation.reconcileStoredEvents()
+        val summary = reconciliation.reconcileStoredEventsDetailed().summary
         assertEquals(0, ftRepo.listAll().size)
         assertTrue(summary.needsReview >= 1)
     }
@@ -209,7 +209,7 @@ class ReconciliationAuthorityTest : ReconciliationTestFixture() {
             ),
             at = Instant.parse("2026-08-02T00:00:00Z"),
         )
-        val summary = reconciliation.reconcileStoredEvents()
+        val summary = reconciliation.reconcileStoredEventsDetailed().summary
         assertEquals(0, ftRepo.listAll().size)
         assertTrue(summary.ignored >= 2)
     }
@@ -226,7 +226,7 @@ class ReconciliationAuthorityTest : ReconciliationTestFixture() {
                 card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
             ),
         )
-        val summary = reconciliation.reconcileStoredEvents()
+        val summary = reconciliation.reconcileStoredEventsDetailed().summary
         assertEquals(0, ftRepo.listAll().size)
         assertTrue(summary.needsReview >= 1)
     }
@@ -373,7 +373,7 @@ class ReconciliationAuthorityTest : ReconciliationTestFixture() {
                 status = ParseStatus.REVIEW_REQUIRED,
             ),
         )
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         val tx = ftRepo.listAll().single()
         assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, tx.type)
         assertFalse(ftRepo.isRawSmsLinked("sms-rr-in2"))
@@ -482,7 +482,7 @@ class ReconciliationAuthorityTest : ReconciliationTestFixture() {
             resolvedAt = clock.now(),
             resolvedTransactionId = null,
         )
-        withReviews.reconcileStoredEvents()
+        withReviews.reconcileStoredEventsDetailed()
         assertTrue(ftRepo.listAll().isEmpty())
 
         val restore = TransactionRestoreService(

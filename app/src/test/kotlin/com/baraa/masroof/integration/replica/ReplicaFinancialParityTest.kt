@@ -109,7 +109,7 @@ class ReplicaFinancialParityTest {
             else container.review.onboardingOwnershipWorkflow.markAccountExternal(ref)
         }
         container.storage.cardRegistryRepository.listAll().forEach { container.review.onboardingOwnershipWorkflow.confirmCardOwned(CardReference(it.bank,it.last4)) }
-        container.review.transactionReconciliationService.reconcileStoredEvents()
+        container.review.transactionReconciliationService.reconcileStoredEventsDetailed()
         container.review.reviewWorkflowService.refreshReviewQueue()
     }
     private fun assertOverview(expected: DashboardOverview, actual: DashboardOverview) {

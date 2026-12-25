@@ -125,8 +125,8 @@ class ProcessRawSmsUseCaseTest {
         assertEquals(1, parseCalls.get())
         assertEquals(SmsIngestionResult.Duplicate, useCase.ingest(raw))
         assertEquals(1, parseCalls.get())
-        assertEquals(1, db.rawSmsDao().count())
-        assertEquals(1, db.parsedEventDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
+        assertEquals(1, db.parsedEventDao().listAll().size)
     }
 
     @Test
@@ -203,7 +203,7 @@ class ProcessRawSmsUseCaseTest {
             )
             assertNull(rawRepo.getById(raw.id))
         }
-        assertEquals(1, db.rawSmsDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
         assertNull(parsedRepo.findByRawSmsId(plausible.id))
         // Senders outside every bank are dropped before parsing and leave no review.
         assertEquals(0, parseCalls.get())
@@ -289,10 +289,10 @@ class ProcessRawSmsUseCaseTest {
         val result = useCase.processStored.reparseStored(raw)
         assertTrue(result is SmsIngestionResult.Parsed)
         assertEquals(ParseStatus.SUCCESS, parsedRepo.findByRawSmsId(raw.id)!!.event.parseStatus)
-        assertEquals(1, db.rawSmsDao().count())
-        assertEquals(1, db.parsedEventDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
+        assertEquals(1, db.parsedEventDao().listAll().size)
         useCase.processStored.reparseStored(raw)
-        assertEquals(1, db.parsedEventDao().count())
+        assertEquals(1, db.parsedEventDao().listAll().size)
     }
 
     @Test
@@ -345,7 +345,7 @@ class ProcessRawSmsUseCaseTest {
         )
         assertTrue(useCase.ingest(a) is SmsIngestionResult.Parsed)
         assertTrue(useCase.ingest(b) is SmsIngestionResult.Parsed)
-        assertEquals(2, db.rawSmsDao().count())
+        assertEquals(2, db.rawSmsDao().listIdsByReceivedAt().size)
         assertEquals(2, parseCalls.get())
     }
 
@@ -629,7 +629,7 @@ class ProcessRawSmsUseCaseTest {
         assertDirectReview(reviewRepo, raw.id, "ambiguous_bank_route")
 
         assertEquals(SmsIngestionResult.Duplicate, svc.ingest(raw))
-        assertEquals(1, db.rawSmsDao().count())
+        assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
         assertEquals(1, reviewRepo.listAll().size)
     }
 
@@ -646,7 +646,7 @@ class ProcessRawSmsUseCaseTest {
         assertEquals(raw.body, rawRepo.getById(raw.id)?.body)
         assertNull(parsedRepo.findByRawSmsId(raw.id))
         assertEquals(0, parseCalls.get())
-        assertEquals(0, db.financialTransactionDao().count())
+        assertEquals(0, db.financialTransactionDao().listAll().size)
 
         val again = useCase.processStored.reparseStored(rawRepo.getById(raw.id)!!)
         assertTrue(again is SmsIngestionResult.ReviewRequired)

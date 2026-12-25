@@ -171,7 +171,7 @@ class IntraBankSelfTransferReconciliationTest {
         persistParsed("sms-out", outgoingBody)
         persistParsed("sms-in", incomingBody)
 
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
 
         assertEquals(1, ftRepo.listAll().size)
         val tx = ftRepo.listAll().single()
@@ -194,7 +194,7 @@ class IntraBankSelfTransferReconciliationTest {
         persistParsed("sms-out", outgoingBody)
         persistParsed("sms-in", incomingBody)
 
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
 
         assertEquals(1, ftRepo.listAll().size)
         val tx = ftRepo.listAll().single()
@@ -211,7 +211,7 @@ class IntraBankSelfTransferReconciliationTest {
         persistParsed("sms-out", outgoingBody)
         persistParsed("sms-in", incomingBody)
 
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
 
         assertEquals(1, ftRepo.listAll().size)
         val tx = ftRepo.listAll().single()
@@ -225,11 +225,11 @@ class IntraBankSelfTransferReconciliationTest {
         persistParsed("sms-out", outgoingBody)
         persistParsed("sms-in", incomingBody)
 
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         assertTrue(ftRepo.listAll().isEmpty())
 
         confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3002"))
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
 
         val tx = ftRepo.listAll().single()
         assertEquals(FinancialTransactionType.SELF_TRANSFER, tx.type)
@@ -242,14 +242,14 @@ class IntraBankSelfTransferReconciliationTest {
         persistParsed("sms-out", outgoingBody)
         persistParsed("sms-in", incomingBody)
 
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         assertTrue(
             "Intra-bank counterpart should defer single-leg external posting",
             ftRepo.listAll().isEmpty(),
         )
 
         confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
 
         assertEquals(1, ftRepo.listAll().size)
         val tx = ftRepo.listAll().single()
@@ -265,7 +265,7 @@ class IntraBankSelfTransferReconciliationTest {
         persistParsed("sms-in", incomingBody)
         seedStaleExternalPair("sms-out", "sms-in")
 
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
 
         assertEquals(1, ftRepo.listAll().size)
         val tx = ftRepo.listAll().single()
@@ -301,7 +301,7 @@ class IntraBankSelfTransferReconciliationTest {
         persistParsed("sms-in", inBodyEarly)
         seedStaleExternalPair("sms-out", "sms-in")
 
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
 
         assertEquals(2, ftRepo.listAll().size)
         assertTrue(
@@ -324,7 +324,7 @@ class IntraBankSelfTransferReconciliationTest {
         seedStaleExternalPair("sms-out-a", "sms-in-a", idSuffix = "a")
         seedStaleExternalPair("sms-out-b", "sms-in-b", idSuffix = "b")
 
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
 
         assertEquals(4, ftRepo.listAll().size)
         assertTrue(
@@ -364,7 +364,7 @@ class IntraBankSelfTransferReconciliationTest {
         persistParsed("sms-aug-out", outgoingBody)
         persistParsed("sms-aug-in", incomingBody)
 
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
 
         assertEquals(2, ftRepo.listAll().size)
         val txs = ftRepo.listAll().filter { it.type == FinancialTransactionType.SELF_TRANSFER }
@@ -385,7 +385,7 @@ class IntraBankSelfTransferReconciliationTest {
 
         persistParsed("sms-july-out", outgoingBody.replace("2026-08-27", "2026-07-15"), Instant.parse("2026-07-15T07:00:00Z"))
         persistParsed("sms-july-in", incomingBody.replace("2026-08-27", "2026-07-15"), Instant.parse("2026-07-15T07:00:00Z"))
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         val julyTx = ftRepo.listAll().single()
 
         persistParsed("sms-aug-out", outgoingBody)
@@ -397,7 +397,7 @@ class IntraBankSelfTransferReconciliationTest {
             )
         }
 
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
 
         assertEquals(2, ftRepo.listAll().size)
         val augTx = ftRepo.findByRawSmsId("sms-aug-out")!!
@@ -413,7 +413,7 @@ class IntraBankSelfTransferReconciliationTest {
         persistPair("a", "2026-09-02 10:00", "2026-09-02T07:00:00Z")
         persistPair("b", "2026-09-02 10:08", "2026-09-02T07:08:00Z")
 
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
 
         val stored = ftRepo.listAll()
         assertEquals(2, stored.size)
@@ -426,7 +426,7 @@ class IntraBankSelfTransferReconciliationTest {
         ownBothAccounts()
         persistParsed("sms-out", intraOut("2026-09-02 10:00"), Instant.parse("2026-09-02T07:00:00Z"))
         persistParsed("sms-in", intraIn("2026-09-02 10:01"), Instant.parse("2026-09-02T07:01:00Z"))
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
 
         reconciliation.reconcileAffectedRawSmsIds(listOf("sms-in"))
 
@@ -467,7 +467,7 @@ class IntraBankSelfTransferReconciliationTest {
         assertTrue(ftRepo.listAll().isEmpty())
         // Once ownership is answered, the kept decision posts the transfer.
         ownBothAccounts()
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         assertEquals(setOf("sms-out"), ftRepo.listRawSmsIds(ftRepo.listAll().single().id).toSet())
     }
 
@@ -477,8 +477,8 @@ class IntraBankSelfTransferReconciliationTest {
         persistPair("day2", "2026-09-02 10:00", "2026-09-02T07:00:00Z")
         persistPair("day9", "2026-09-09 10:00", "2026-09-09T07:00:00Z")
 
-        reconciliation.reconcileStoredEvents()
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
+        reconciliation.reconcileStoredEventsDetailed()
 
         val stored = ftRepo.listAll()
         assertEquals(2, stored.size)
@@ -491,7 +491,7 @@ class IntraBankSelfTransferReconciliationTest {
         persistPair("before", "2026-08-26 23:58", "2026-08-26T20:58:00Z")
         persistPair("after", "2026-08-27 00:04", "2026-08-26T21:04:00Z")
 
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
 
         val stored = ftRepo.listAll()
         assertEquals(2, stored.size)
@@ -505,18 +505,18 @@ class IntraBankSelfTransferReconciliationTest {
     fun lateIncomingLeg_healsOutgoingWithoutDuplicatingMoney() = runBlocking {
         ownBothAccounts()
         persistParsed("sms-late-out", intraOut("2026-09-04 11:15"), Instant.parse("2026-09-04T08:15:00Z"))
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         assertEquals(1, ftRepo.listAll().size)
 
         persistParsed("sms-late-in", intraIn("2026-09-04 11:15"), Instant.parse("2026-09-04T08:15:05Z"))
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
 
         val healed = ftRepo.listAll().single()
         assertEquals(FinancialTransactionType.SELF_TRANSFER, healed.type)
         assertEquals(Money.of("2000.00", Currency.SAR), healed.amount)
         assertEquals(setOf("sms-late-in", "sms-late-out"), ftRepo.listRawSmsIds(healed.id).toSet())
 
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         val again = ftRepo.listAll().single()
         assertEquals(healed.id, again.id)
         assertEquals(Money.of("2000.00", Currency.SAR), again.amount)
@@ -834,7 +834,7 @@ class IntraBankSelfTransferReconciliationTest {
             Instant.parse("2026-09-02T12:00:00Z"),
         )
 
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
 
         val stored = ftRepo.listAll()
         assertEquals(1, stored.count { it.type == FinancialTransactionType.SELF_TRANSFER })

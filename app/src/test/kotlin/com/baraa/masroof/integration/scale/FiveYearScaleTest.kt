@@ -57,7 +57,7 @@ class FiveYearScaleTest {
             // The world's varied statements, loans and commitments, then five years of everyday purchases.
             world.seedSyntheticHistory(DashboardLedgerWorld.SYNTHETIC_MONTHS)
             seedDailyPurchases(world, months)
-            assertTrue(world.db.rawSmsDao().count() >= 14_000)
+            assertTrue(world.db.rawSmsDao().listIdsByReceivedAt().size >= 14_000)
 
             val today = LocalDate.now(world.clock)
             val service = world.dashboardService()
@@ -71,7 +71,7 @@ class FiveYearScaleTest {
             val burst = (1..5).map { captured(world, "live-burst-$it", 20 + it) }
             val results = burst.map { id -> async(Dispatchers.IO) { processStored.process(id) } }.awaitAll()
 
-            println("scale: rows=${world.db.rawSmsDao().count()} dashboard=${dashboardMillis}ms live=${singleMillis}ms")
+            println("scale: rows=${world.db.rawSmsDao().listIdsByReceivedAt().size} dashboard=${dashboardMillis}ms live=${singleMillis}ms")
             assertTrue("dashboard took ${dashboardMillis}ms", dashboardMillis < DASHBOARD_LIMIT_MS)
             assertTrue("live SMS took ${singleMillis}ms", singleMillis < LIVE_LIMIT_MS)
             assertEquals(List(5) { true }, results.map { it is SmsIngestionResult.Parsed })

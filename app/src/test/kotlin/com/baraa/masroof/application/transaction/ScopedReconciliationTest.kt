@@ -198,7 +198,7 @@ class ScopedReconciliationTest {
             amount = "4445.67",
             details = ParsedEventDetails(occurredAtLocal = occurredAt),
         )
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, ftDelegate.listAll().single().type)
 
         confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3003"))
@@ -364,7 +364,7 @@ class ScopedReconciliationTest {
         val scoped = ftDelegate.findByRawSmsId("sms-neighbor")
         db.openHelper.writableDatabase.execSQL("DELETE FROM financial_transaction_raw_sms_link")
         db.openHelper.writableDatabase.execSQL("DELETE FROM financial_transaction")
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         // The neighbour is in the affected leg's scope, so the scoped pass gives it what a full pass gives it.
         assertEquals(ftDelegate.findByRawSmsId("sms-neighbor"), scoped)
     }
@@ -448,7 +448,7 @@ class ScopedReconciliationTest {
         confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
         loans.observe(LoanReference(Bank.BANK_ALJAZIRA, LoanType.PERSONAL), "sms-loan")
         persistPurchase("sms-other", "pe-other", Instant.parse("2024-01-01T00:00:00Z"))
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         persistTransfer(
             smsId = "sms-loan",
             eventId = "evt-loan",

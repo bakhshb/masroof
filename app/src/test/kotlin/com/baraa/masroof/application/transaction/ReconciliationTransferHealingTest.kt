@@ -54,7 +54,7 @@ class ReconciliationTransferHealingTest : ReconciliationTestFixture() {
                 network = BankNetworkType.INTRA_BANK,
             ),
         )
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         assertEquals(1, ftRepo.listAll().size)
         val tx = ftRepo.listAll().single()
         assertEquals(FinancialTransactionType.SELF_TRANSFER, tx.type)
@@ -98,7 +98,7 @@ class ReconciliationTransferHealingTest : ReconciliationTestFixture() {
             ),
         )
 
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
 
         val posted = ftRepo.listAll()
         assertEquals(2, posted.size)
@@ -141,7 +141,7 @@ class ReconciliationTransferHealingTest : ReconciliationTestFixture() {
                 network = BankNetworkType.INTRA_BANK,
             ),
         )
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
 
         val posted = ftRepo.listAll().single()
         val singleLegId = TransactionIdFactory.fromRawSmsIds(listOf("sms-heal-out"))
@@ -163,7 +163,7 @@ class ReconciliationTransferHealingTest : ReconciliationTestFixture() {
                 network = BankNetworkType.INTRA_BANK,
             ),
         )
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
 
         val healed = ftRepo.listAll().single()
         val pairId = TransactionIdFactory.fromRawSmsIds(listOf("sms-heal-in", "sms-heal-out"))
@@ -197,7 +197,7 @@ class ReconciliationTransferHealingTest : ReconciliationTestFixture() {
                 network = BankNetworkType.INTRA_BANK,
             ),
         )
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         val singleLegId = TransactionIdFactory.fromRawSmsIds(listOf("sms-tuple-out"))
         assertEquals(singleLegId, ftRepo.listAll().single().id)
 
@@ -214,7 +214,7 @@ class ReconciliationTransferHealingTest : ReconciliationTestFixture() {
                 network = BankNetworkType.INTER_BANK,
             ),
         )
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
 
         val posted = ftRepo.listAll()
         assertEquals(2, posted.size)
@@ -255,7 +255,7 @@ class ReconciliationTransferHealingTest : ReconciliationTestFixture() {
                 network = BankNetworkType.INTRA_BANK,
             ),
         )
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         val singleLegId = TransactionIdFactory.fromRawSmsIds(listOf("sms-amb-self-out"))
         assertEquals(singleLegId, ftRepo.listAll().single().id)
 
@@ -418,7 +418,7 @@ class ReconciliationTransferHealingTest : ReconciliationTestFixture() {
                 network = BankNetworkType.INTER_BANK,
             ),
         )
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, ftRepo.listAll().single().type)
 
         persistEvent(
@@ -447,7 +447,7 @@ class ReconciliationTransferHealingTest : ReconciliationTestFixture() {
                 network = BankNetworkType.INTER_BANK,
             ),
         )
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
 
         assertTrue(ftRepo.listAll().none { it.type == FinancialTransactionType.SELF_TRANSFER })
         val outgoing = ftRepo.findByRawSmsId("sms-amb-out")
@@ -471,7 +471,7 @@ class ReconciliationTransferHealingTest : ReconciliationTestFixture() {
                 counterparty = "TEST_BENEFICIARY",
             ),
         )
-        val summary = reconciliation.reconcileStoredEvents()
+        val summary = reconciliation.reconcileStoredEventsDetailed().summary
         assertEquals(1, ftRepo.listAll().size)
         assertEquals(0, summary.pendingMatch)
         val tx = ftRepo.listAll().single()
@@ -498,7 +498,7 @@ class ReconciliationTransferHealingTest : ReconciliationTestFixture() {
                 counterparty = "TEST_COMPANY",
             ),
         )
-        val summary = reconciliation.reconcileStoredEvents()
+        val summary = reconciliation.reconcileStoredEventsDetailed().summary
         assertEquals(0, summary.pendingMatch)
         val tx = ftRepo.listAll().single()
         assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_IN, tx.type)
@@ -533,7 +533,7 @@ class ReconciliationTransferHealingTest : ReconciliationTestFixture() {
         }
 
         seed()
-        reconciliation.reconcileStoredEvents()
+        reconciliation.reconcileStoredEventsDetailed()
         val storedPass = ftRepo.listAll()
         seed()
         reconciliation.reconcileAffectedRawSmsIds(rawRepo.listIdsByReceivedAt())

@@ -230,7 +230,7 @@ class DashboardLedgerWorld(
         listOf("7271", "5555", "2210", "8219", "6666", "3333").forEach {
             cards.setOwnership(CardReference(bank, it), OwnershipStatus.OWNED)
         }
-        cards.updateCardType(CardReference(bank, "7271"), CardType.CREDIT)
+        db.cardRegistryDao().updateCardType(bank.id, "7271", CardType.CREDIT.name)
         LoanType.entries.filter { it != LoanType.MORTGAGE }.forEach {
             loans.setOwnership(LoanReference(bank, it), OwnershipStatus.OWNED)
         }
