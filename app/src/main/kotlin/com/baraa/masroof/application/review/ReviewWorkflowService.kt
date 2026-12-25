@@ -40,6 +40,7 @@ import com.baraa.masroof.domain.repository.ManualReviewResolutionResult
 import com.baraa.masroof.domain.repository.RawSmsRepository
 import com.baraa.masroof.domain.repository.ReviewRepository
 import com.baraa.masroof.domain.repository.UserDecisionRepository
+import com.baraa.masroof.parsing.repository.ParsedEventRecord
 import com.baraa.masroof.parsing.repository.ParsedEventRepository
 import com.baraa.masroof.sms.time.InstantClock
 import java.time.Instant
@@ -322,9 +323,7 @@ class ReviewWorkflowService(
                 reviewId = review.id,
                 resolutionKind = ReviewResolutionKind.USER_EXTERNAL_TRANSFER,
                 resolvedAt = clock.now(),
-                validateBeforeWrite = {
-                    effectiveParsedEventProvider.findEffectiveByRawSmsId(review.rawSmsId) == record
-                },
+                validateBeforeWrite = { isCurrent(record) },
             ),
         ).also { result ->
             if (result is ReviewWorkflowResult.Success) {
@@ -446,6 +445,7 @@ class ReviewWorkflowService(
                 secondReviewId = inReview.id,
                 resolutionKind = ReviewResolutionKind.USER_SELF_TRANSFER_PAIR,
                 resolvedAt = clock.now(),
+                validateBeforeWrite = { isCurrent(outRecord) && isCurrent(inRecord) },
             ),
         ).also { result ->
             if (result is ReviewWorkflowResult.Success) {
@@ -582,9 +582,7 @@ class ReviewWorkflowService(
                 reviewId = review.id,
                 resolutionKind = ReviewResolutionKind.USER_FINANCIAL_TYPE,
                 resolvedAt = clock.now(),
-                validateBeforeWrite = {
-                    effectiveParsedEventProvider.findEffectiveByRawSmsId(review.rawSmsId) == record
-                },
+                validateBeforeWrite = { isCurrent(record) },
             ),
         ).also { result ->
             if (result is ReviewWorkflowResult.Success) {
@@ -596,6 +594,10 @@ class ReviewWorkflowService(
             }
         }
     }
+
+    /** The message still reads as it did when the user's choice was built from [record]. */
+    private suspend fun isCurrent(record: ParsedEventRecord): Boolean =
+        effectiveParsedEventProvider.findEffectiveByRawSmsId(record.event.rawSmsId) == record
 
     /** Same instant and zone as automatic reconciliation ([TransactionTiming]). */
     private fun resolvedTransactionTime(
