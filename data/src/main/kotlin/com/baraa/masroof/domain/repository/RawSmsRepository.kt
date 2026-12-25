@@ -42,7 +42,7 @@ interface RawSmsRepository {
 
     /**
      * Every stored RawSms id, oldest receipt first. Used by bulk reprocessing so
-     * evidence without a ParsedEvent (Unsupported / Invalid / failed) is retried.
+     * evidence without a ParsedEvent is retried.
      */
     suspend fun listIdsByReceivedAt(): List<String>
 
