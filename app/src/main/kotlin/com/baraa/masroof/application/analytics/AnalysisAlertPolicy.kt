@@ -4,8 +4,12 @@ import com.baraa.masroof.data.analytics.AnalysisAlertRow
 import com.baraa.masroof.data.analytics.AnalysisPreferencesRow
 
 internal object AnalysisAlertPolicy {
+    /** Payment reminders do not need trustworthy spending figures; mid-import, a paid due could still look unpaid. */
+    fun mayGoOut(kind: String, snapshot: AnalysisSnapshot): Boolean =
+        snapshot.quality.reasons.none { it == "IMPORT_PENDING" || it == "IMPORT_RUNNING" } &&
+            (kind == "DUE" || kind == "PAYMENT" || !snapshot.quality.blocked)
     fun eligibleForPhone(row: AnalysisAlertRow, snapshot: AnalysisSnapshot, prefs: AnalysisPreferencesRow, now: Long): Boolean =
-        prefs.phone && !snapshot.quality.blocked && !row.resolved && row.confirmed && !row.read && row.lastNotified == 0L &&
+        prefs.phone && mayGoOut(row.kind, snapshot) && !row.resolved && row.confirmed && !row.read && row.lastNotified == 0L &&
             row.snoozedUntil <= now && row.sourceHash == snapshot.sourceHash && now - snapshot.issuedAt in 0..(6 * 3600_000L) &&
             (row.kind != "BUDGET" || (prefs.enabledAt > 0 && now - prefs.enabledAt >= 7 * 24 * 3600_000L))
     fun evaluate(snapshot: AnalysisSnapshot, candidates: List<AnalysisCandidate>, previous: List<AnalysisAlertRow>,
@@ -20,18 +24,16 @@ internal object AnalysisAlertPolicy {
                 observedAt = now, confirmed = confirmed || (kind == "BUDGET" && continuous && now - old.firstSeen >= 6 * 3600_000L),
                 resolved = false, sourceHash = snapshot.sourceHash, evidenceId = evidence)
         }
-        if (!snapshot.quality.blocked) {
-            prefs.budget?.takeIf { prefs.budgetAlerts && snapshot.actual > it }?.let {
-                add("budget-actual:${snapshot.periodStart}:$it", "ACTUAL", "", snapshot.actual, true)
-            }
-            prefs.budget?.takeIf { prefs.budgetAlerts && (snapshot.budgetLower ?: snapshot.lower) != null && (snapshot.budgetLower ?: snapshot.lower)!! > it && snapshot.actual <= it }?.let {
-                add("budget:${snapshot.periodStart}:$it", "BUDGET", "", snapshot.total!!, false)
-            }
-            if (prefs.dueAlerts) snapshot.dues.filter { it.confirmed && it.day != null && it.day in today..(today + prefs.reminderDays) }
-                .forEach { add(it.alertId, "DUE", it.name, it.amount, true) }
-            if (prefs.paymentAlerts) candidates.filter { it.increased }.forEach {
-                add("payment:${it.key}:${it.sourceIds.last()}", "PAYMENT", it.name, it.latestAmount, true, it.sourceIds.last())
-            }
+        if (mayGoOut("ACTUAL", snapshot)) prefs.budget?.takeIf { prefs.budgetAlerts && snapshot.actual > it }?.let {
+            add("budget-actual:${snapshot.periodStart}:$it", "ACTUAL", "", snapshot.actual, true)
+        }
+        if (mayGoOut("BUDGET", snapshot)) prefs.budget?.takeIf { prefs.budgetAlerts && (snapshot.budgetLower ?: snapshot.lower) != null && (snapshot.budgetLower ?: snapshot.lower)!! > it && snapshot.actual <= it }?.let {
+            add("budget:${snapshot.periodStart}:$it", "BUDGET", "", snapshot.total!!, false)
+        }
+        if (prefs.dueAlerts && mayGoOut("DUE", snapshot)) snapshot.dues.filter { it.confirmed && it.day != null && it.day in today..(today + prefs.reminderDays) }
+            .forEach { add(it.alertId, "DUE", it.name, it.amount, true) }
+        if (prefs.paymentAlerts && mayGoOut("PAYMENT", snapshot)) candidates.filter { it.increased }.forEach {
+            add("payment:${it.key}:${it.sourceIds.last()}", "PAYMENT", it.name, it.latestAmount, true, it.sourceIds.last())
         }
         return current + previous.filter { old -> current.none { it.id == old.id } }.map { it.copy(resolved = true) }
     }
