@@ -26,6 +26,7 @@ import kotlinx.coroutines.withContext
 data class StatementReconciliationUiState(
     val busy: Boolean = false,
     val rejection: StatementRejection? = null,
+    val rejectionLine: Int? = null,
     val unreadable: Boolean = false,
     val hasReport: Boolean = false,
     val matchedCount: Int = 0,
@@ -72,6 +73,7 @@ fun statementReconciliationUiState(result: StatementImportResult): StatementReco
         is StatementImportResult.Rejected ->
             StatementReconciliationUiState(
                 rejection = result.reason,
+                rejectionLine = result.line,
                 unreadable = result.reason == StatementRejection.UNREADABLE,
             )
 

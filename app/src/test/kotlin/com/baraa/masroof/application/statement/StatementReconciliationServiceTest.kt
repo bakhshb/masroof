@@ -307,7 +307,21 @@ class StatementReconciliationServiceTest {
         assertRejected(ByteArrayInputStream(oversized), StatementRejection.OVERSIZED)
         assertRejected(statementFixture("truncated.csv").inputStream(), StatementRejection.TRUNCATED)
         assertRejected(statementFixture("unrecognized.csv").inputStream(), StatementRejection.UNRECOGNIZED)
-        assertRejected(statementFixture("duplicate_rows.csv").inputStream(), StatementRejection.DUPLICATE_ROW)
+        assertRejected(statementFixture("duplicate_rows.csv").inputStream(), StatementRejection.DUPLICATE_ROW, line = 6)
+    }
+
+    @Test
+    fun twoIdenticalRowsWithoutAReference_areComparedAndLeftUnsettled() = runBlocking {
+        val row = "BANK_ALJAZIRA,3001,2026-04-02,DEBIT,12.00,SAR,PARKING ANON"
+        val ledger = RecordingLedger(
+            listOf(posted("parking", FinancialTransactionType.EXPENSE, "12.00", local("2026-04-02T09:00:00"), StatementDirection.DEBIT)),
+        )
+        val report = compared(ledger, acceptedText(statementCsv(row, row)))
+        assertEquals(
+            listOf(StatementComparisonStatus.AMBIGUOUS, StatementComparisonStatus.AMBIGUOUS),
+            report.statementLines.map { it.status },
+        )
+        assertEquals(0, report.counts.matched)
     }
 
     @Test
@@ -449,20 +463,11 @@ class StatementReconciliationServiceTest {
         assertEquals(0, ledger.mutations)
     }
 
-    private suspend fun assertRejected(stream: ByteArrayInputStream, reason: StatementRejection) {
+    private suspend fun assertRejected(stream: java.io.InputStream, reason: StatementRejection, line: Int? = null) {
         val ledger = RecordingLedger(edgeLedger())
         val result = ImportStatementUseCase(parser, StatementReconciliationService(ledger))
             .import(stream, known, owned)
-        assertEquals(StatementImportResult.Rejected(reason), result)
-        assertEquals(0, ledger.mutations)
-        assertEquals(0, ledger.rangeReads)
-    }
-
-    private suspend fun assertRejected(stream: java.io.FileInputStream, reason: StatementRejection) {
-        val ledger = RecordingLedger(emptyList())
-        val result = ImportStatementUseCase(parser, StatementReconciliationService(ledger))
-            .import(stream, known, owned)
-        assertEquals(StatementImportResult.Rejected(reason), result)
+        assertEquals(StatementImportResult.Rejected(reason, line), result)
         assertEquals(0, ledger.mutations)
         assertEquals(0, ledger.rangeReads)
     }

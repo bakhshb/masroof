@@ -299,7 +299,10 @@ private fun rejectionText(state: StatementReconciliationUiState): String? {
         StatementRejection.UNRECOGNIZED -> stringResource(R.string.settings_statement_rejection_unrecognized)
         StatementRejection.AMBIGUOUS_HEADER -> stringResource(R.string.settings_statement_rejection_ambiguous)
         StatementRejection.UNSUPPORTED_SEPARATOR -> stringResource(R.string.settings_statement_rejection_separator)
-        StatementRejection.DUPLICATE_ROW -> stringResource(R.string.settings_statement_rejection_duplicate)
+        StatementRejection.DUPLICATE_ROW -> stringResource(
+            R.string.settings_statement_rejection_duplicate,
+            state.rejectionLine.toString(),
+        )
         StatementRejection.OUT_OF_RANGE -> stringResource(R.string.settings_statement_rejection_range)
         StatementRejection.UNKNOWN_BANK -> stringResource(R.string.settings_statement_rejection_bank)
         StatementRejection.FORMULA -> stringResource(R.string.settings_statement_rejection_formula)

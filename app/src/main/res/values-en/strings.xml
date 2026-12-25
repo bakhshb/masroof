@@ -136,7 +136,7 @@
     <string name="settings_statement_rejection_unrecognized">The file was not recognized</string>
     <string name="settings_statement_rejection_ambiguous">The header is missing or ambiguous</string>
     <string name="settings_statement_rejection_separator">The column separator is not supported</string>
-    <string name="settings_statement_rejection_duplicate">The file contains duplicate rows</string>
+    <string name="settings_statement_rejection_duplicate">Line %1$s of the file repeats an earlier row with the same reference</string>
     <string name="settings_statement_rejection_range">A value is out of range</string>
     <string name="settings_statement_rejection_bank">The bank id is unknown</string>
     <string name="settings_statement_rejection_formula">The file contains a spreadsheet formula, which is not run</string>

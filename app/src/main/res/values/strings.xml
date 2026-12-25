@@ -141,7 +141,7 @@
     <string name="settings_statement_rejection_unrecognized">تعذر التعرف على الملف</string>
     <string name="settings_statement_rejection_ambiguous">ترويسة الملف ناقصة أو غير واضحة</string>
     <string name="settings_statement_rejection_separator">فاصل الأعمدة غير مدعوم</string>
-    <string name="settings_statement_rejection_duplicate">الملف فيه صفوف مكررة</string>
+    <string name="settings_statement_rejection_duplicate">السطر %1$s في الملف مكرر بنفس رقم المرجع</string>
     <string name="settings_statement_rejection_range">قيمة خارج النطاق المسموح</string>
     <string name="settings_statement_rejection_bank">معرف بنك غير معروف</string>
     <string name="settings_statement_rejection_formula">الملف يحتوي صيغة جدول ولا ينفذ</string>
