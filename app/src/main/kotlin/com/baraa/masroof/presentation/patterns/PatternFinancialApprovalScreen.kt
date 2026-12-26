@@ -24,7 +24,7 @@ import kotlinx.coroutines.launch
 
 /** One page: imported example, confirmed account, explicit reference meaning, then approval. */
 @Composable
-internal fun PatternFinancialApprovalScreen(workflow: MessagePatternsWorkflow, generation: Long, pattern: PatternDefinitionView,
+internal fun PatternFinancialApprovalScreen(workflow: MessagePatternsWorkflow, generation: Long, pattern: PatternDefinitionView, waitingMessages: Int,
     initialBody: String, readOnlyBody: Boolean, onSaved: (PatternCatalog) -> Unit, onBack: () -> Unit) {
     var accounts by remember { mutableStateOf(emptyList<PatternAccountOption>()) }
     var cards by remember { mutableStateOf(emptyList<PatternAccountOption>()) }
@@ -105,6 +105,7 @@ internal fun PatternFinancialApprovalScreen(workflow: MessagePatternsWorkflow, g
                 Text(stringResource(R.string.pattern_financial_blocked), color = MaterialTheme.colorScheme.error)
                 MasroofOutlinedButton({ work { loadOptions() } }) { Text(stringResource(R.string.dashboard_retry)) }
             }
+            if (waitingMessages > 0) MasroofHintBox(stringResource(R.string.pattern_approval_matching_preview, waitingMessages))
             PatternApprovalMessage(examples, exampleIndex, body, readOnlyBody, !busy && !loading,
                 onSelect = { index -> exampleId = examples[index].reviewId },
                 onManual = { exampleId = null; typedBody = "" },

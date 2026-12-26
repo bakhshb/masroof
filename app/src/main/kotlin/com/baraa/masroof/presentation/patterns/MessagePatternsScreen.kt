@@ -95,6 +95,9 @@ fun MessagePatternsScreen(workflow: MessagePatternsWorkflow, initialBankId: Stri
     // Looked up once per edit (and when the catalog first loads after a restore), so a later reload that no longer
     // lists the pattern cannot quietly turn the edit into a new copy; saving then fails visibly instead.
     val editingPattern = remember(editingPatternId, bank?.bankId) { editingPatternId?.let { id -> bank?.currentPatterns?.singleOrNull { it.id == id } } }
+    // Waiting messages only an approval would read; those the pattern already reads have their own process action.
+    val awaitingApproval = if (pattern == null || !workflow.canApprove) 0
+        else pending?.let { it.approvableCount(pattern.id) - if (pattern.canApply) it.matchingCount(pattern.id) else 0 } ?: 0
     fun applyPending(generation: Long, reviewId: String? = null, patternId: String? = null) = work {
         val bankId = requireNotNull(bank).bankId
         pending = null
@@ -131,7 +134,7 @@ fun MessagePatternsScreen(workflow: MessagePatternsWorkflow, initialBankId: Stri
         return
     }
     if (pattern != null && approving) {
-        PatternFinancialApprovalScreen(workflow, requireNotNull(snapshot).generation, pattern,
+        PatternFinancialApprovalScreen(workflow, requireNotNull(snapshot).generation, pattern, awaitingApproval,
             source?.body ?: savedBody, source != null || savedBody.isNotBlank(),
             onSaved = { saved ->
                 snapshot = saved; approving = false; savedTeaching = false; savedApproval = true; applied = null
@@ -241,15 +244,13 @@ fun MessagePatternsScreen(workflow: MessagePatternsWorkflow, initialBankId: Stri
                         } } },
                         onDelete = { confirmingDelete = true },
                         onHistory = { history = true })
-                    if (!pattern.canApply && workflow.canApprove) pending?.let { report ->
-                        val count = report.matchingCount(pattern.id)
-                        if (count > 0) MasroofHintBox(stringResource(R.string.pattern_approval_matching_preview, count))
-                    }
+                    if (awaitingApproval > 0) MasroofHintBox(stringResource(R.string.pattern_approval_matching_preview, awaitingApproval))
                     if (source?.reviewId != null && pattern.canApply && workflow.canApplyPending) {
                         MasroofButton(onClick = { applyPending(configuration.generation, source.reviewId, pattern.id) },
                             enabled = !busy, modifier = Modifier.fillMaxWidth().testTag("pattern-apply-current")) { Text(stringResource(R.string.teaching_apply_current)) }
                         applied?.let { PatternApplyResult(it, singleMessage = true) }
-                    } else if (pattern.canApply && workflow.canApplyPending) {
+                    } else if (pattern.canApply && workflow.canApplyPending &&
+                        (awaitingApproval == 0 || (pending?.matchingCount(pattern.id) ?: 0) > 0)) {
                         MasroofCard {
                             val report = pending
                             if (report == null) CircularProgressIndicator()

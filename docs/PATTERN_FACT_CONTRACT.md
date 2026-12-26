@@ -88,7 +88,9 @@ check. Existing protection of already linked manual decisions remains in force.
   then creates a revision. Save does not reparse or resolve a review. Back discards
   the approval draft; review-source text remains read-only.
 - Approval uses one page with up to ten uniquely matching, unprotected imported
-  examples from the existing bounded pending scope. The user explicitly chooses
+  examples from the existing bounded pending scope. For a built-in rule these are also the
+  messages that only lack the link this approval gives (`LINK_NEEDED`), and the page shows how many
+  wait; one that is incomplete for another reason is not counted, and none is processed before approval. The user explicitly chooses
   whether SMS references identify their own account or only the counterparty;
   the latter binds the selected confirmed account as a pattern constant. Inline
   validation is read-only. Save makes approval visible and exposes separate,

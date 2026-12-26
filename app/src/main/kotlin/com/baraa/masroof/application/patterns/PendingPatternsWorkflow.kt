@@ -30,9 +30,15 @@ import com.baraa.masroof.finance.value.BankId
 
 /** [LINK_NEEDED]: a built-in pattern reads everything except the account or card its approval links. Never processed as it is. */
 enum class PendingPatternStatus { MATCHED, NO_MATCH, PATTERN_CONFLICT, BANK_CONFLICT, INCOMPLETE, LINK_NEEDED }
-data class PendingPatternRow(val reviewId: String, val status: PendingPatternStatus, val matches: List<PatternMatch>)
+data class PendingPatternRow(val reviewId: String, val status: PendingPatternStatus, val matches: List<PatternMatch>) {
+    /** Approving [patternId] reads this message: it matches already, or only its link is missing. */
+    fun awaits(patternId: String) = (status == PendingPatternStatus.MATCHED || status == PendingPatternStatus.LINK_NEEDED) &&
+        matches.single().patternId == patternId
+}
 data class PendingPatternReport(val generation: Long, val bankId: String, val rows: List<PendingPatternRow>, val limited: Boolean,
     val requiredReviewCount: Int = rows.size) {
+    /** Waiting messages [patternId] would read once it is approved with an account or card. */
+    fun approvableCount(patternId: String) = rows.count { it.awaits(patternId) }
     fun matchingCount(patternId: String) = rows.count { it.status == PendingPatternStatus.MATCHED && it.matches.single().patternId == patternId }
     /** Patterns that overlap another pattern on at least one pending message. */
     val conflictingPatternIds: Set<String> get() =
@@ -62,9 +68,7 @@ class PendingPatternsWorkflow(
     suspend fun approvalExamples(bankId: String, generation: Long, patternId: String): List<PatternApprovalExample> = withContext(Dispatchers.IO) {
         accessGate.withAccess {
             // Patterns may be approved while off; read this one as on so its examples can be found.
-            val eligible = preview(bankId, generation, forceEnabledPatternId = patternId).rows.filter {
-                it.status == PendingPatternStatus.MATCHED && it.matches.single().patternId == patternId
-            }.take(10)
+            val eligible = preview(bankId, generation, forceEnabledPatternId = patternId).rows.filter { it.awaits(patternId) }.take(10)
             val reviewRows = eligible.mapNotNull { row -> reviews.getById(row.reviewId)?.let { row to it } }
             val raw = rawMessages.getByIds(reviewRows.map { it.second.rawSmsId }).associateBy { it.id }
             reviewRows.mapNotNull { (row, review) -> raw[review.rawSmsId]?.let {
