@@ -181,7 +181,7 @@ class HistoricalMerchantRateCorrectionWorkflowTest {
                 type = FinancialTransactionType.EXPENSE,
                 amount = Money.of("10.00", Currency.USD),
                 occurredAt = at,
-                sourceContainerId = "card:BANK_ALJAZIRA:7271",
+                sourceContainerId = "card:BANK_ALJAZIRA:7384",
                 destinationContainerId = null,
                 merchant = "TEST_FX_SHOP",
                 counterparty = null,

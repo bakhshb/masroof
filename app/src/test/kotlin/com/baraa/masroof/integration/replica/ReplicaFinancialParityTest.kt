@@ -40,7 +40,7 @@ class ReplicaFinancialParityTest {
         try {
             for (c in listOf(reference,actual)) {
                 // Existing confirmed ownership, including the same suffix in a different bank.
-                for (suffix in listOf("3001","3002","5001")) c.review.onboardingOwnershipWorkflow.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA,suffix))
+                for (suffix in listOf("3401","3402","5107")) c.review.onboardingOwnershipWorkflow.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA,suffix))
                 c.review.onboardingOwnershipWorkflow.markAccountExternal(AccountReference(Bank.BANK_ALJAZIRA,"5002"))
                 val result = c.sms.historicalSmsScanner.scan(Instant.EPOCH)
                 assertEquals(result.toString(),0,result.failed)
@@ -52,7 +52,7 @@ class ReplicaFinancialParityTest {
             val referenceRows = reference.storage.financialTransactionRepository.listAll().sortedBy { it.id }
             // Reviewed engine improvement: explicit external bank identity, never local suffix ownership.
             val external = rows.single { it.amount.amount.toPlainString() == "64.00" }
-            assertEquals("account:BANK_D360:5001", external.destinationContainerId)
+            assertEquals("account:BANK_D360:5107", external.destinationContainerId)
             assertEquals(referenceRows, rows)
             val expectedTypes = mapOf("61.00" to FinancialTransactionType.EXTERNAL_TRANSFER_OUT,"62.00" to FinancialTransactionType.EXTERNAL_TRANSFER_IN,
                 "63.00" to FinancialTransactionType.SELF_TRANSFER,"64.00" to FinancialTransactionType.EXTERNAL_TRANSFER_OUT)

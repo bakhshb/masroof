@@ -370,15 +370,15 @@ class CommitmentsOverviewBuilderTest {
 
     @Test
     fun cardsAndCommitments_agreeOnPaidAndUnpaidFacilityDues() {
-        val paidFacility = creditFacility(due = Money.of("500.00", Currency.SAR), last4 = "7271")
+        val paidFacility = creditFacility(due = Money.of("500.00", Currency.SAR), last4 = "7384")
         val unpaidFacility = creditFacility(due = Money.of("300.00", Currency.SAR), last4 = "1234")
         val payment = tx(
-            id = "payment-7271",
+            id = "payment-7384",
             merchant = "Card payment",
             amount = "500",
             occurredAt = FinancialPeriodPolicy.toInclusiveStartInstant(period.startDate, zone).plusSeconds(60),
             type = FinancialTransactionType.CREDIT_CARD_PAYMENT,
-            dest = "card:${Bank.BANK_ALJAZIRA.id}:7271",
+            dest = "card:${Bank.BANK_ALJAZIRA.id}:7384",
         )
         val facilities = CreditFacilitiesOverview(listOf(paidFacility, unpaidFacility), emptyList(), Currency.SAR)
 
@@ -855,14 +855,14 @@ class CommitmentsOverviewBuilderTest {
         val septemberPayment = tx(
             id = "chatgpt-september",
             merchant = "Google ChatGPT",
-            amount = "267.93",
+            amount = "259.47",
             occurredAt = Instant.parse("2026-09-29T18:21:00Z"),
         )
         val octoberPayment = tx(
             id = "chatgpt-october",
             merchant = "Google ChatGPT",
-            amount = "429.99",
-            occurredAt = Instant.parse("2026-10-21T18:21:00Z"),
+            amount = "414.99",
+            occurredAt = Instant.parse("2026-10-21T18:36:00Z"),
         )
         val beforePeriod = septemberPayment.copy(
             id = "before-period",
@@ -894,7 +894,7 @@ class CommitmentsOverviewBuilderTest {
             overview.rows.map { it.expectedDate },
         )
         assertTrue(overview.rows.all { it.status == CommitmentPaymentStatus.PAID })
-        assertEquals(Money.of("697.92", Currency.SAR), overview.total)
+        assertEquals(Money.of("674.46", Currency.SAR), overview.total)
         assertEquals(overview.total, overview.paid)
         assertEquals(Money.zero(Currency.SAR), overview.remaining)
     }
@@ -1028,9 +1028,9 @@ class CommitmentsOverviewBuilderTest {
             CommitmentDashboardRow(name, CommitmentDashboardSource.USER, name, Money.of("10.00", Currency.SAR),
                 date?.let(LocalDate::parse), status)
         // The phone showed this name order: a card due 7 Nov first, electricity due tomorrow near the bottom.
-        val rows = listOf(row("7271", "2026-11-07", CommitmentPaymentStatus.PAID), row("ChatGPT", "2026-11-21"),
+        val rows = listOf(row("7384", "2026-11-07", CommitmentPaymentStatus.PAID), row("ChatGPT", "2026-11-21"),
             row("Personal loan", null), row("SEC", "2026-11-05"), row("YouTube", "2026-11-06"))
-        assertEquals(listOf("SEC", "YouTube", "ChatGPT", "Personal loan", "7271"), rows.sortedWith(DISPLAY_ORDER).map { it.displayName })
+        assertEquals(listOf("SEC", "YouTube", "ChatGPT", "Personal loan", "7384"), rows.sortedWith(DISPLAY_ORDER).map { it.displayName })
         val today = LocalDate.parse("2026-11-04")
         assertEquals(listOf(1L, 2L, 17L, null), listOf(rows[3], rows[4], rows[1], rows[2]).map { it.daysUntil(today) })
         assertEquals(-3L, row("Late", "2026-11-01").daysUntil(today))

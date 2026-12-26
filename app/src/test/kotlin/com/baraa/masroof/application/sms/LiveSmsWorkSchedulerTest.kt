@@ -144,7 +144,7 @@ class LiveSmsWorkSchedulerTest {
     fun startupSweep_schedulesOnlyEvidenceAwaitingProcessing() = runBlocking {
         val processed = LiveSmsProcessingHarness.liveSms()
         val orphan = LiveSmsProcessingHarness.liveSms(
-            body = PURCHASE_BODY.replace("51.99", "12.00"),
+            body = PURCHASE_BODY.replace("46.85", "12.00"),
             at = "2026-08-03T15:00:00Z",
         )
         harness.intake(scheduler).ingest(processed)

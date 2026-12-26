@@ -1,19 +1,19 @@
 {
   "id": "purchase_online_ar_001",
   "sender": "AlJazira",
-  "body": "شراء عبر الانترنت\nبطاقة: 7271\nلدى: Keeta\nبمبلغ: 51.99 SAR\nفي: 14:32 03-08-2026\nالرصيد المتاح: SAR 17230.03",
+  "body": "شراء عبر الانترنت\nبطاقة: 7384\nلدى: Keeta\nبمبلغ: 46.85 SAR\nفي: 14:47 03-08-2026\nالرصيد المتاح: SAR 16482.57",
   "expected": {
     "bank": "BANK_ALJAZIRA",
     "messageFamily": "PURCHASE",
     "direction": "OUTGOING",
-    "amount": "51.99",
+    "amount": "46.85",
     "currency": "SAR",
     "purchaseChannel": "ONLINE",
-    "cardLast4": "7271",
+    "cardLast4": "7384",
     "merchant": "Keeta",
-    "occurredAt": "2026-08-03T14:32:00",
+    "occurredAt": "2026-08-03T14:47:00",
     "parseStatus": "SUCCESS",
-    "availableBalance": "17230.03",
+    "availableBalance": "16482.57",
     "cardSmsChannel": "CREDIT"
   },
   "notes": "Canonical card-before-amount / balance-after regression shape."

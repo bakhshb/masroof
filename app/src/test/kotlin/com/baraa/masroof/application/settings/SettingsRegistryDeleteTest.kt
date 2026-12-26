@@ -39,8 +39,8 @@ class SettingsRegistryDeleteTest {
 
     @Test fun instrumentsWithPostedTransactionsAreBlockedAndKept() = runBlocking {
         world.importFixtureCorpus()
-        val targets = listOf(RegistryDeleteTarget.Account(AccountReference(bank, "3001")),
-            RegistryDeleteTarget.Card(CardReference(bank, "7271"))) +
+        val targets = listOf(RegistryDeleteTarget.Account(AccountReference(bank, "3401")),
+            RegistryDeleteTarget.Card(CardReference(bank, "7384"))) +
             world.loans.listAll().map { RegistryDeleteTarget.Loan(com.baraa.masroof.domain.model.LoanReference(it.bank, it.loanType)) }
         targets.forEach { target ->
             val preview = workflow.deletionPreview(target)
@@ -55,8 +55,8 @@ class SettingsRegistryDeleteTest {
         val evidenceOnly = workflow.deletionPreview(RegistryDeleteTarget.Card(CardReference(bank, "2210")))
         assertEquals(DeleteBlocker.LINKED_TRANSACTIONS, evidenceOnly.blocker)
         assertEquals(1, evidenceOnly.linkedCount)
-        assertNotNull(world.accounts.get(AccountReference(bank, "3001")))
-        assertNotNull(world.cards.get(CardReference(bank, "7271")))
+        assertNotNull(world.accounts.get(AccountReference(bank, "3401")))
+        assertNotNull(world.cards.get(CardReference(bank, "7384")))
     }
 
     @Test fun anUnusedAccountIsDeletedUnlessACardOrPatternStillUsesIt() = runBlocking {

@@ -43,6 +43,8 @@ internal object NoOpProcessingRetryRepository : ProcessingRetryRepository {
     override suspend fun markRequired(rawSmsId: String, createdAt: Instant, mode: ProcessingRetryMode) = Unit
     override suspend fun markRequired(rawSmsIds: List<String>, createdAt: Instant, mode: ProcessingRetryMode) = Unit
     override suspend fun clear(rawSmsIds: List<String>) = Unit
+    override suspend fun marks(rawSmsIds: List<String>): Map<String, Instant> = emptyMap()
+    override suspend fun clear(marks: Map<String, Instant>) = Unit
 }
 
 /** Runs the write and keeps no decision row, so every SMS reads as undecided. */

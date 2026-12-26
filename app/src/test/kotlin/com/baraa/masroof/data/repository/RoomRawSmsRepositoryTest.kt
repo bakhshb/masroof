@@ -84,7 +84,7 @@ class RoomRawSmsRepositoryTest {
 
     @Test
     fun insertIfAbsent_twoProviderIds_sameInstantAndBody_bothPersist() = runBlocking {
-        val at = "2026-08-03T14:32:00.000Z"
+        val at = "2026-08-03T14:47:00.000Z"
         val body = "identical-notice"
         val first = evidence("android-sms:10", at, deviceMessageId = "10", body = body)
         val second = evidence("android-sms:11", at, deviceMessageId = "11", body = body)
@@ -103,7 +103,7 @@ class RoomRawSmsRepositoryTest {
 
     @Test
     fun insertIfAbsent_sameInstantLiveAndInbox_collapsesToTheFirstRow() = runBlocking {
-        val at = "2026-08-03T14:32:00.000Z"
+        val at = "2026-08-03T14:47:00.000Z"
         val body = "identical-notice"
         val live = evidence("android-sms-live:1", at, deviceMessageId = null, body = body)
         val inbox = evidence("android-sms:42", at, deviceMessageId = "42", body = body)
@@ -116,7 +116,7 @@ class RoomRawSmsRepositoryTest {
 
     @Test
     fun insertIfAbsent_sameInstantInboxThenLive_collapsesToTheInboxRow() = runBlocking {
-        val at = "2026-08-03T14:32:00.000Z"
+        val at = "2026-08-03T14:47:00.000Z"
         val body = "identical-notice"
         val inbox = evidence("android-sms:42", at, deviceMessageId = "42", body = body)
         val live = evidence("android-sms-live:1", at, deviceMessageId = null, body = body)

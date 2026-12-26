@@ -54,7 +54,7 @@ Keep the existing modules. Organize by responsibility; a filename containing
 | `bank-engine: engine.bank.patterns` | Immutable definitions, compilation, matching, extracted facts and provenance |
 | `bank-engine: engine.bank.interpretation` | Shared role, text, money, date and safety primitives |
 | `app: bank` | Bank routing/detection and mapping engine output into validated parser drafts |
-| `app: application.patterns` | Teaching, revisions, financial approval, pending preview/application and display models |
+| `app: application.patterns` | Pattern catalog, revisions, financial approval, pending preview/application and display models |
 | `app: application.interpretation` | Configured adapter snapshots, family assistance and automatic-write eligibility |
 | `app: application.ingestion` | Durable processing, protected evidence and retry/resume orchestration |
 | `app: data.patterns` | Strict JSON codecs, immutable revision persistence in the `pattern_configuration` row |
@@ -83,7 +83,7 @@ dates, other text slots and numeric account slots remain required.
 Settings groups bank operations under **Banks**. Configured banks remain visible
 before any account is discovered. Names and senders come from the existing pattern
 catalog; edits preserve bank-qualified identities and immutable pattern revisions.
-A bank page owns accounts, cards, loans, teaching, SMS import and CSV comparison.
+A bank page owns accounts, cards, loans, message patterns, SMS import and CSV comparison.
 Backup/restore and stored-data maintenance remain separate; correction insights
 remain app-wide. Legacy navigation keys remain readable.
 
@@ -92,7 +92,7 @@ picker, manual registry sheets and card setup as Settings. It requires an explic
 bank selection and calls the same `BankSmsImportWorkflow`; onboarding does not run a
 second discovery/reconciliation pass after the batch. Ownership review is scoped
 to selected banks, and owned cards need a configured type before setup completes.
-Unconfigured bank patterns remain visible and can be taught/approved after setup.
+Unconfigured bank patterns remain visible and can be approved after setup.
 The optional `bank_setup_draft` preference preserves bank identities and both dates
 across restarts and backup/restore rollback. Existing preference names and completed
 setups remain compatible; they add nothing to the financial schema.
@@ -117,19 +117,37 @@ and the configuration generation before saving. A built-in role rule keeps its f
 readings; approval may only add an owned account link (or a card link for purchases, refunds
 and card payments). A link fills only a role the message leaves empty, never replaces a value
 the message names, and never funds a purchase, refund or card-named movement from an account.
-Editing a built-in teaches a new pattern and turns the built-in off once the replacement is approved. The financial schema and the existing
+A built-in template that ships its purchase contract and names no card (Barq's marketplace purchase) is
+paid by the wallet itself: it takes the wallet's one confirmed account like the other wallet built-ins. Until
+then it shows as waiting for approval, and its waiting messages are offered the link.
+The financial schema and the existing
 ingestion, validation and posting guards are unchanged.
 
 The bank catalog groups definitions by operation and opens each bank-qualified
-pattern separately. Teaching collects the
-message type, explicit field selections and a reviewed preview; saving that preview
-does not post a transaction. Explanations use the shared contextual guidance control.
-From review, the original sender/body remain read-only and the review id stays in
-memory. Explicit **Apply to this message** scopes the existing pending workflow to
-that review, retaining its bank, correction, ownership and posted-evidence guards.
-Returning reloads review facts without reconciliation. Type correction remains a
-type-only draft applied on Save; recorded transactions retain their existing
-reclassification path and preselected current type.
+pattern separately. A user cannot teach, copy or edit a pattern: a new message format is
+added to the bundled patterns. Patterns taught in earlier versions stay in the stored
+configuration and in backups, and keep reading messages; they can be approved, switched on
+or off, restored to an earlier revision and deleted. Approving one, switching it
+on or restoring it is refused while another active approved pattern of the bank reads the same message
+(`requireNoOverlap`). A message no pattern reads stays in
+review, where the user corrects its values or type or marks it as not financial.
+Type correction is a type-only draft applied on Save; recorded transactions retain their
+existing reclassification path and preselected current type.
+
+An external transfer's detail offers «هذا حسابي» for its other account when that account is at a bank
+the app does not read, or was never confirmed (`CounterpartyAccountWorkflow.candidate`): a known bank
+and last four digits, not yet his, and a transfer the ledger would move. The ledger's own rule says so
+(`LedgerProjector.decidingAccount`: one message, no decision of the user's on it, his own account on this
+side, the stored amount, allowed to post by itself), and a projection with the account marked his must
+replace the row, which an ambiguous pair does not, with evidence the write guard still accepts (a pattern switched off does not). After a confirmation naming the bank and the four digits it marks the account
+OWNED and runs `ReviewWorkflowService.reconcileOwnershipChange`, the path Settings and pattern approval use, so his stored
+and later transfers with it become self-transfers ("Re-marked other account" below) and his decided
+rows stay. Stopping to follow the account in Settings turns them back; a pair of two messages stays
+one. The mark is saved in one
+transaction with the raw SMS ids it affects ("Processing retry" below): a failure before that changes nothing
+and keeps the button, and a pass that stops later is finished by recovery. Bank names on every screen come from
+`PatternCatalog.bankNames`: a read bank's display name, else its first alias with Arabic letters in the
+transfer patterns, else its first alias.
 
 A waiting message whose values were misread is corrected from its review detail
 (`ReviewCorrectionSheet`): the amount in the message's own currency (riyals when none was
@@ -139,31 +157,25 @@ gate, a merchant alone does not, and the notice says whether the message posted 
 The sheet is not offered for ignored, informational or never parsed messages, nor for posted
 transactions.
 
+A transfer is offered as external only when `ReviewWorkflowService.resolveTransferAsExternal` would record it:
+the detail and the write share one check of the owned side, and the write checks again. A message that one of the
+bank's patterns would read once the user approves it with an account or card offers that approval page, opened on that message, instead
+(`PendingPatternsWorkflow.reviewState`); Back returns to the message and reloads it. A message two active patterns
+of the bank read says so instead of being called unknown.
+
 A match is never posting authority. The mapper/finalizer validates facts;
 application guards check the current fingerprint, revision, ownership and human
 decisions inside the financial transaction before existing financial policies run.
 Protected evidence resumes without parsing again. Approval and pending application
 are separate actions and reuse existing ownership/intake/reconciliation services.
 
-Financial pattern editing reuses teaching with the same bank-qualified pattern id
-and a new immutable revision. Matching example spans prefill the editor, including
-ignored variable slots. Unselected money, date and number candidates become ignored
-slots automatically when the template compiler accepts them; otherwise the preview
-lists them as fixed text. Financial approval switches the pattern on. Saving an edit clears financial approval and retains the enabled
-state; leaving the editor discards the draft. Supported teaching operation types
-use this editor; other built-in families retain their existing enable/revision controls.
-
-Teaching keeps one short question and one primary answer/action fixed while the
-message content scrolls. The app-bar Back action returns to the previous field,
-retaining draft selections; optional fields have a secondary skip action. A
-read-only preview shortcut stays in the app bar once the amount is bound. Wide
-layouts use a bounded form with message and value columns; geometry lives in
-`MasroofTeachingTokens`. Example testing and revision history use separate pages.
+Pattern details show one page at a time; example testing is part of financial approval, and
+revision history uses its own page.
 Pattern details separate message fields from financial approval using the shared
 settings navigation cards. The full message template is always expanded and uses
 localized field labels; the catalog eye action opens the same read-only template
 in `MasroofBottomSheet` without editing or writing a revision. Returning from a
-review-sourced pattern uses the app-bar Back action, including after approval or
+pattern opened from review uses the app-bar Back action, including after approval or
 application. Deletion has its own full-width bordered button; the enabled-state
 and exact-name confirmation guards remain enforced. Account-creation drafts cancel
 without changing the prior selection.
@@ -256,13 +268,15 @@ Keep rule (owner, gate 3.2, 2026-11-12). A stored row is carried into the projec
 1. any of its raw SMS is protected: a correction closure (`ReviewCorrectionClosure`), kept verbatim because the old pass never re-opened, paired, healed or released a protected row (a kept single-leg self-transfer still counts as a pending counterpart, so an intra-bank counterpart near it stays a pending match, as before, and an inter-bank one is posted on its own, as before); or an outcome as its latest decision: a posting outcome (`EXTERNAL_TRANSFER`, `FINANCIAL_TYPE`, `RECLASSIFY`, `RESTORE`, `SELF_TRANSFER_PAIR`), with or without posting columns, where the stored row wins over the decision's own columns; or a not-financial outcome (`NON_FINANCIAL`, `IGNORE`, `RESTORE_REVERTED`), which settles the SMS and derives nothing for it but keeps a row that still links it, as the old pass skipped such an SMS and only the decision's own writer deletes the row (owner, 2026-11-12: no existing row vanishes through the switch). These rows are saved first, before any decided posting, so a posting from another SMS's decision that names one of their SMS conflicts and is retried; their SMS never join the external-pair upgrade; or
 2. it links two raw SMS (a pair) and none is protected. It is settled as that pair before any leg is assembled, so its legs never re-enter the matching pool (the old pass left linked legs alone; only its upgrade passes touched posted single legs). It takes today's detail (zone, time, containers, counterparty, id) when its legs alone re-derive exactly it with the same type and amount, else stays verbatim. A transfer split by a daily limit therefore keeps its stored pair [a1,b]: a later out-leg a2 is posted on its own as a single-leg self-transfer, as the old pass posted it (b was linked), and a2 joins its own in-leg b2 by the single-leg upgrade when the two match (an inter-bank pair needs a shared reference to match; without one both stay single, as before); or
 3. it links three or more raw SMS (several messages about one movement, or an old wrong merge): it is settled as stored before any leg is assembled, except the old stale-link release, decided per raw SMS as the old pass decided it: an unprotected transfer leg of a stored `SELF_TRANSFER` whose effective time differs from the row's time (by more than the match window while the row still links two parsed events) leaves the row, leg by leg in event order, and is an unlinked leg again, open to assembly and to the upgrade. A row the release leaves with one leg is a posted single-leg self-transfer the upgrade may join, as before; or
-4. for a row of one raw SMS (or none), run last, the one place a stored row may be replaced. While legs are assembled, a leg its own stored row links and that would wait for a counterpart stays out of the matching pool with that row, as the old pass left a linked leg alone; only the upgrade may join it. The row is replaced only by (a) exactly one derived row on the same raw SMS set with the same type and amount (the old pass's fee→financing heal, stored `FEE`, derived `LOAN_REPAYMENT`, excepted), or (b) a derived self-transfer pair joining a stored external transfer or single-leg self-transfer leg with its counterpart where the posted-leg upgrade joins them: mutually unique, owned at both ends, among posted external or single-leg legs and unlinked eligible, unprotected legs, or (c) it is dropped as a lone, unprotected informational row (below), or (d) a card top-up joins it: a stored `EXPENSE` of the purchase or `EXTERNAL_TRANSFER_IN` of the top-up, one raw SMS each (owner, 2026-12-07; "Card top-ups" below). Otherwise it stays verbatim and the derived rows on its raw SMS are dropped; a raw SMS of theirs that no row links any more is assembled alone again (the old lone-owned-leg step, against the legs still open), else it is a pending match. A row that links no raw SMS stays byte for byte (it takes no exchange-rate pair from another such row) unless a derived row took its id. A kept row's SMS are removed from the retry ids. `LedgerProjectorPropertyTest.everyStoredRowIsKeptVerbatimOrReplacedByAnAllowedRule` checks this on random corpora.
+4. for a row of one raw SMS (or none), run last, the one place a stored row may be replaced. While legs are assembled, a leg its own stored row links and that would wait for a counterpart stays out of the matching pool with that row, as the old pass left a linked leg alone; only the upgrade may join it. The row is replaced only by (a) exactly one derived row on the same raw SMS set with the same type and amount (the old pass's fee→financing heal, stored `FEE`, derived `LOAN_REPAYMENT`, excepted), or (b) a derived self-transfer pair joining a stored external transfer or single-leg self-transfer leg with its counterpart where the posted-leg upgrade joins them: mutually unique, owned at both ends, among posted external or single-leg legs and unlinked eligible, unprotected legs, or (c) it is dropped as a lone, unprotected informational row (below), or (d) a card top-up joins it: a stored `EXPENSE` of the purchase or `EXTERNAL_TRANSFER_IN` of the top-up, one raw SMS each (owner, 2026-12-07; "Card top-ups" below), or a refund told by two messages joins the stored `REFUND` of each ("One refund, two messages" below). Otherwise it stays verbatim and the derived rows on its raw SMS are dropped; a raw SMS of theirs that no row links any more is assembled alone again (the old lone-owned-leg step, against the legs still open), else it is a pending match. (A transfer whose other account the user marked since is replaced before this rule when it can be posted again: "Re-marked other account" below.) A row that links no raw SMS stays byte for byte (it takes no exchange-rate pair from another such row) unless a derived row took its id. A kept row's SMS are removed from the retry ids. `LedgerProjectorPropertyTest.everyStoredRowIsKeptVerbatimOrReplacedByAnAllowedRule` checks this on random corpora.
 
 A stored single-leg self-transfer outside the matching pool (kept by any rule) still counts as a pending counterpart, so an intra-bank leg near it stays pending instead of being posted alone.
 
 Neither applies when the row links one SMS of an informational family (`InformationalMessagePolicy`) that no outcome decision or correction closure protects: that row is removed, as the old stale-link cleanup removes it.
 
 Double-posted legs (owner, 2026-11-12). Before any rule above, an unprotected stored single-leg self-transfer of one raw SMS (one linked transfer-family event) is released, as the old one-time release (`repairLegacyTransfersDetailed`, deleted) deleted it, when it is not in a mutually unique pair among the eligible transfer legs (transfer family, not decided not financial, automation-eligible) and it has an intra-bank counterpart (`TransactionMatcher.hasPendingIntraBankCounterpart`) that is also such a released row: two rows for one movement, which only the old per-leg assembler wrote. The released legs are assembled like unlinked legs (a pair if now unique, else a pending match). A single-leg row whose ambiguous counterparts are unlinked or protected is kept (keep rule): today's lone-owned-leg step writes such rows, and they are not double-counted. The scope already reaches every leg this rule reads. After restoring an old backup holding such rows, nothing runs at startup: the next full pass, or a scoped pass for a new message near them, releases them.
+
+Re-marked other account (owner, 2026-12-26). Released the same way, before any rule above: an unprotected stored transfer of one raw SMS (transfer family, automation-eligible) whose own account (the source of an outgoing message, the destination of an incoming one) is OWNED, and that is stored as an external transfer while its other account is OWNED now, or as a single-leg self-transfer while its other account is EXTERNAL now. So marking an account the user's own turns its stored transfers into transfers between his accounts, and marking it not his turns them back, on every pass that reaches them. The released leg is assembled like an unlinked leg: a row of the same id with the other type, or a pair if it now has a unique counterpart. The stored row leaves only for such a replacement: a same-bank leg with several possible counterparts has none, so its row stays as stored, with no review, and the pass runs again with it (each round only holds more rows, so it ends; a second pass and a scoped pass give the same ledger). A later pass replaces it once the counterpart is unique. An other account that is UNKNOWN, or an own account that is no longer owned, releases nothing, nor does a message whose amount is missing or is not the stored one (no stored amount changes). The one leg a stale-link release leaves of a merged self-transfer (keep rule 3) follows the same rule in that same pass.
 
 With no stored rows the projection is the rebuild from nothing: a decided row comes back from its posting columns (`LedgerProjector.decidedRow`): a type and a time, the containers as recorded (they may be null) and the zone as recorded, null included.
 
@@ -272,8 +286,9 @@ With no stored rows the projection is the rebuild from nothing: a decided row co
 
 The owner decided these at gate 3.2 (2026-11-12); the projector and the writer follow them, never changed silently.
 
-- **Kept as stored, through the keep rule.** A decided row whose decision lacks its type, time or zone; a row still linking an SMS decided not financial (the comparison may still flag one as `DECIDED_NON_FINANCIAL_BUT_STORED`, for information); a type or amount edited only on the row; a stored row that links no raw SMS; a stored row whose evidence is no longer automation-eligible; a stored row whose card or account is no longer owned; a stored `FEE` for an installment that cannot become a repayment; a stored pair one of whose legs no longer derives; an undecided single-leg self-transfer (also the leg a merged self-transfer is left with) whose stored time no longer matches its evidence. Each stays exactly as stored.
+- **Kept as stored, through the keep rule.** A decided row whose decision lacks its type, time or zone; a row still linking an SMS decided not financial (the comparison may still flag one as `DECIDED_NON_FINANCIAL_BUT_STORED`, for information); a type or amount edited only on the row; a stored row that links no raw SMS; a stored row whose evidence is no longer automation-eligible; a stored row whose card or own account is no longer owned; a stored `FEE` for an installment that cannot become a repayment; a stored pair one of whose legs no longer derives; an undecided single-leg self-transfer (also the leg a merged self-transfer is left with) whose stored time no longer matches its evidence. Each stays exactly as stored.
 - **Double-posted legs released.** Stored single-leg self-transfers that are each other's ambiguous intra-bank counterparts are released in every pass, so their double-counted money is not kept ("Double-posted legs" above; owner, 2026-11-12). A single-leg row whose ambiguous counterparts are unlinked or protected stays as stored.
+- **Re-marked other account released (owner, 2026-12-26).** An undecided stored transfer of one raw SMS changes between external and self-transfer when the user marks its other account as his or not his and the leg can be posted again, alone or in a pair; else its row stays ("Re-marked other account" above). It applies to every account and in every pass, so a retry, a full pass and a re-analysis agree.
 - **Re-derived automatic rows.** A row the projection still derives with the stored type and amount takes today's derivation: a filled zone, a re-derived bank time, more container detail (a transfer's destination account, the card used), merchant and counterparty, a derived pair joining a stored external or single-leg self-transfer leg (rule 4b); a stored pair is never split. A stored `FEE` healed into a `LOAN_REPAYMENT` takes the derived type.
 - **Fee with another amount.** A stored `FEE` for an installment whose amount differs from the installment's stays exactly as stored (owner rule: no stored amount changes), also through a later user decision on that row: reclassify, ignore and restore act on the row as stored. `LedgerProjectionWriterTest.aStoredFeeWithAnotherAmount_staysAFee`.
 - **Ids.** A derived row's id always comes from its raw SMS set (`TransactionIdFactory.fromRawSmsIds`), so a re-paired self-transfer gets a new id.
@@ -283,8 +298,10 @@ The owner decided these at gate 3.2 (2026-11-12); the projector and the writer f
 - **Write guard.** The projector has no `AutomaticInterpretationWriteGuard`; the writer applies it to every row it posts or changes ("Ledger writer").
 - **Order.** Conflicting decisions (a superseded pair decision naming an SMS another decision posts) are resolved in event-id order.
 - **Card top-ups (owner, 2026-12-07).** A purchase on an owned card and an incoming transfer to an owned account that names that card as its source at a bank the message does not name (a wallet top-up: barq "Money Added … card number: **1234", STC "Adding money to account … Via: *1234") are one movement when the card's last four digits and the exact amount match, the purchase's merchant names the topped-up bank (its id without `BANK_`, as a word: "barq", "STC BANK"), the effective times are within `TransactionMatcher.TRANSFER_MATCH_WINDOW` and the pair is mutually unique among every eligible leg (`CardTopUpMatcher`). It posts before single assembly as a `SELF_TRANSFER` to the account from where the purchase itself would post (its debit account for a mada/debit purchase, else the card, and that account must be owned too; `TransactionAssembler.assembleCardTopUp`, the purchase's time), not an expense and an outside deposit. Only undecided, eligible legs whose stored row (if any) is that lone expense or outside deposit pair; a decided leg keeps its decision and the other leg assembles alone. A top-up stored before the rule keeps its parsed event (posted evidence is never parsed again, `PatternEvidenceProtection`), so it pairs only once its evidence names the card.
-- **Same holder (owner, 2026-12-08).** An inter-bank transfer out of an owned account and an incoming transfer to an owned account at another bank pair as one `SELF_TRANSFER` when the outgoing beneficiary is the incoming sender (AlJazira "الى: FIRST PERS**" and the STC wallet's "From FIRST PERSON"; `TransactionMatcher.hasSameHolderBridge`): one name may be masked with trailing `*` and its visible part (at least 8 characters, two words, the last of 3 letters or more; a mask after a space hides whole words) must start the other, written in full; a bank either leg names must not contradict the other leg, the incoming leg is not an intra-bank one and did not arrive more than a minute before the money left. Each bank's own reference does not count as a conflict for this bridge, and it ranks below every other bridge whatever the time (`PairRank.HOLDER`). The account suffixes are not compared: AlJazira writes the wallet's IBAN digits, the wallet its own account. Amount, window, ownership, mutual uniqueness and the keep rule are those of every transfer pair, so a posted outside transfer of both legs is upgraded on the next pass without a reparse, and a decided leg keeps its decision. The STC sender's bank ("From BJAZ") is not stored on the parsed event, so it is not checked.
-- **Scope.** The projector scope is the whole chain of reachable legs and stored rows, so a scoped result never differs from the full one (`LedgerProjectorPropertyTest`; through Room, `LedgerWriterScopeTest`). A card purchase reaches the top-ups it may pay in its pairing window and a top-up those purchases (`CardTopUpMatcher.mayPay`).
+- **One refund, two messages (owner, 2026-12-26).** The bank may tell one card refund twice: in the shop's currency, and in riyals with the fee. The two post as one `REFUND` of the riyal amount (the riyal message's own row, linking both) only when bank, card, merchant (`MerchantNameNormalizer.key`), stated minute and stated available balance are all present and equal, exactly one amount is in riyals and the other is not, and the pair is mutually unique among every eligible refund (`RefundPairMatcher`). Decided legs stay out; the single stored refunds of an undecided pair are replaced on the next pass, as a card top-up replaces its legs' rows.
+- **Same holder (owner, 2026-12-08).** An inter-bank transfer out of an owned account and an incoming transfer to an owned account at another bank pair as one `SELF_TRANSFER` when the outgoing beneficiary is the incoming sender (AlJazira "الى: FIRST PERS**" and the STC wallet's "From FIRST PERSON"; `TransactionMatcher.hasSameHolderBridge`): one name may be masked with trailing `*` and its visible part (at least 8 characters, two words, the last of 3 letters or more; a mask after a space hides whole words) must start the other, written in full; a bank either leg names must not contradict the other leg, the incoming leg is not an intra-bank one and did not arrive more than a minute before the money left. Each bank's own reference does not count as a conflict for this bridge, and it ranks below every other bridge whatever the time (`PairRank.HOLDER`). The account suffixes are not compared: AlJazira writes the wallet's IBAN digits, the wallet its own account. Amount, ownership, mutual uniqueness and the keep rule are those of every transfer pair, so a posted outside transfer of both legs is upgraded on the next pass without a reparse, and a decided leg keeps its decision. The STC sender's bank ("From BJAZ") is not stored on the parsed event, so it is not checked.
+- **Late second message (owner, 2026-12-26).** Transfer legs pair inside `TransactionMatcher.TRANSFER_MATCH_WINDOW` (10 minutes). Only when both ends are owned accounts at two known, different banks and the pair is proven by the holder's name or by the exact account (the outgoing leg's unknown-bank suffix is the incoming account) may the incoming message come up to `OWN_TRANSFER_MATCH_WINDOW` (30 minutes) after the outgoing one; never before it, and a shared reference alone is not enough. Such a pair ranks last (`PairRank.LATE`), so any pair inside the short window wins, and two late candidates leave it unpaired. The scope and `pairingWindow` of a transfer leg use the longer window; card top-ups keep the short one.
+- **Scope.** The projector scope is the whole chain of reachable legs and stored rows, so a scoped result never differs from the full one (`LedgerProjectorPropertyTest`; through Room, `LedgerWriterScopeTest`). A card purchase reaches the top-ups it may pay in its pairing window and a top-up those purchases (`CardTopUpMatcher.mayPay`); a refund reaches the refund it may be told with.
 - **Missing raw SMS.** Evidence without a raw SMS cannot be expressed (the caller leaves it out); a stored row linking it is kept by the keep rule.
 - **Rebuild from nothing.** A decision without a zone rebuilds its row without one, as stored. What exists only as a stored row, which the writer therefore never drops (the keep rule holds it), is listed under "Ledger writer".
 - **Counts.** The writer maps the projection onto `ReconciliationSummary` ("Ledger writer", Report); only `failed > 0` and the failed ids are read.
@@ -309,7 +326,7 @@ Gate, approved by the owner on 2026-11-12. Every entry point of `TransactionReco
 | Entry point | Projection |
 |---|---|
 | `reconcileStoredEventsDetailed` | `LedgerInputLoader.load()`: the whole history |
-| `reconcileAffectedRawSmsIds(ids)` | `LedgerInputLoader.loadScope(ids)`: `LedgerProjector.scope` around the ids, grown from the raw SMS, decisions and stored rows it names, the installments of the same loan (`listRawSmsIdsReferencingLoan`) and the transfer and purchase candidates of `LedgerProjector.pairingWindow` (`ParsedEventRepository.listTransferCandidates`, one bounded query per reached transfer or card purchase, parsed or corrected family), until nothing new is reachable; no whole-history read, except that more than 200 affected raw SMS (a historical batch), or a chain needing more than 12 rounds (transfers whose times keep touching), is read whole once and narrowed in memory. The scope is closed, so its rows equal the full pass's (`LedgerProjectorPropertyTest`). The rows of the whole scope are written; the report covers only the affected raw SMS and the units written (see "Report") |
+| `reconcileAffectedRawSmsIds(ids)` | `LedgerInputLoader.loadScope(ids)`: `LedgerProjector.scope` around the ids, grown from the raw SMS, decisions and stored rows it names, the installments of the same loan (`listRawSmsIdsReferencingLoan`) and the transfer, purchase and refund candidates of `LedgerProjector.pairingWindow` (`ParsedEventRepository.listTransferCandidates`, one bounded query per reached transfer, card purchase or card refund, parsed or corrected family), until nothing new is reachable; no whole-history read, except that more than 200 affected raw SMS (a historical batch), or a chain needing more than 12 rounds (transfers whose times keep touching), is read whole once and narrowed in memory. The scope is closed, so its rows equal the full pass's (`LedgerProjectorPropertyTest`). The rows of the whole scope are written; the report covers only the affected raw SMS and the units written (see "Report") |
 
 **Write.** Stored and projected rows of the scope are grouped into units, the rows that share a raw SMS or an id; a unit whose rows are equal (parsed-event ids compared as sets) is not touched. All units are written in one transaction (`inTransaction`, production `StorageContainer.withDatabaseTransaction`). Inside it, before anything is written, for each unit:
 
@@ -326,7 +343,7 @@ Then each unit unlinks the raw SMS that move, saves its projected rows (`Financi
 On this path `assembledSingle`/`matchedPairs` are rows newly written (new id or new raw SMS set) with one or more raw SMS, `alreadyLinked` and `ignored` are settled raw SMS with and without a row, and `failed` counts failed units plus retry ids.
 `pendingMatch`/`needsReview` are the review candidates left at the end of the pass (not every pending outcome on the way); only `failed` is read in production. Loans the pre-pass confirms are recorded through `OwnershipConfirmationService` before the write.
 
-**Rebuild from nothing.** `LedgerRebuildCorpusTest` empties the ledger of every snapshot corpus world and rebuilds identical rows and commitment links (exchange-rate pairs return with enrichment). What exists only as a stored row, and is never dropped because the keep rule holds it: a row whose evidence is no longer automation-eligible, whose container is no longer owned, that links no raw SMS, or whose type or amount was edited only on the row; a `FEE` for an installment that cannot become a repayment (in the corpus: `legacy-fee-no-loan`); a pair one of whose legs no longer derives; a row kept because a raw SMS of it was decided not financial (nothing derives it);
+**Rebuild from nothing.** `LedgerRebuildCorpusTest` empties the ledger of every snapshot corpus world and rebuilds identical rows and commitment links (exchange-rate pairs return with enrichment). What exists only as a stored row, and is never dropped because the keep rule holds it: a row whose evidence is no longer automation-eligible, whose own container is no longer owned, that links no raw SMS, or whose type or amount was edited only on the row; a `FEE` for an installment that cannot become a repayment (in the corpus: `legacy-fee-no-loan`); a pair one of whose legs no longer derives; a row kept because a raw SMS of it was decided not financial (nothing derives it);
 a decided row whose decision lacks its type or time, whose leg has no parsed event or no positive amount, whose pair decision names one leg only, or whose id is not the id of its raw SMS set.
 
 **Any database file.** In a Robolectric test, open the file with `MasroofDatabase.builder(context, MasroofDatabase::class.java, name)`, build a `TransactionReconciliationService` over its Room repositories as `DashboardLedgerWorld.reconciliation` does, passing `inTransaction = { db.withTransaction { it() } }`, and call `reconcileStoredEventsDetailed()`.
@@ -348,7 +365,7 @@ Message learning is "remember my decision", per bank, for every configured bank.
 One row per raw SMS whose derived pass (ownership discovery, reconciliation, review update) still has to run: the ids still to project. Since the ledger writer a unit that failed is not written while the units the same pass wrote stay, and a rerun is idempotent, so recovery only reruns the pass for the listed ids (a batch set lists every id of the batch, also those whose units posted); nothing records a stage or partial progress. Columns: `rawSmsId`, `createdAtEpochMillis`, `mode`. `mode` is who reruns the pass and is persisted, so both names stay readable forever:
 
 - `LIVE`: written by `ProcessingRecovery.markExhausted` when `LiveSmsProcessingWorker` runs out of attempts, with a `processing_error` review unless the review is already resolved. `LiveSmsIntake.schedulePendingProcessing` hands each id back to the per-message worker at startup; a later complete live pass clears the row.
-- `HISTORICAL_BATCH`: written by `ProcessingRecovery.retryLater` (an incomplete historical batch, interactive reparse, correction, restore, ownership change or full `refreshReviewQueue`), which then enqueues the one `HistoricalDerivedRecoveryWorker` (unique work `historical-derived-recovery`, `KEEP`); startup enqueues it too, and so does a historical batch (inbox scan or pending-pattern apply, `Batch.recoverIfUnfinished`) or a re-analysis of the stored messages (`StoredSmsReprocessor`) that stops on an exception or a cancellation. Parse paths that must survive process death write it in their parse transaction (`ParsedEventRepository.saveForHistoricalBatch`, `ModelRefreshWorkflow`). `HistoricalDerivedRecovery` runs one pass over the set and clears it only when `ReconciliationCompletionPolicy` reads the report as complete and the review update succeeded. The key is the raw SMS id, so a row has one mode; a later write replaces it, and startup leaves a `HISTORICAL_BATCH` id to the batch pass even if it also has a `processing_error` review.
+- `HISTORICAL_BATCH`: written by `ProcessingRecovery.retryLater` (an incomplete historical batch, interactive reparse, correction, restore, ownership change or full `refreshReviewQueue`), which then enqueues the one `HistoricalDerivedRecoveryWorker` (unique work `historical-derived-recovery`, `KEEP`); startup enqueues it too, and so does a historical batch (inbox scan or pending-pattern apply, `Batch.recoverIfUnfinished`) or a re-analysis of the stored messages (`StoredSmsReprocessor`) that stops on an exception or a cancellation. Parse paths that must survive process death write it in their parse transaction (`ParsedEventRepository.saveForHistoricalBatch`, `ModelRefreshWorkflow`). An ownership change writes it for the messages it affects in the transaction that saves the change (`ReviewWorkflowService.reconcileOwnershipChange`), and a message that already waited is left to the recovery pass. A pass reads the times of its rows before it starts (`ProcessingRetryRepository.marks`) and clears only the rows still marked at them, so a change saved while it runs keeps its own retry. `HistoricalDerivedRecovery` runs one pass over the set and clears it only when `ReconciliationCompletionPolicy` reads the report as complete and the review update succeeded. The key is the raw SMS id, so a row has one mode; a later write replaces it, and startup leaves a `HISTORICAL_BATCH` id to the batch pass even if it also has a `processing_error` review.
 
 An SMS whose latest outcome decision posts nothing is never written and never listed (`RETRY_NOT_DECIDED_NON_FINANCIAL`), and the decision deletes the row it had. Every version since the column was added (schema v15) wrote only these two enum names, a later shrink of the enum changed no stored value.
 
@@ -511,6 +528,11 @@ ledger or the deduplicated overall Home expense scope.
 - Overall expenses: expenses, bills, fees, loan repayments, external outgoing transfers and
   withdrawals, less refunds. Self-transfers and card settlements are excluded to avoid double
   counting purchases.
+- A card marked not his (`EXTERNAL`, matched by bank and last four): its purchases, refunds, fees and
+  withdrawals stay stored and listed but leave overall expenses, daily purchases, expenses by merchant and
+  the analysis, which read `DashboardProjectionContext.expenseTransactions` (`ExpenseTotalScope`). Unknown
+  ownership stays counted, and so does a row his own account paid: a debit card linked to his account, or a
+  message that names it without being a credit charge. Marking the card his again brings the rows back.
 - Home has one chart with two scopes. Daily purchases (default): attributed credit/Mada
   purchases, cash withdrawals and external outgoing transfers, less card-attributed refunds.
   Bills, repayments and standalone fees appear only in All daily expenses.
@@ -536,7 +558,8 @@ ledger or the deduplicated overall Home expense scope.
 
 Entity summaries share one card shell with type-specific facts:
 
-- Account: calculated inflow/outflow/net movement.
+- Account: calculated inflow/outflow/net movement, transfers between his accounts included. The net across
+  all accounts (Home and the accounts summary) is the shown inflow minus the shown outflow, without them.
 - Credit: recorded available balance, facility amount due and due date from the same
   statement; supplementary cards share the facility due, counted once in totals. A missing
   latest date shows as unavailable, never filled from an older statement.

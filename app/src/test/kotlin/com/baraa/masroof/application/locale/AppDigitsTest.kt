@@ -19,7 +19,7 @@ class AppDigitsTest {
 
     @Test
     fun display_isIdempotent_andPreservesTextLength() {
-        val original = "بطاقة ٧٢٧١ / ۷۲۷۱"
+        val original = "بطاقة ٧٣٨٤ / ۷۳۸۴"
         val displayed = AppDigits.display(original)
         assertEquals(original.length, displayed.length)
         assertEquals(displayed, AppDigits.display(displayed))

@@ -2,56 +2,56 @@
   "refund_ar_cc_hamza_001": {
     "details.availableBalance": {
       "production": "null",
-      "engine": "Money(amount=11303.00, currency=SAR)",
+      "engine": "Money(amount=10874.00, currency=SAR)",
       "reason": "The new engine preserves the credit refund's explicitly labelled SAR balance, which the production parser omitted."
     }
   },
   "transfer_out_inter_ar_001": {
     "destination": {
-      "production": "AccountReference(bank=Bank(id=UNKNOWN), maskedNumber=0593)",
-      "engine": "AccountReference(bank=Bank(id=BANK_ANB), maskedNumber=0593)",
+      "production": "AccountReference(bank=Bank(id=UNKNOWN), maskedNumber=0684)",
+      "engine": "AccountReference(bank=Bank(id=BANK_ANB), maskedNumber=0684)",
       "reason": "An explicit Arab National Bank label qualifies the external destination; it does not confer ownership."
     }
   },
   "transfer_out_inter_ar_002": {
     "destination": {
-      "production": "AccountReference(bank=Bank(id=UNKNOWN), maskedNumber=0107)",
-      "engine": "AccountReference(bank=Bank(id=BANK_SNB), maskedNumber=0107)",
+      "production": "AccountReference(bank=Bank(id=UNKNOWN), maskedNumber=0219)",
+      "engine": "AccountReference(bank=Bank(id=BANK_SNB), maskedNumber=0219)",
       "reason": "An explicit Saudi National Bank label qualifies the external destination; it does not confer ownership."
     }
   },
   "reported_01": {
     "details.outstandingBalance": {
       "production": "null",
-      "engine": "Money(amount=6705.18, currency=SAR)",
+      "engine": "Money(amount=6438.71, currency=SAR)",
       "reason": "Preserves the explicitly labelled total outstanding in the purchase SMS. The unchanged production dashboard still takes statement due only from statement SMS."
     }
   },
   "reported_02": {
     "details.outstandingBalance": {
       "production": "null",
-      "engine": "Money(amount=6705.18, currency=SAR)",
+      "engine": "Money(amount=6438.71, currency=SAR)",
       "reason": "Preserves the explicitly labelled total outstanding in the purchase SMS. The unchanged production dashboard still takes statement due only from statement SMS."
     }
   },
   "case6_outgoing_external_transfer": {
     "destination": {
-      "production": "AccountReference(bank=Bank(id=UNKNOWN), maskedNumber=0593)",
-      "engine": "AccountReference(bank=Bank(id=BANK_ANB), maskedNumber=0593)",
+      "production": "AccountReference(bank=Bank(id=UNKNOWN), maskedNumber=0684)",
+      "engine": "AccountReference(bank=Bank(id=BANK_ANB), maskedNumber=0684)",
       "reason": "An explicit Arab National Bank label qualifies the external destination; it does not confer ownership."
     }
   },
   "case8_outgoing_external_transfer_variant": {
     "destination": {
-      "production": "AccountReference(bank=Bank(id=UNKNOWN), maskedNumber=0107)",
-      "engine": "AccountReference(bank=Bank(id=BANK_SNB), maskedNumber=0107)",
+      "production": "AccountReference(bank=Bank(id=UNKNOWN), maskedNumber=0219)",
+      "engine": "AccountReference(bank=Bank(id=BANK_SNB), maskedNumber=0219)",
       "reason": "An explicit Saudi National Bank label qualifies the external destination; it does not confer ownership."
     }
   },
   "creditCardRefund_hamzaSpellingAndNumberLabel_isParsed": {
     "details.availableBalance": {
       "production": "null",
-      "engine": "Money(amount=11303.00, currency=SAR)",
+      "engine": "Money(amount=10874.00, currency=SAR)",
       "reason": "The new engine preserves the credit refund's explicitly labelled SAR balance, which the production parser omitted."
     }
   },
@@ -64,8 +64,8 @@
   },
   "supported_transfer_other_bank_same_suffix": {
     "destination": {
-      "production": "AccountReference(bank=Bank(id=UNKNOWN), maskedNumber=5001)",
-      "engine": "AccountReference(bank=Bank(id=BANK_D360), maskedNumber=5001)",
+      "production": "AccountReference(bank=Bank(id=UNKNOWN), maskedNumber=5107)",
+      "engine": "AccountReference(bank=Bank(id=BANK_D360), maskedNumber=5107)",
       "reason": "The explicitly named D360 destination keeps its bank-qualified identity. Its suffix must never inherit ownership from an AlJazira account with the same suffix."
     }
   },
@@ -76,17 +76,17 @@
       "reason": "Preserves the explicitly named external bank. This is identity enrichment only, never ownership inferred from an account suffix."
     }
   },
-  "transferOutInter_d360BeneficiaryBank_realWorldShape": {
+  "transferOutInter_d360BeneficiaryBank_acceptedShape": {
     "destination": {
-      "production": "AccountReference(bank=Bank(id=UNKNOWN), maskedNumber=2670)",
-      "engine": "AccountReference(bank=Bank(id=BANK_D360), maskedNumber=2670)",
+      "production": "AccountReference(bank=Bank(id=UNKNOWN), maskedNumber=2835)",
+      "engine": "AccountReference(bank=Bank(id=BANK_D360), maskedNumber=2835)",
       "reason": "Preserves the explicitly named external bank. This is identity enrichment only, never ownership inferred from an account suffix."
     }
   },
   "transferOutInter_sourceAlJazira_destinationUnknown": {
     "destination": {
-      "production": "AccountReference(bank=Bank(id=UNKNOWN), maskedNumber=0593)",
-      "engine": "AccountReference(bank=Bank(id=BANK_ANB), maskedNumber=0593)",
+      "production": "AccountReference(bank=Bank(id=UNKNOWN), maskedNumber=0684)",
+      "engine": "AccountReference(bank=Bank(id=BANK_ANB), maskedNumber=0684)",
       "reason": "Preserves the explicitly named external bank. This is identity enrichment only, never ownership inferred from an account suffix."
     }
   }

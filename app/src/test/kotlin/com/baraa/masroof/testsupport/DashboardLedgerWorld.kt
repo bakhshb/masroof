@@ -159,10 +159,10 @@ class DashboardLedgerWorld(
         )
 
     suspend fun ownFixtureInstruments() {
-        listOf("3001", "3002", "3003").forEach {
+        listOf("3401", "3402", "3403").forEach {
             accounts.setOwnership(AccountReference(bank, it), OwnershipStatus.OWNED)
         }
-        listOf("7271", "2210", "8219").forEach {
+        listOf("7384", "2210", "8405").forEach {
             cards.setOwnership(CardReference(bank, it), OwnershipStatus.OWNED)
         }
     }
@@ -226,11 +226,11 @@ class DashboardLedgerWorld(
     /** Deterministic months of synthetic SMS facts and linked transactions. */
     suspend fun seedSyntheticHistory(months: List<YearMonth>) {
         val random = Random(20261006)
-        accounts.setOwnership(AccountReference(bank, "3002"), OwnershipStatus.OWNED)
-        listOf("7271", "5555", "2210", "8219", "6666", "3333").forEach {
+        accounts.setOwnership(AccountReference(bank, "3402"), OwnershipStatus.OWNED)
+        listOf("7384", "5555", "2210", "8405", "6666", "3333").forEach {
             cards.setOwnership(CardReference(bank, it), OwnershipStatus.OWNED)
         }
-        db.cardRegistryDao().updateCardType(bank.id, "7271", CardType.CREDIT.name)
+        db.cardRegistryDao().updateCardType(bank.id, "7384", CardType.CREDIT.name)
         LoanType.entries.filter { it != LoanType.MORTGAGE }.forEach {
             loans.setOwnership(LoanReference(bank, it), OwnershipStatus.OWNED)
         }
@@ -330,7 +330,7 @@ class DashboardLedgerWorld(
 
         // Statements stop near the end so later card windows reach back before the period.
         if (index < STATEMENT_MONTHS) {
-            record(at(3, 10), MessageFamily.BALANCE_NOTICE, card = "7271", details = ParsedEventDetails(
+            record(at(3, 10), MessageFamily.BALANCE_NOTICE, card = "7384", details = ParsedEventDetails(
                 cardSmsChannel = CardSmsChannel.STATEMENT,
                 outstandingBalance = sar(1000, 5000),
                 paymentDueDate = month.atDay(3).plusDays(24),
@@ -348,7 +348,7 @@ class DashboardLedgerWorld(
         }
 
         val merchants = listOf("Jarir", "Panda", "Careem", "STC")
-        listOf("7271", "5555", "4444", "7271", "5555", "4444").forEachIndexed { i, card ->
+        listOf("7384", "5555", "4444", "7384", "5555", "4444").forEachIndexed { i, card ->
             val local = at(2 + 4 * i, random.nextInt(8, 22), random.nextInt(0, 59))
             val details = ParsedEventDetails(
                 cardSmsChannel = CardSmsChannel.CREDIT,
@@ -359,33 +359,33 @@ class DashboardLedgerWorld(
             if (i == 0 && index % 4 == 1) commitmentSources += tx
         }
         val tie = at(20, 20)
-        purchase(tie, "7271", sar(5, 50), "Tie A", ParsedEventDetails(availableBalance = sar(1000, 2000), cardSmsChannel = CardSmsChannel.CREDIT))
-        purchase(tie, "7271", sar(5, 50), "Tie B", ParsedEventDetails(availableBalance = sar(1000, 2000), cardSmsChannel = CardSmsChannel.CREDIT))
-        record(at(24, 9), MessageFamily.BALANCE_NOTICE, card = "7271", details = ParsedEventDetails(
+        purchase(tie, "7384", sar(5, 50), "Tie A", ParsedEventDetails(availableBalance = sar(1000, 2000), cardSmsChannel = CardSmsChannel.CREDIT))
+        purchase(tie, "7384", sar(5, 50), "Tie B", ParsedEventDetails(availableBalance = sar(1000, 2000), cardSmsChannel = CardSmsChannel.CREDIT))
+        record(at(24, 9), MessageFamily.BALANCE_NOTICE, card = "7384", details = ParsedEventDetails(
             cardSmsChannel = CardSmsChannel.CREDIT,
             availableBalance = sar(500, 4000),
         ))
 
         purchase(at(11, 13), "2210", sar(5, 200), "Bakery", ParsedEventDetails(
             cardSmsChannel = CardSmsChannel.DEBIT,
-            debitSourceAccountLast4 = if (index >= 2) "3001" else null,
+            debitSourceAccountLast4 = if (index >= 2) "3401" else null,
         ))
-        purchase(at(12, 18), "8219", sar(5, 200), "Google Pay Store", ParsedEventDetails(
+        purchase(at(12, 18), "8405", sar(5, 200), "Google Pay Store", ParsedEventDetails(
             cardSmsChannel = CardSmsChannel.DEBIT,
         ))
         if (index == 0) {
-            record(at(13, 9), MessageFamily.PURCHASE, card = "6666", sourceAccount = "XXXX3002", details = ParsedEventDetails(
+            record(at(13, 9), MessageFamily.PURCHASE, card = "6666", sourceAccount = "XXXX3402", details = ParsedEventDetails(
                 cardSmsChannel = CardSmsChannel.CREDIT,
             ))
         }
         purchase(at(13, 19), "6666", sar(5, 80), "Kiosk", ParsedEventDetails(cardSmsChannel = CardSmsChannel.DEBIT))
 
-        val installmentAt = at(27, 1, 10)
+        val installmentAt = at(27, 1, 25)
         val installmentRaw = record(
             installmentAt,
             MessageFamily.FINANCING_INSTALLMENT,
-            amount = Money.of("3036.11", Currency.SAR),
-            sourceAccount = "3001",
+            amount = Money.of("2871.46", Currency.SAR),
+            sourceAccount = "3401",
             knownInstant = false,
             details = ParsedEventDetails(
                 loanType = LoanType.PERSONAL,
@@ -393,36 +393,36 @@ class DashboardLedgerWorld(
                 occurredAtLocal = installmentAt,
             ),
         )
-        transaction(installmentRaw, FinancialTransactionType.FEE, Money.of("3036.11", Currency.SAR), installmentAt,
-            source = FinancialContainerIdFactory.accountId(bank, "3001"))
+        transaction(installmentRaw, FinancialTransactionType.FEE, Money.of("2871.46", Currency.SAR), installmentAt,
+            source = FinancialContainerIdFactory.accountId(bank, "3401"))
         if (index % 2 == 0) {
             val autoAt = at(26, 2)
             val autoRaw = record(autoAt, MessageFamily.FINANCING_INSTALLMENT, amount = Money.of("1450.00", Currency.SAR),
-                sourceAccount = "3001", details = ParsedEventDetails(loanType = LoanType.AUTO))
+                sourceAccount = "3401", details = ParsedEventDetails(loanType = LoanType.AUTO))
             transaction(autoRaw, FinancialTransactionType.FEE, Money.of("1450.00", Currency.SAR), autoAt,
-                source = FinancialContainerIdFactory.accountId(bank, "3001"))
+                source = FinancialContainerIdFactory.accountId(bank, "3401"))
         }
 
         val usd = Money.of("${random.nextInt(20, 100)}.00", Currency.USD)
-        val foreign = purchase(at(14, 16), "7271", usd, "AMAZON US", ParsedEventDetails(
+        val foreign = purchase(at(14, 16), "7384", usd, "AMAZON US", ParsedEventDetails(
             cardSmsChannel = CardSmsChannel.CREDIT,
             exchangeRate = BigDecimal("3.75").add(BigDecimal(random.nextInt(0, 20)).movePointLeft(3)),
         ), transactionMerchant = null)
         if (index % 4 == 1) commitmentSources += foreign
         // SMS states a rate but no merchant, so only transaction-linked evidence resolves SAR.
-        val gym = purchase(at(15, 7), "7271", Money.of("30.00", Currency.EUR), null, ParsedEventDetails(
+        val gym = purchase(at(15, 7), "7384", Money.of("30.00", Currency.EUR), null, ParsedEventDetails(
             cardSmsChannel = CardSmsChannel.CREDIT,
             exchangeRate = BigDecimal("4.0521"),
         ), transactionMerchant = "GYM")
         if (index % 4 == 2) commitmentSources += gym
         // Lands before the next period starts, inside a statement-free card window only.
         if (index >= STATEMENT_MONTHS) {
-            purchase(at(25, 15), "7271", Money.of("44.00", Currency.USD), null, ParsedEventDetails(
+            purchase(at(25, 15), "7384", Money.of("44.00", Currency.USD), null, ParsedEventDetails(
                 cardSmsChannel = CardSmsChannel.CREDIT,
                 exchangeRate = BigDecimal("3.7612"),
             ), transactionMerchant = "APPLE")
         }
-        record(at(16, 17), MessageFamily.PURCHASE, amount = Money.of("15.99", Currency.EUR), card = "7271",
+        record(at(16, 17), MessageFamily.PURCHASE, amount = Money.of("15.99", Currency.EUR), card = "7384",
             merchant = "NETFLIX", parseStatus = ParseStatus.REVIEW_REQUIRED, details = ParsedEventDetails(
                 cardSmsChannel = CardSmsChannel.CREDIT,
                 exchangeRate = BigDecimal("4.05").add(BigDecimal(index).movePointLeft(3)),
@@ -439,42 +439,42 @@ class DashboardLedgerWorld(
             ))
         }
         if (index % 5 == 4) {
-            purchase(at(17, 12), "7271", Money.of("12.99", Currency.EUR), "NETFLIX", ParsedEventDetails(
+            purchase(at(17, 12), "7384", Money.of("12.99", Currency.EUR), "NETFLIX", ParsedEventDetails(
                 cardSmsChannel = CardSmsChannel.CREDIT,
             ))
         }
 
         val paymentAt = at(6, 12)
         val payment = if (index % 6 == 5) Money.of("250.00", Currency.USD) else sar(500, 3000)
-        val paymentRaw = record(paymentAt, MessageFamily.CARD_PAYMENT, amount = payment, sourceAccount = "3001", card = "7271",
+        val paymentRaw = record(paymentAt, MessageFamily.CARD_PAYMENT, amount = payment, sourceAccount = "3401", card = "7384",
             details = ParsedEventDetails(exchangeRate = BigDecimal("3.7531").takeIf { payment.currency == Currency.USD }))
         transaction(paymentRaw, FinancialTransactionType.CREDIT_CARD_PAYMENT, payment, paymentAt,
-            source = FinancialContainerIdFactory.accountId(bank, "3001"),
-            destination = FinancialContainerIdFactory.cardId(bank, "7271"))
+            source = FinancialContainerIdFactory.accountId(bank, "3401"),
+            destination = FinancialContainerIdFactory.cardId(bank, "7384"))
         if (index % 2 == 1) {
             val lateAt = at(28, 9)
             // After statements stop, only foreign payments can settle the last 5555 due.
             val late = if (index >= STATEMENT_MONTHS) Money.of("250.00", Currency.USD) else sar(100, 900)
-            val lateRaw = record(lateAt, MessageFamily.CARD_PAYMENT, amount = late, sourceAccount = "3002", card = "5555",
+            val lateRaw = record(lateAt, MessageFamily.CARD_PAYMENT, amount = late, sourceAccount = "3402", card = "5555",
                 details = ParsedEventDetails(exchangeRate = BigDecimal("3.7544").takeIf { late.currency == Currency.USD }))
             transaction(lateRaw, FinancialTransactionType.CREDIT_CARD_PAYMENT, late, lateAt,
-                source = FinancialContainerIdFactory.accountId(bank, "3002"),
+                source = FinancialContainerIdFactory.accountId(bank, "3402"),
                 destination = FinancialContainerIdFactory.cardId(bank, "5555"))
         }
 
-        val salaryAt = at(27, 1, 12)
+        val salaryAt = at(27, 1, 27)
         val salaryRaw = record(salaryAt, MessageFamily.TRANSFER_IN, amount = Money.of("15000.00", Currency.SAR),
-            destinationAccount = "3001", details = ParsedEventDetails(salaryIncomeWording = true))
+            destinationAccount = "3401", details = ParsedEventDetails(salaryIncomeWording = true))
         transaction(salaryRaw, FinancialTransactionType.EXTERNAL_TRANSFER_IN, Money.of("15000.00", Currency.SAR), salaryAt,
-            destination = FinancialContainerIdFactory.accountId(bank, "3001"))
+            destination = FinancialContainerIdFactory.accountId(bank, "3401"))
         val transferAt = at(18, 10)
         val transferOut = record(transferAt, MessageFamily.TRANSFER_OUT, amount = Money.of("700.00", Currency.SAR),
-            sourceAccount = "3001", destinationAccount = "3002")
+            sourceAccount = "3401", destinationAccount = "3402")
         val transferIn = record(transferAt.plusMinutes(1), MessageFamily.TRANSFER_IN, amount = Money.of("700.00", Currency.SAR),
-            sourceAccount = "3001", destinationAccount = "3002")
+            sourceAccount = "3401", destinationAccount = "3402")
         transaction(listOf(transferOut, transferIn), FinancialTransactionType.SELF_TRANSFER, Money.of("700.00", Currency.SAR),
-            transferAt, source = FinancialContainerIdFactory.accountId(bank, "3001"),
-            destination = FinancialContainerIdFactory.accountId(bank, "3002"))
+            transferAt, source = FinancialContainerIdFactory.accountId(bank, "3401"),
+            destination = FinancialContainerIdFactory.accountId(bank, "3402"))
 
         record(at(19, 7), MessageFamily.OTP, parseStatus = ParseStatus.NON_FINANCIAL)
         if (index == 0) {

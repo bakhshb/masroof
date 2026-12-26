@@ -68,21 +68,21 @@ class IntraBankSelfTransferReconciliationTest {
     private val outgoingBody =
         """
         حوالة صادرة الى حسابك الجاري
-        من: 3001
-        مبلغ: SAR 5,500.00
-        إلى: 3002
-        في: 2026-08-27 07:36
+        من: 3401
+        مبلغ: SAR 5,350.00
+        إلى: 3402
+        في: 2026-08-27 07:51
         """.trimIndent()
 
     private val incomingBody =
         """
         حوالة واردة داخلية
-        مبلغ: SAR 5,500.00
-        إلى: 3002
-        اسم المرسل: براء بخش
-        رقم حساب المرسل: 3001
+        مبلغ: SAR 5,350.00
+        إلى: 3402
+        اسم المرسل: سامي نور
+        رقم حساب المرسل: 3401
         البنك المرسل: بنك الجزيرة
-        في: 2026-08-27 07:36
+        في: 2026-08-27 07:51
         """.trimIndent()
 
     private lateinit var context: Context
@@ -138,24 +138,24 @@ class IntraBankSelfTransferReconciliationTest {
         val out = parseSms("sms-out", outgoingBody) as ParseResult.Success
         assertEquals(MessageFamily.TRANSFER_OUT, out.event.messageFamily)
         assertEquals(BankNetworkType.INTRA_BANK, out.event.bankNetworkType)
-        assertEquals(Money.of("5500.00", Currency.SAR), out.event.amount)
-        assertEquals("3001", out.event.sourceAccountRef?.maskedNumber)
-        assertEquals("3002", out.event.destinationAccountRef?.maskedNumber)
+        assertEquals(Money.of("5350.00", Currency.SAR), out.event.amount)
+        assertEquals("3401", out.event.sourceAccountRef?.maskedNumber)
+        assertEquals("3402", out.event.destinationAccountRef?.maskedNumber)
 
         val inn = parseSms("sms-in", incomingBody) as ParseResult.Success
         assertEquals(MessageFamily.TRANSFER_IN, inn.event.messageFamily)
         assertEquals(BankNetworkType.INTRA_BANK, inn.event.bankNetworkType)
-        assertEquals(Money.of("5500.00", Currency.SAR), inn.event.amount)
-        assertEquals("3001", inn.event.sourceAccountRef?.maskedNumber)
-        assertEquals("3002", inn.event.destinationAccountRef?.maskedNumber)
-        assertEquals("براء بخش", inn.event.counterparty)
+        assertEquals(Money.of("5350.00", Currency.SAR), inn.event.amount)
+        assertEquals("3401", inn.event.sourceAccountRef?.maskedNumber)
+        assertEquals("3402", inn.event.destinationAccountRef?.maskedNumber)
+        assertEquals("سامي نور", inn.event.counterparty)
     }
 
     @Test
     fun matcher_intraBankLegs_pairByAccountBridge() {
         val out = parseSms("sms-out", outgoingBody) as ParseResult.Success
         val inn = parseSms("sms-in", incomingBody) as ParseResult.Success
-        val t = LocalDateTime.parse("2026-08-27T07:36:00")
+        val t = LocalDateTime.parse("2026-08-27T07:51:00")
         val outCandidate = transferCandidate(out, t)
         val inCandidate = transferCandidate(inn, t)
 
@@ -166,8 +166,8 @@ class IntraBankSelfTransferReconciliationTest {
 
     @Test
     fun bothOwned_exactBugSms_singleSelfTransfer() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3002"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3402"))
         persistParsed("sms-out", outgoingBody)
         persistParsed("sms-in", incomingBody)
 
@@ -177,11 +177,11 @@ class IntraBankSelfTransferReconciliationTest {
         val tx = ftRepo.listAll().single()
         assertEquals(FinancialTransactionType.SELF_TRANSFER, tx.type)
         assertEquals(
-            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
+            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
             tx.sourceContainerId,
         )
         assertEquals(
-            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3002"),
+            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3402"),
             tx.destinationContainerId,
         )
         assertEquals(setOf("sms-in", "sms-out"), ftRepo.listRawSmsIds(tx.id).toSet())
@@ -189,8 +189,8 @@ class IntraBankSelfTransferReconciliationTest {
 
     @Test
     fun bothOwned_registryLongMasked_singleSelfTransfer() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "1234567890123001"))
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "1234567890123002"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "1234567890123401"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "1234567890123402"))
         persistParsed("sms-out", outgoingBody)
         persistParsed("sms-in", incomingBody)
 
@@ -204,10 +204,10 @@ class IntraBankSelfTransferReconciliationTest {
 
     @Test
     fun bothOwned_unknownShortRowsOwnedLongMasks_singleSelfTransfer() = runBlocking {
-        accounts.observe(AccountReference(Bank.BANK_ALJAZIRA, "3001"), "seed-out")
-        accounts.observe(AccountReference(Bank.BANK_ALJAZIRA, "3002"), "seed-in")
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "1234567890123001"))
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "1234567890123002"))
+        accounts.observe(AccountReference(Bank.BANK_ALJAZIRA, "3401"), "seed-out")
+        accounts.observe(AccountReference(Bank.BANK_ALJAZIRA, "3402"), "seed-in")
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "1234567890123401"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "1234567890123402"))
         persistParsed("sms-out", outgoingBody)
         persistParsed("sms-in", incomingBody)
 
@@ -221,14 +221,14 @@ class IntraBankSelfTransferReconciliationTest {
 
     @Test
     fun confirmSourceFirst_thenDestination_upgradesToSelfTransfer() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
         persistParsed("sms-out", outgoingBody)
         persistParsed("sms-in", incomingBody)
 
         reconciliation.reconcileStoredEventsDetailed()
         assertTrue(ftRepo.listAll().isEmpty())
 
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3002"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3402"))
         reconciliation.reconcileStoredEventsDetailed()
 
         val tx = ftRepo.listAll().single()
@@ -238,7 +238,7 @@ class IntraBankSelfTransferReconciliationTest {
 
     @Test
     fun confirmDestinationFirst_thenSource_pairsWhenBothOwned() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3002"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3402"))
         persistParsed("sms-out", outgoingBody)
         persistParsed("sms-in", incomingBody)
 
@@ -248,7 +248,7 @@ class IntraBankSelfTransferReconciliationTest {
             ftRepo.listAll().isEmpty(),
         )
 
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
         reconciliation.reconcileStoredEventsDetailed()
 
         assertEquals(1, ftRepo.listAll().size)
@@ -259,8 +259,8 @@ class IntraBankSelfTransferReconciliationTest {
 
     @Test
     fun upgrade_staleExternalPair_becomesSelfTransfer() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3002"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3402"))
         persistParsed("sms-out", outgoingBody)
         persistParsed("sms-in", incomingBody)
         seedStaleExternalPair("sms-out", "sms-in")
@@ -274,27 +274,27 @@ class IntraBankSelfTransferReconciliationTest {
     }
 
     @Test
-    fun upgrade_staleExternalPair_outsideTimeWindow_staysExternal() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3002"))
+    fun staleExternalLegs_outsideTimeWindow_becomeSelfTransfersOnTheirOwn_neverMerged() = runBlocking {
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3402"))
 
         val outBodyLate =
             """
             حوالة صادرة الى حسابك الجاري
-            من: 3001
-            مبلغ: SAR 5,500.00
-            إلى: 3002
-            في: 2026-08-27 08:00
+            من: 3401
+            مبلغ: SAR 5,350.00
+            إلى: 3402
+            في: 2026-08-27 08:15
             """.trimIndent()
         val inBodyEarly =
             """
             حوالة واردة داخلية
-            مبلغ: SAR 5,500.00
-            إلى: 3002
-            اسم المرسل: براء بخش
-            رقم حساب المرسل: 3001
+            مبلغ: SAR 5,350.00
+            إلى: 3402
+            اسم المرسل: سامي نور
+            رقم حساب المرسل: 3401
             البنك المرسل: بنك الجزيرة
-            في: 2026-08-27 07:36
+            في: 2026-08-27 07:51
             """.trimIndent()
 
         persistParsed("sms-out", outBodyLate)
@@ -303,58 +303,61 @@ class IntraBankSelfTransferReconciliationTest {
 
         reconciliation.reconcileStoredEventsDetailed()
 
-        assertEquals(2, ftRepo.listAll().size)
-        assertTrue(
-            ftRepo.listAll().all {
-                it.type == FinancialTransactionType.EXTERNAL_TRANSFER_OUT ||
-                    it.type == FinancialTransactionType.EXTERNAL_TRANSFER_IN
-            },
-        )
+        // Both accounts are his, so each stored external leg is his own transfer now (owner, 2026-12-26).
+        assertEquals(setOf(listOf("sms-out"), listOf("sms-in")), ftRepo.listAll().map { ftRepo.listRawSmsIds(it.id) }.toSet())
+        assertTrue(ftRepo.listAll().all { it.type == FinancialTransactionType.SELF_TRANSFER })
     }
 
     @Test
-    fun upgrade_ambiguousSameTimestamp_doesNotMergeWrongLegs() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3002"))
+    fun staleExternalLegs_ambiguousSameTimestamp_keepTheirRows_neverMergedWrong() = runBlocking {
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3402"))
 
-        persistParsed("sms-out-a", outgoingBody, Instant.parse("2026-08-27T04:36:00Z"))
-        persistParsed("sms-out-b", outgoingBody, Instant.parse("2026-08-27T04:37:00Z"))
-        persistParsed("sms-in-a", incomingBody, Instant.parse("2026-08-27T04:36:30Z"))
-        persistParsed("sms-in-b", incomingBody, Instant.parse("2026-08-27T04:37:30Z"))
+        persistParsed("sms-out-a", outgoingBody, Instant.parse("2026-08-27T04:51:00Z"))
+        persistParsed("sms-out-b", outgoingBody, Instant.parse("2026-08-27T04:52:00Z"))
+        persistParsed("sms-in-a", incomingBody, Instant.parse("2026-08-27T04:51:30Z"))
+        persistParsed("sms-in-b", incomingBody, Instant.parse("2026-08-27T04:52:30Z"))
         seedStaleExternalPair("sms-out-a", "sms-in-a", idSuffix = "a")
         seedStaleExternalPair("sms-out-b", "sms-in-b", idSuffix = "b")
 
-        reconciliation.reconcileStoredEventsDetailed()
-
-        assertEquals(4, ftRepo.listAll().size)
-        assertTrue(
-            ftRepo.listAll().all {
-                it.type == FinancialTransactionType.EXTERNAL_TRANSFER_OUT ||
-                    it.type == FinancialTransactionType.EXTERNAL_TRANSFER_IN
-            },
-        )
+        // Which legs pair is not clear, so no replacement exists and nothing posted is lost.
+        repeat(2) {
+            reconcileAndApplyReviews()
+            assertEquals(4, ftRepo.listAll().size)
+            assertTrue(
+                ftRepo.listAll().all {
+                    it.type == FinancialTransactionType.EXTERNAL_TRANSFER_OUT ||
+                        it.type == FinancialTransactionType.EXTERNAL_TRANSFER_IN
+                },
+            )
+            assertTrue(reviewRepo.listRequired().isEmpty())
+        }
+        // A scoped pass over one leg agrees with the full one.
+        val full = ftRepo.listAll().toSet()
+        reconciliation.reconcileAffectedRawSmsIds(listOf("sms-out-a"))
+        assertEquals(full, ftRepo.listAll().toSet())
     }
 
     @Test
     fun twoSameAmountSelfTransfersDifferentDates_bothPersist() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3002"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3402"))
 
         val julyOut =
             """
             حوالة صادرة الى حسابك الجاري
-            من: 3001
-            مبلغ: SAR 5,500.00
-            إلى: 3002
+            من: 3401
+            مبلغ: SAR 5,350.00
+            إلى: 3402
             في: 2026-07-15 10:00
             """.trimIndent()
         val julyIn =
             """
             حوالة واردة داخلية
-            مبلغ: SAR 5,500.00
-            إلى: 3002
-            اسم المرسل: براء بخش
-            رقم حساب المرسل: 3001
+            مبلغ: SAR 5,350.00
+            إلى: 3402
+            اسم المرسل: سامي نور
+            رقم حساب المرسل: 3401
             البنك المرسل: بنك الجزيرة
             في: 2026-07-15 10:00
             """.trimIndent()
@@ -372,7 +375,7 @@ class IntraBankSelfTransferReconciliationTest {
         assertEquals(
             setOf(
                 Instant.parse("2026-07-15T07:00:00Z"),
-                Instant.parse("2026-08-27T04:36:00Z"),
+                Instant.parse("2026-08-27T04:51:00Z"),
             ),
             txs.map { it.occurredAt }.toSet(),
         )
@@ -380,8 +383,8 @@ class IntraBankSelfTransferReconciliationTest {
 
     @Test
     fun wronglyMergedSelfTransferLink_releasedOnReconcile() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3002"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3402"))
 
         persistParsed("sms-july-out", outgoingBody.replace("2026-08-27", "2026-07-15"), Instant.parse("2026-07-15T07:00:00Z"))
         persistParsed("sms-july-in", incomingBody.replace("2026-08-27", "2026-07-15"), Instant.parse("2026-07-15T07:00:00Z"))
@@ -402,7 +405,7 @@ class IntraBankSelfTransferReconciliationTest {
         assertEquals(2, ftRepo.listAll().size)
         val augTx = ftRepo.findByRawSmsId("sms-aug-out")!!
         assertEquals(FinancialTransactionType.SELF_TRANSFER, augTx.type)
-        assertEquals(Instant.parse("2026-08-27T04:36:00Z"), augTx.occurredAt)
+        assertEquals(Instant.parse("2026-08-27T04:51:00Z"), augTx.occurredAt)
         assertEquals(setOf("sms-july-out", "sms-july-in"), ftRepo.listRawSmsIds(julyTx.id).toSet())
         assertEquals(setOf("sms-aug-out", "sms-aug-in"), ftRepo.listRawSmsIds(augTx.id).toSet())
     }
@@ -418,7 +421,7 @@ class IntraBankSelfTransferReconciliationTest {
         val stored = ftRepo.listAll()
         assertEquals(2, stored.size)
         assertTrue(stored.all { it.type == FinancialTransactionType.SELF_TRANSFER })
-        assertEquals(Money.of("4000.00", Currency.SAR), selfTransferOutOf3001(stored))
+        assertEquals(Money.of("4000.00", Currency.SAR), selfTransferOutOf3401(stored))
     }
 
     @Test
@@ -483,7 +486,7 @@ class IntraBankSelfTransferReconciliationTest {
 
         val stored = ftRepo.listAll()
         assertEquals(2, stored.size)
-        assertEquals(Money.of("4000.00", Currency.SAR), selfTransferOutOf3001(stored))
+        assertEquals(Money.of("4000.00", Currency.SAR), selfTransferOutOf3401(stored))
     }
 
     @Test
@@ -630,7 +633,7 @@ class IntraBankSelfTransferReconciliationTest {
         val stored = ftRepo.listAll()
         assertEquals(2, stored.size)
         assertTrue(stored.all { it.type == FinancialTransactionType.SELF_TRANSFER })
-        assertEquals(Money.of("4000.00", Currency.SAR), selfTransferOutOf3001(stored))
+        assertEquals(Money.of("4000.00", Currency.SAR), selfTransferOutOf3401(stored))
         assertTrue(reviewRepo.listRequired().isEmpty())
         val first = stored.single { it.occurredAt == Instant.parse("2026-09-02T07:00:00Z") }
         val second = stored.single { it.occurredAt == Instant.parse("2026-09-02T07:08:00Z") }
@@ -648,10 +651,10 @@ class IntraBankSelfTransferReconciliationTest {
             "sms-unrelated-external",
             """
             عملية حوالة مالية صادرة مقبولة
-            خصمت من حساب: 3001
+            خصمت من حساب: 3401
             الى: TEST_BENEFICIARY
             مبلغ العملية: 75.00 SAR
-            المعرف البديل \الايبان : 0593
+            المعرف البديل \الايبان : 0684
             [البنك العربي الوطني]
             في: 2026-09-02 18:00
             رقم المعاملة: TEST_REFERENCE_UNRELATED
@@ -824,10 +827,10 @@ class IntraBankSelfTransferReconciliationTest {
             "sms-external",
             """
             عملية حوالة مالية صادرة مقبولة
-            خصمت من حساب: 3001
+            خصمت من حساب: 3401
             الى: TEST_BENEFICIARY
             مبلغ العملية: 2,000.00 SAR
-            المعرف البديل \الايبان : 0593
+            المعرف البديل \الايبان : 0684
             [البنك العربي الوطني]
             في: 2026-09-02 15:00
             رقم المعاملة: TEST_REFERENCE_EXT
@@ -843,7 +846,7 @@ class IntraBankSelfTransferReconciliationTest {
         val summary = CurrentAccountSummaryCalculator.summarize(
             transactions = stored,
             parsedRecords = parsedRepo.listAll(),
-            ownedAccountContainerIds = setOf(FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001")),
+            ownedAccountContainerIds = setOf(FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401")),
             scopeMode = AccountFlowScopeMode.SingleAccount,
         )
         assertEquals(Money.of("2000.00", Currency.SAR), summary.outflow.selfTransfersOut)
@@ -851,8 +854,8 @@ class IntraBankSelfTransferReconciliationTest {
     }
 
     private suspend fun ownBothAccounts() {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3002"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3402"))
     }
 
     private suspend fun persistPair(suffix: String, local: String, receivedAt: String) {
@@ -929,8 +932,8 @@ class IntraBankSelfTransferReconciliationTest {
                 type = FinancialTransactionType.SELF_TRANSFER,
                 amount = parsed.event.amount!!,
                 occurredAt = occurredAt,
-                sourceContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
-                destinationContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3002"),
+                sourceContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
+                destinationContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3402"),
                 merchant = null,
                 counterparty = parsed.event.counterparty,
                 categoryId = null,
@@ -944,9 +947,9 @@ class IntraBankSelfTransferReconciliationTest {
     private fun intraOut(local: String): String =
         """
         حوالة صادرة الى حسابك الجاري
-        من: 3001
+        من: 3401
         مبلغ: SAR 2,000.00
-        إلى: 3002
+        إلى: 3402
         في: $local
         """.trimIndent()
 
@@ -954,20 +957,20 @@ class IntraBankSelfTransferReconciliationTest {
         """
         حوالة واردة داخلية
         مبلغ: SAR 2,000.00
-        إلى: 3002
+        إلى: 3402
         اسم المرسل: TEST_PERSON
-        رقم حساب المرسل: 3001
+        رقم حساب المرسل: 3401
         البنك المرسل: بنك الجزيرة
         في: $local
         """.trimIndent()
 
-    private suspend fun selfTransferOutOf3001(
+    private suspend fun selfTransferOutOf3401(
         stored: List<com.baraa.masroof.domain.model.FinancialTransaction>,
     ): Money {
         val summary = CurrentAccountSummaryCalculator.summarize(
             transactions = stored,
             parsedRecords = parsedRepo.listAll(),
-            ownedAccountContainerIds = setOf(FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001")),
+            ownedAccountContainerIds = setOf(FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401")),
             scopeMode = AccountFlowScopeMode.SingleAccount,
         )
         return summary.outflow.selfTransfersOut
@@ -980,20 +983,20 @@ class IntraBankSelfTransferReconciliationTest {
     ) {
         val outParsed = parsedRepo.listAll().first { it.event.rawSmsId == outSmsId }
         val inParsed = parsedRepo.listAll().first { it.event.rawSmsId == inSmsId }
-        val amount = Money.of("5500.00", Currency.SAR)
-        val sourceId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001")
-        val destId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3002")
+        val amount = Money.of("5350.00", Currency.SAR)
+        val sourceId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401")
+        val destId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3402")
 
         ftRepo.save(
             com.baraa.masroof.domain.model.FinancialTransaction(
                 id = "tx-stale-out$idSuffix",
                 type = FinancialTransactionType.EXTERNAL_TRANSFER_OUT,
                 amount = amount,
-                occurredAt = Instant.parse("2026-08-27T04:36:00Z"),
+                occurredAt = Instant.parse("2026-08-27T04:51:00Z"),
                 sourceContainerId = sourceId,
                 destinationContainerId = destId,
                 merchant = null,
-                counterparty = "براء بخش",
+                counterparty = "سامي نور",
                 categoryId = null,
                 linkedParsedEventIds = listOf(outParsed.event.id),
             ),
@@ -1004,11 +1007,11 @@ class IntraBankSelfTransferReconciliationTest {
                 id = "tx-stale-in$idSuffix",
                 type = FinancialTransactionType.EXTERNAL_TRANSFER_IN,
                 amount = amount,
-                occurredAt = Instant.parse("2026-08-27T04:36:00Z"),
+                occurredAt = Instant.parse("2026-08-27T04:51:00Z"),
                 sourceContainerId = sourceId,
                 destinationContainerId = destId,
                 merchant = null,
-                counterparty = "براء بخش",
+                counterparty = "سامي نور",
                 categoryId = null,
                 linkedParsedEventIds = listOf(inParsed.event.id),
             ),
@@ -1019,7 +1022,7 @@ class IntraBankSelfTransferReconciliationTest {
     private fun parseSms(
         rawSmsId: String,
         body: String,
-        receivedAt: Instant = Instant.parse("2026-08-27T04:36:00Z"),
+        receivedAt: Instant = Instant.parse("2026-08-27T04:51:00Z"),
     ): ParseResult =
         pipeline.parse(
             SmsParseInput(
@@ -1033,7 +1036,7 @@ class IntraBankSelfTransferReconciliationTest {
     private suspend fun persistParsed(
         rawSmsId: String,
         body: String,
-        receivedAt: Instant = Instant.parse("2026-08-27T04:36:00Z"),
+        receivedAt: Instant = Instant.parse("2026-08-27T04:51:00Z"),
     ) {
         val result = parseSms(rawSmsId, body, receivedAt)
         assertTrue(result is ParseResult.Success)
@@ -1059,7 +1062,7 @@ class IntraBankSelfTransferReconciliationTest {
         event = result.event,
         transactionReference = result.details.transactionReference,
         occurredAtLocal = occurredAtLocal,
-        receivedAt = Instant.parse("2026-08-27T04:36:00Z"),
+        receivedAt = Instant.parse("2026-08-27T04:51:00Z"),
         sourceOwnership = com.baraa.masroof.domain.model.OwnershipStatus.OWNED,
         destinationOwnership = com.baraa.masroof.domain.model.OwnershipStatus.OWNED,
     )

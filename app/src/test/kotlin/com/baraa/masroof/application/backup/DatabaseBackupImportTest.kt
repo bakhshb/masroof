@@ -263,7 +263,7 @@ class DatabaseBackupImportTest {
         try {
             assertEquals(MasroofDatabase.VERSION, migrated.openHelper.writableDatabase.version)
             val cardRepo = RoomCardRegistryRepository.from(migrated)
-            val loaded = cardRepo.get(CardReference(Bank.BANK_ALJAZIRA, "7271"))!!
+            val loaded = cardRepo.get(CardReference(Bank.BANK_ALJAZIRA, "7384"))!!
             assertEquals(OwnershipStatus.OWNED, loaded.ownership)
         } finally {
             migrated.close()
@@ -327,7 +327,7 @@ class DatabaseBackupImportTest {
                     OwnershipStatus.OWNED,
                     cards.get(CardReference(Bank.BANK_ALJAZIRA, "1111"))!!.ownership,
                 )
-                assertNull(cards.get(CardReference(Bank.BANK_ALJAZIRA, "7271")))
+                assertNull(cards.get(CardReference(Bank.BANK_ALJAZIRA, "7384")))
             } finally {
                 restored.close()
                 context.deleteDatabase(MasroofDatabase.NAME)
@@ -392,7 +392,7 @@ class DatabaseBackupImportTest {
                     OwnershipStatus.OWNED,
                     cards.get(CardReference(Bank.BANK_ALJAZIRA, "1111"))!!.ownership,
                 )
-                assertNull(cards.get(CardReference(Bank.BANK_ALJAZIRA, "7271")))
+                assertNull(cards.get(CardReference(Bank.BANK_ALJAZIRA, "7384")))
             } finally {
                 restored.close()
                 context.deleteDatabase(MasroofDatabase.NAME)
@@ -462,7 +462,7 @@ class DatabaseBackupImportTest {
                             OwnershipStatus.OWNED,
                             cards.get(CardReference(Bank.BANK_ALJAZIRA, "1111"))!!.ownership,
                         )
-                        assertNull(cards.get(CardReference(Bank.BANK_ALJAZIRA, "7271")))
+                        assertNull(cards.get(CardReference(Bank.BANK_ALJAZIRA, "7384")))
                         assertFalse(
                             context.getSharedPreferences("onboarding_prefs", Context.MODE_PRIVATE)
                                 .getBoolean("onboarding_completed", false),
@@ -471,7 +471,7 @@ class DatabaseBackupImportTest {
                         assertNull(cards.get(CardReference(Bank.BANK_ALJAZIRA, "1111")))
                         assertEquals(
                             OwnershipStatus.OWNED,
-                            cards.get(CardReference(Bank.BANK_ALJAZIRA, "7271"))!!.ownership,
+                            cards.get(CardReference(Bank.BANK_ALJAZIRA, "7384"))!!.ownership,
                         )
                         assertTrue(
                             context.getSharedPreferences("onboarding_prefs", Context.MODE_PRIVATE)
@@ -543,7 +543,7 @@ class DatabaseBackupImportTest {
         context.deleteDatabase(name)
         val db = Room.databaseBuilder(context, MasroofDatabase::class.java, name).allowMainThreadQueries().build()
         try {
-            RoomCardRegistryRepository.from(db).setOwnership(CardReference(Bank.BANK_ALJAZIRA, "7271"), OwnershipStatus.OWNED)
+            RoomCardRegistryRepository.from(db).setOwnership(CardReference(Bank.BANK_ALJAZIRA, "7384"), OwnershipStatus.OWNED)
             patterns?.let { db.putPatterns(it) }
         } finally { db.close() }
         val exported = File(context.cacheDir, "current-backup.db")

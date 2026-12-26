@@ -9,8 +9,7 @@ import com.baraa.masroof.engine.bank.interpretation.FamilyOrigin
 import com.baraa.masroof.engine.bank.interpretation.FamilySuggestion
 import com.baraa.masroof.engine.bank.interpretation.FamilyTextPreparation
 import com.baraa.masroof.engine.bank.interpretation.FamilyTextShape
-import com.baraa.masroof.engine.bank.patterns.CandidateKind
-import com.baraa.masroof.engine.bank.patterns.GenericCandidateExtractor
+import com.baraa.masroof.engine.bank.patterns.MoneyMention
 import com.baraa.masroof.ml.family.*
 import com.baraa.masroof.parsing.repository.ParsedEventRecord
 
@@ -46,7 +45,7 @@ object FamilyAssistBridge {
         result.facts.amount == null && result.diagnostics.none { it.code in AMOUNT_NOT_READ } && !showsMoney(body)
 
     /** A bank without role rules, or a pattern that did not match, never reads the amount, so the text itself is checked. */
-    fun showsMoney(body: String): Boolean = GenericCandidateExtractor.extract(body).any { it.kind == CandidateKind.MONEY }
+    fun showsMoney(body: String): Boolean = MoneyMention.isIn(body)
     private val AMOUNT_NOT_READ = setOf("MESSAGE_TOO_LONG", "UNSUPPORTED_RULE_CAPABILITY", "FAMILY_OR_DIRECTION_CONFLICT",
         "INVALID_OR_CONFLICTING_PRINCIPAL_CURRENCY", "CONFLICTING_FOREIGN_PRINCIPAL")
 

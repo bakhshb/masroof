@@ -63,7 +63,7 @@ internal fun bankSupportStatus(bank: PatternBankView): BankSupportStatus {
     val active = movement.filter { it.enabled }
     val pending = active.count { !it.canApply }
     return when {
-        movement.isEmpty() -> BankSupportStatus(R.string.settings_bank_needs_teaching, MasroofCardAccent.None)
+        movement.isEmpty() -> BankSupportStatus(R.string.settings_bank_no_patterns, MasroofCardAccent.None)
         active.isEmpty() -> BankSupportStatus(R.string.settings_bank_patterns_disabled, MasroofCardAccent.None)
         pending == active.size -> BankSupportStatus(R.string.settings_bank_needs_approval, MasroofCardAccent.Liability)
         pending > 0 -> BankSupportStatus(R.plurals.settings_bank_partly_approved, MasroofCardAccent.Liability, pending)

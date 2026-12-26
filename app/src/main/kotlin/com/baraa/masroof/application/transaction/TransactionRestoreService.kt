@@ -62,9 +62,10 @@ class TransactionRestoreService(
 
         // From here on the message is in the review list until a transaction links it, and recovery finishes a cut pass.
         recordOutcome(review.id, rawSmsId, UserDecisionKind.RESTORE) { now ->
-            reviewRepository.reopenIgnored(rawSmsId, now).also { if (it) processingRecovery.markPending(rawSmsId) }
+            reviewRepository.reopenIgnored(rawSmsId, now).also { if (it) processingRecovery.markPending(listOf(rawSmsId)) }
         } ?: return RestoreResult.Rejected("review_clear_failed")
 
+        val marks = processingRecovery.marks(listOf(rawSmsId))
         val report = try {
             reconciliation.reconcileAffectedRawSmsIds(listOf(rawSmsId))
         } catch (e: CancellationException) {
@@ -86,7 +87,7 @@ class TransactionRestoreService(
             // His restore, not the pass, closes the review of the row it posted.
             if (tx != null) reviewRepository.markResolved(review.id, ReviewResolutionKind.USER_FINANCIAL_TYPE, clock.now(), null)
             report?.let { reviewQueueUpdater.applyReport(it) }
-            if (completeReport != null) processingRecovery.clear(listOf(rawSmsId))
+            if (completeReport != null) processingRecovery.clear(marks)
         } catch (e: CancellationException) {
             processingRecovery.scheduleBatchRecovery()
             throw e

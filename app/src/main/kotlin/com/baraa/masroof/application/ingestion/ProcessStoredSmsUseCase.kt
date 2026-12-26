@@ -377,8 +377,9 @@ class ProcessStoredSmsUseCase(
         deriveImmediately: Boolean,
     ): SmsIngestionResult.DerivedIncomplete? {
         debugProcessHalt.afterDurableWrite(DebugProcessHalt.PARSED)
+        val marks = if (deriveImmediately) processingRecovery.marks(listOf(event.rawSmsId)) else emptyMap()
         val incomplete = if (deriveImmediately) afterParsedEvent(event, details, logOutcome) else null
-        if (incomplete == null && deriveImmediately) processingRecovery.clear(listOf(event.rawSmsId))
+        if (incomplete == null) processingRecovery.clear(marks)
         // A reader seeing this marker must observe the retained processing-retry row.
         debugProcessHalt.markIfReconcileHeld()
         return incomplete

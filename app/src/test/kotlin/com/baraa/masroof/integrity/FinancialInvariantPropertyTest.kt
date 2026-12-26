@@ -111,18 +111,18 @@ class FinancialInvariantPropertyTest {
                 )
                 assertEquals("seed=$seed fleet inflow", "0.00", snapshot.accountsFleetInflow)
                 assertEquals("seed=$seed fleet outflow", "0.00", snapshot.accountsFleetOutflow)
-                assertEquals("seed=$seed salary fabricated", "0.00", snapshot.metrics["account:BANK_ALJAZIRA:3001:salary"])
+                assertEquals("seed=$seed salary fabricated", "0.00", snapshot.metrics["account:BANK_ALJAZIRA:3401:salary"])
                 assertEquals(
                     "seed=$seed outside spending",
                     "0.00",
-                    snapshot.metrics["account:BANK_ALJAZIRA:3001:externalTransfersOut"],
+                    snapshot.metrics["account:BANK_ALJAZIRA:3401:externalTransfersOut"],
                 )
                 assertFinancialInvariants(world, seed, "inside_window")
             }
         }
 
         DashboardLedgerWorld(context()).use { world ->
-            ownAccounts(world, listOf("3001", "3002"))
+            ownAccounts(world, listOf("3401", "3402"))
             val seed = IntegritySeeds.AFTER_WINDOW
             val rows = listOf(
                 providerRow("after-out", intraOut("2026-09-03 10:38"), "2026-09-03T07:38:00Z"),
@@ -143,8 +143,8 @@ class FinancialInvariantPropertyTest {
                 )
             }
             val snapshot = GoldenLedgerRunner.read(world, periodScenario("after_window"))
-            assertEquals("seed=$seed salary", "0.00", snapshot.metrics["account:BANK_ALJAZIRA:3001:salary"])
-            assertEquals("seed=$seed other income", "0.00", snapshot.metrics["account:BANK_ALJAZIRA:3001:otherIncome"])
+            assertEquals("seed=$seed salary", "0.00", snapshot.metrics["account:BANK_ALJAZIRA:3401:salary"])
+            assertEquals("seed=$seed other income", "0.00", snapshot.metrics["account:BANK_ALJAZIRA:3401:otherIncome"])
             assertEquals("seed=$seed spending", "0.00", snapshot.spendingGross)
             assertFinancialInvariants(world, seed, "after_window")
         }
@@ -175,7 +175,7 @@ class FinancialInvariantPropertyTest {
         )
         for ((seed, ordered) in seededOrders(IntegritySeeds.AMBIGUOUS_TIE, rows)) {
             DashboardLedgerWorld(context()).use { world ->
-                ownAccounts(world, listOf("3001", "3002"))
+                ownAccounts(world, listOf("3401", "3402"))
                 GoldenLedgerRunner.requireSuccessfulImport(
                     id = "ambiguous-tie seed=$seed",
                     imported = world.importProviderRows(ordered),
@@ -191,7 +191,7 @@ class FinancialInvariantPropertyTest {
                 val snapshot = GoldenLedgerRunner.read(world, periodScenario("ambiguous_tie"))
                 assertEquals("seed=$seed fleet inflow", "0.00", snapshot.accountsFleetInflow)
                 assertEquals("seed=$seed fleet outflow", "0.00", snapshot.accountsFleetOutflow)
-                assertEquals("seed=$seed other income", "0.00", snapshot.metrics["account:BANK_ALJAZIRA:3001:otherIncome"])
+                assertEquals("seed=$seed other income", "0.00", snapshot.metrics["account:BANK_ALJAZIRA:3401:otherIncome"])
                 assertFinancialInvariants(world, seed, "ambiguous_tie")
             }
         }
@@ -201,7 +201,7 @@ class FinancialInvariantPropertyTest {
     fun informationalSms_stayUnposted_andUnrecognizedSender_isOutsideCoverage() = runBlocking {
         val seed = IntegritySeeds.FORWARD
         DashboardLedgerWorld(context()).use { world ->
-            ownAccounts(world, listOf("3001"))
+            ownAccounts(world, listOf("3401"))
             ownCard(world, "2210", CardType.DEBIT)
             val recognized = listOf(
                 providerRow("cov-purchase", bakeryPurchaseBody(), "2026-09-05T06:15:00Z"),
@@ -256,14 +256,14 @@ class FinancialInvariantPropertyTest {
         val seed = IntegritySeeds.CURRENCY
         val sarScenario = GoldenLedgerCorpus.load("live_inbox_twin")
         DashboardLedgerWorld(context()).use { world ->
-            ownCard(world, "7271", CardType.CREDIT)
+            ownCard(world, "7384", CardType.CREDIT)
             val rows = GoldenLedgerRunner.providerRows(sarScenario) + providerRow(
                 providerMessageId = "fx-sep-6",
                 body = usdPurchaseBody(),
                 receivedAt = "2026-09-06T07:00:00Z",
             )
             prepareShuffled(world, sarScenario, seed, rows)
-            ownCard(world, "7271", CardType.CREDIT)
+            ownCard(world, "7384", CardType.CREDIT)
             val snapshot = GoldenLedgerRunner.read(world, sarScenario)
             val stored = world.ftRepo.listAll()
             val sar = stored.single { it.amount.currency == Currency.SAR }

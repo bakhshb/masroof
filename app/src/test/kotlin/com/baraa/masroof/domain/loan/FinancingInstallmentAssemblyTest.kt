@@ -24,11 +24,11 @@ class FinancingInstallmentAssemblyTest {
 
     private val body = """
         خصم: قسط تمويل
-        من: 3001
-        القسط: SAR 3,036.11
-        المبلغ المتبقي: SAR 33,397.25
+        من: 3401
+        القسط: SAR 2,871.46
+        المبلغ المتبقي: SAR 31,586.06
         لـ: تمويل شخصي
-        في: 2026-08-27 01:10
+        في: 2026-08-27 01:25
     """.trimIndent()
 
     @Test
@@ -38,14 +38,14 @@ class FinancingInstallmentAssemblyTest {
                 rawSmsId = "sms-loan",
                 sender = "AlJazira",
                 body = body,
-                receivedAt = Instant.parse("2026-08-27T01:10:00Z"),
+                receivedAt = Instant.parse("2026-08-27T01:25:00Z"),
             ),
         ) as ParseResult.Success
 
         assertEquals(MessageFamily.FINANCING_INSTALLMENT, result.event.messageFamily)
         assertEquals(ParseStatus.SUCCESS, result.event.parseStatus)
-        assertEquals(Money.of("3036.11", Currency.SAR), result.event.amount)
-        assertEquals("3001", result.event.sourceAccountRef?.maskedNumber)
+        assertEquals(Money.of("2871.46", Currency.SAR), result.event.amount)
+        assertEquals("3401", result.event.sourceAccountRef?.maskedNumber)
         assertEquals("تمويل شخصي", result.event.counterparty)
         assertEquals(LoanType.PERSONAL, result.details.loanType)
     }
@@ -57,13 +57,13 @@ class FinancingInstallmentAssemblyTest {
                 rawSmsId = "sms-loan",
                 sender = "AlJazira",
                 body = body,
-                receivedAt = Instant.parse("2026-08-27T01:10:00Z"),
+                receivedAt = Instant.parse("2026-08-27T01:25:00Z"),
             ),
         ) as ParseResult.Success
 
         val outcome = TransactionAssembler.assembleSingle(
             event = parsed.event,
-            receivedAt = Instant.parse("2026-08-27T01:10:00Z"),
+            receivedAt = Instant.parse("2026-08-27T01:25:00Z"),
             sourceOwnership = OwnershipStatus.OWNED,
             destinationOwnership = OwnershipStatus.OWNED,
             cardOwnership = OwnershipStatus.UNKNOWN,
@@ -73,7 +73,7 @@ class FinancingInstallmentAssemblyTest {
 
         assertEquals(FinancialTransactionType.LOAN_REPAYMENT, outcome.transaction.type)
         assertEquals(
-            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
+            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
             outcome.transaction.sourceContainerId,
         )
         assertEquals(
@@ -90,13 +90,13 @@ class FinancingInstallmentAssemblyTest {
                 rawSmsId = "sms-loan",
                 sender = "AlJazira",
                 body = body,
-                receivedAt = Instant.parse("2026-08-27T01:10:00Z"),
+                receivedAt = Instant.parse("2026-08-27T01:25:00Z"),
             ),
         ) as ParseResult.Success
 
         val outcome = TransactionAssembler.assembleSingle(
             event = parsed.event,
-            receivedAt = Instant.parse("2026-08-27T01:10:00Z"),
+            receivedAt = Instant.parse("2026-08-27T01:25:00Z"),
             sourceOwnership = OwnershipStatus.OWNED,
             destinationOwnership = OwnershipStatus.UNKNOWN,
             cardOwnership = OwnershipStatus.UNKNOWN,

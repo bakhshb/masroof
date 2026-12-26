@@ -28,7 +28,7 @@ import org.junit.Test
 /** Approved account/card links complete only the role a built-in or taught message leaves empty. Fictional values. */
 class BundledPatternLinksTest {
     private val barq = BankId("BANK_BARQ")
-    private val incoming = "حوالة واردة داخلية\n100.00 SAR\nحساب المرسل: **5555\n2026-10-02 22:01"
+    private val incoming = "حوالة واردة داخلية\n100.00 SAR\nحساب المرسل: **5555\n2026-10-02 22:16"
     private val purchase = "شراء\nمبلغ 25 SAR\nلدى TEST\n2026-09-15 12:30"
 
     @Test fun incomingTransferWithoutOwnAccount_postsOnlyToTheLinkedAccount() {
@@ -43,7 +43,7 @@ class BundledPatternLinksTest {
         assertEquals(ParseStatus.REVIEW_REQUIRED, unlinked.status)
         assertTrue(unlinked.diagnostics.any { it.code == "MISSING_TRANSFER_DESTINATION" })
 
-        val named = "حوالة واردة داخلية\n100.00 SAR\nحساب المرسل: **5555\nلحساب: **9999\n2026-10-02 22:01"
+        val named = "حوالة واردة داخلية\n100.00 SAR\nحساب المرسل: **5555\nلحساب: **9999\n2026-10-02 22:16"
         // A destination the message names stays the message's; the link only fills a missing one.
         val other = run("barq.transfer-in", named, link(PatternAccountRole.DESTINATION, "1234"))
         assertEquals(ParseStatus.SUCCESS, other.status)
@@ -124,6 +124,6 @@ class BundledPatternLinksTest {
         return PatternFactInterpreter(config).interpretRouted(input(body), barq)
     }
 
-    private fun input(body: String) = MessageInput("links", "barq app", body, Instant.parse("2026-10-02T19:01:00Z"), true)
+    private fun input(body: String) = MessageInput("links", "barq app", body, Instant.parse("2026-10-02T19:16:00Z"), true)
     private fun mapped(body: String, result: Interpretation) = InterpretationDraftMapper().map(input(body), result, Bank("BANK_BARQ"))
 }

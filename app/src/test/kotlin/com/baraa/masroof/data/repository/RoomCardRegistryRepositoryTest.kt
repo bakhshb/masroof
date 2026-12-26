@@ -121,7 +121,7 @@ class RoomCardRegistryRepositoryTest {
         val bank = Bank.BANK_ALJAZIRA
         seedCard("3333", CardRole.PRIMARY)
         val accounts = RoomAccountRegistryRepository.from(database)
-        val account = com.baraa.masroof.domain.model.AccountReference(bank, "3001")
+        val account = com.baraa.masroof.domain.model.AccountReference(bank, "3401")
         accounts.observe(account, "sms-account")
         accounts.setOwnership(account, OwnershipStatus.OWNED)
         repository.configure(CardReference(bank, "3333"), com.baraa.masroof.domain.model.CardConfiguration(
@@ -159,7 +159,7 @@ class RoomCardRegistryRepositoryTest {
             com.baraa.masroof.domain.model.CardConfiguration(com.baraa.masroof.domain.model.CardNetwork.MADA, CardType.CREDIT, CardRole.PRIMARY),
             com.baraa.masroof.domain.model.CardConfiguration(null, CardType.CREDIT, CardRole.SUPPLEMENTARY, "1111"),
             com.baraa.masroof.domain.model.CardConfiguration(com.baraa.masroof.domain.model.CardNetwork.MADA, CardType.DEBIT,
-                linkedAccount = com.baraa.masroof.domain.model.AccountReference(Bank("D360"), "3001")),
+                linkedAccount = com.baraa.masroof.domain.model.AccountReference(Bank("D360"), "3401")),
             com.baraa.masroof.domain.model.CardConfiguration(com.baraa.masroof.domain.model.CardNetwork.MADA, CardType.DEBIT, CardRole.PRIMARY),
         )
         invalid.forEach { draft ->
@@ -202,14 +202,14 @@ class RoomCardRegistryRepositoryTest {
     }
 
     /** A debit row written before card setup validated network and account together. */
-    /** Primary 1111 with supplementary 2222, and 3333 stored as an old debit card linked to account 3001. */
+    /** Primary 1111 with supplementary 2222, and 3333 stored as an old debit card linked to account 3401. */
     private suspend fun seedLegacyDebitBesideCreditFacility(bank: Bank) {
         seedCard("1111", CardRole.PRIMARY)
         seedCard("2222", CardRole.STANDALONE)
         repository.configure(CardReference(bank, "2222"), com.baraa.masroof.domain.model.CardConfiguration(null, CardType.CREDIT, CardRole.SUPPLEMENTARY, "1111"))
         seedCard("3333", CardRole.STANDALONE)
         markLegacyDebit("3333")
-        database.cardRegistryDao().updateLinkedAccount(bank.id, "3333", bank.id, "3001")
+        database.cardRegistryDao().updateLinkedAccount(bank.id, "3333", bank.id, "3401")
     }
 
     private suspend fun markLegacyDebit(last4: String) {

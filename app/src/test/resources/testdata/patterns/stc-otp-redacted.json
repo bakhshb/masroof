@@ -1,5 +1,5 @@
 {
-  "source": "User-provided STC Bank non-financial message; OTP removed before saving",
+  "source": "STC Bank non-financial message wording; the code is a placeholder",
   "sender": "STC Bank",
-  "body": "[REDACTED] is your OTP\nFor: Transfer to contact\nAmount: 200.00 SAR\n*Do not share the code"
+  "body": "[REDACTED] is your OTP\nFor: Transfer to contact\nAmount: 210.00 SAR\n*Do not share the code"
 }

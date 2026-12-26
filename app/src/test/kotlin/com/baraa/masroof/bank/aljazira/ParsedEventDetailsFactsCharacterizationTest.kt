@@ -21,11 +21,11 @@ class ParsedEventDetailsFactsCharacterizationTest {
     fun creditPurchase_populatesCreditChannelAndBalances() {
         val body = """
             شراء عبر نقاط البيع (Google Pay)
-            بطاقة ائتمانية: 7271
+            بطاقة ائتمانية: 7384
             لدى: Ramadan Gifts
             بمبلغ: 75.00 SAR
-            الرصيد المتاح: 14569.09 SAR
-            إجمالي المبلغ المستحق:3921.11 SAR
+            الرصيد المتاح: 13827.64 SAR
+            إجمالي المبلغ المستحق:3648.29 SAR
         """.trimIndent()
         val details = parseDetails(body)
         assertEquals(CardSmsChannel.CREDIT, details.cardSmsChannel)
@@ -37,10 +37,10 @@ class ParsedEventDetailsFactsCharacterizationTest {
     fun unlabeledCardPurchaseWithAvailableBalance_isCredit() {
         val body = """
             شراء عبر الانترنت
-            بطاقة: 7271
+            بطاقة: 7384
             لدى: Keeta
-            بمبلغ: 51.99 SAR
-            الرصيد المتاح: SAR 17230.03
+            بمبلغ: 46.85 SAR
+            الرصيد المتاح: SAR 16482.57
         """.trimIndent()
         assertEquals(CardSmsChannel.CREDIT, parseDetails(body).cardSmsChannel)
     }
@@ -60,8 +60,8 @@ class ParsedEventDetailsFactsCharacterizationTest {
     fun accountBalanceNotice_isNotACreditCardChannel() {
         val body = """
             إشعار رصيد
-            حساب: 3001
-            الرصيد المتاح: SAR 17230.03
+            حساب: 3401
+            الرصيد المتاح: SAR 16482.57
         """.trimIndent()
         assertEquals(null, parseAny(body).cardSmsChannel)
     }
@@ -71,8 +71,8 @@ class ParsedEventDetailsFactsCharacterizationTest {
         val body = """
             شراء من نقاط البيع
             بطاقة مدى: 2210
-            خصمت من حساب: 3001
-            بمبلغ: 51.99 SAR
+            خصمت من حساب: 3401
+            بمبلغ: 46.85 SAR
             الرصيد المتاح: SAR 100.00
         """.trimIndent()
         assertEquals(CardSmsChannel.DEBIT, parseDetails(body).cardSmsChannel)
@@ -82,8 +82,8 @@ class ParsedEventDetailsFactsCharacterizationTest {
     fun madaPurchase_populatesDebitChannel() {
         val body = """
             شراء عبر نقاط البيع (Google Pay)
-            بطاقة مدى: 8219
-            بمبلغ: 127.00 SAR
+            بطاقة مدى: 8405
+            بمبلغ: 134.00 SAR
         """.trimIndent()
         val details = parseDetails(body)
         assertEquals(CardSmsChannel.DEBIT, details.cardSmsChannel)
@@ -93,10 +93,10 @@ class ParsedEventDetailsFactsCharacterizationTest {
     fun internationalPurchase_populatesExchangeRateAndFee() {
         val body = """
             شراء عبر الانترنت
-            بطاقة ائتمانية: 7271
-            بمبلغ: USD 23.00
-            رسوم العمليات الدولية: 1.99
-            سعر الصرف: 3.756957
+            بطاقة ائتمانية: 7384
+            بمبلغ: USD 24.00
+            رسوم العمليات الدولية: 2.07
+            سعر الصرف: 3.761428
         """.trimIndent()
         val details = parseDetails(body)
         assertNotNull(details.exchangeRate)
@@ -108,8 +108,8 @@ class ParsedEventDetailsFactsCharacterizationTest {
     fun financingInstallment_populatesLoanType() {
         val body = """
             خصم: قسط تمويل
-            من: 3001
-            القسط: SAR 3,036.11
+            من: 3401
+            القسط: SAR 2,871.46
             لـ: تمويل شخصي
         """.trimIndent()
         val details = parseDetails(body)
@@ -121,18 +121,18 @@ class ParsedEventDetailsFactsCharacterizationTest {
         val body = """
             شراء من نقاط البيع
             بطاقة مدى: 2210
-            خصمت من حساب: 3001
-            بمبلغ: 51.99 SAR
+            خصمت من حساب: 3401
+            بمبلغ: 46.85 SAR
         """.trimIndent()
         val details = parseDetails(body)
-        assertEquals("3001", details.debitSourceAccountLast4)
+        assertEquals("3401", details.debitSourceAccountLast4)
     }
 
     @Test
     fun salaryTransferIn_populatesSalaryIncomeWording() {
         val body = """
             حوالة واردة راتب
-            مبلغ: SAR 3,191.68
+            مبلغ: SAR 3,248.35
         """.trimIndent()
         val details = parseDetails(body)
         assertEquals(true, details.salaryIncomeWording)
@@ -142,7 +142,7 @@ class ParsedEventDetailsFactsCharacterizationTest {
     fun statementSms_populatesStatementChannelAndDueDate() {
         val body = """
             إصدار كشف حساب
-            المبلغ المستحق: 3921.11 SAR
+            المبلغ المستحق: 3648.29 SAR
             تاريخ الاستحقاق: 15/08/2026
         """.trimIndent()
         val details = parseDetails(body)
@@ -156,7 +156,7 @@ class ParsedEventDetailsFactsCharacterizationTest {
                 rawSmsId = "sms-1",
                 sender = "AlJazira",
                 body = body,
-                receivedAt = Instant.parse("2026-08-03T10:24:00Z"),
+                receivedAt = Instant.parse("2026-08-03T10:39:00Z"),
             ),
         ).parsedDetails()
 

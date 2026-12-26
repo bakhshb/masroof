@@ -93,7 +93,7 @@ class RoomAccountRegistryRepository(
     /**
      * Exact composite-key lookup first. When the exact row is missing or still
      * [OwnershipStatus.UNKNOWN], fall back to a unique same-bank last-4 suffix match
-     * so SMS refs like 3001 resolve owned registry rows stored as longer masks.
+     * so SMS refs like 3401 resolve owned registry rows stored as longer masks.
      */
     private suspend fun findRegistryEntry(reference: AccountReference): AccountRegistryEntity? {
         if (!RegistryIdentity.isKnownBank(reference.bank)) return null

@@ -28,7 +28,7 @@ class OnboardingViewModel(
     private val historicalImportGateway: HistoricalImportGateway,
     private val onboardingOwnershipWorkflow: OnboardingOwnershipWorkflow,
     private val refreshReviewQueue: suspend () -> Unit,
-    private val reconcileOwnershipChange: suspend (ReviewWorkflowService.OwnershipChange) -> Unit = {},
+    private val reconcileOwnershipChange: suspend (suspend () -> ReviewWorkflowService.OwnershipChange) -> Unit = { it() },
     private val databaseBackupService: DatabaseBackupGateway,
     private val permissionStateProvider: () -> Boolean,
     private val zoneId: ZoneId = TransactionLocalDate.zone,

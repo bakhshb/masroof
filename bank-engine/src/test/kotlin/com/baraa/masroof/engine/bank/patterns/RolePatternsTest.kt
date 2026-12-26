@@ -33,7 +33,7 @@ class RolePatternsTest {
     }
 
     @Test fun approvedLearnedAndRoleMatchesRemainConflictsEvenWithTheSameFamily() {
-        val taught = SavedMessagePattern.fromChoices("taught", bank.bankId, "OTHER", "PURCHASE", body,
+        val taught = taughtPattern("taught", bank.bankId, "OTHER", "PURCHASE", body,
             listOf("amount" to "10 SAR", "card" to "1234", "merchant" to "SHOP", "occurred_at" to "2026-10-15 12:30").map { (field, value) ->
                 FieldChoice(field, body.indexOf(value), body.indexOf(value) + value.length)
             })
@@ -58,7 +58,7 @@ class RolePatternsTest {
 
     @Test fun aLearnedDefinitionCannotBypassQuotedContextWhenTheBuiltInRoleIsDisabled() {
         val quoted = ">" + body
-        val taught = SavedMessagePattern.fromChoices("quoted", bank.bankId, "OTHER", "PURCHASE", quoted,
+        val taught = taughtPattern("quoted", bank.bankId, "OTHER", "PURCHASE", quoted,
             listOf("amount" to "10 SAR", "card" to "1234", "occurred_at" to "2026-10-15 12:30").map { (field, value) ->
                 FieldChoice(field, quoted.indexOf(value), quoted.indexOf(value) + value.length)
             }).copy(factContract = PatternFactContract(MessageFamily.PURCHASE, MoneyDirection.OUTGOING, cardBank = BankId(bank.bankId)))

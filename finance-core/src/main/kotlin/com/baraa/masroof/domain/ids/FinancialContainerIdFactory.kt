@@ -8,7 +8,7 @@ import java.security.MessageDigest
 /**
  * Deterministic, bank-scoped FinancialContainer ids.
  *
- * Account and card namespaces are separate so account 7271 and card 7271 never collide.
+ * Account and card namespaces are separate so account 7384 and card 7384 never collide.
  *
  * [Bank.UNKNOWN] is not a durable financial-container identity: direct factory
  * methods reject it; reference helpers return null.

@@ -25,12 +25,12 @@ class BankHierarchyBuilderTest {
     fun nestsLinkedMadaUnderCurrentAccountAndLeavesUnlinkedDebitAtBankLevel() {
         val bank = Bank.BANK_ALJAZIRA
         val ownedAccounts = listOf(
-            account(masked = "****3001"),
+            account(masked = "****3401"),
         )
         val creditFacilities = CreditFacilitiesOverview(
             facilities = emptyList(),
             debitCards = listOf(
-                debitOverview(last4 = "5555", linkedMask = "3001"),
+                debitOverview(last4 = "5555", linkedMask = "3401"),
                 debitOverview(last4 = "8888", linkedMask = null),
             ),
             currency = Currency.SAR,
@@ -44,7 +44,7 @@ class BankHierarchyBuilderTest {
         val tree = hierarchy.banks.single()
         assertEquals(bank, tree.bank)
         assertEquals(1, tree.currentAccounts.size)
-        assertEquals("****3001", tree.currentAccounts.single().maskedNumber)
+        assertEquals("****3401", tree.currentAccounts.single().maskedNumber)
         assertEquals(listOf("5555"), tree.currentAccounts.single().debitCards.map { it.last4 })
         assertEquals(listOf("8888"), tree.unlinkedDebitCards.map { it.last4 })
     }

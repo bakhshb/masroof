@@ -83,8 +83,8 @@ class ReviewListRefreshTest {
     @Test
     fun refresh_readsTheQueueAndLeavesOlderHistoryUnposted() = runTest {
         World().use { world ->
-            world.confirmCardOwned("7271")
-            world.persistPurchase(smsId = "sms-old", eventId = "pe-old", amount = "19.00", last4 = "7271")
+            world.confirmCardOwned("7384")
+            world.persistPurchase(smsId = "sms-old", eventId = "pe-old", amount = "19.00", last4 = "7384")
             world.requireReview("sms-review", "needs a person")
             world.parsed.reset()
 
@@ -101,8 +101,8 @@ class ReviewListRefreshTest {
     @Test
     fun resolvedActionReload_doesNotRunFullReconciliation() = runTest {
         World().use { world ->
-            world.confirmCardOwned("7271")
-            world.persistPurchase(smsId = "sms-old", eventId = "pe-old", amount = "19.00", last4 = "7271")
+            world.confirmCardOwned("7384")
+            world.persistPurchase(smsId = "sms-old", eventId = "pe-old", amount = "19.00", last4 = "7384")
             val reviewId = world.requireReview("sms-review", "needs a person")
             world.parsed.reset()
             val viewModel = world.viewModel
@@ -131,7 +131,7 @@ class ReviewListRefreshTest {
                 family = MessageFamily.NON_FINANCIAL,
             )
             world.requireReview("sms-notice", "non_financial_or_informational_message")
-            world.persistPurchase(smsId = "sms-old", eventId = "pe-old", amount = "8.00", last4 = "7271")
+            world.persistPurchase(smsId = "sms-old", eventId = "pe-old", amount = "8.00", last4 = "7384")
             world.parsed.reset()
 
             world.viewModel.dismissAllInformational()
@@ -207,7 +207,7 @@ class ReviewListRefreshTest {
     @Test
     fun ownershipFollowUp_reconcilesTheCardWithoutFullHistory() = runTest {
         World().use { world ->
-            world.persistPurchase(smsId = "sms-owned", eventId = "pe-owned", amount = "12.00", last4 = "7271")
+            world.persistPurchase(smsId = "sms-owned", eventId = "pe-owned", amount = "12.00", last4 = "7384")
             world.persistPurchase(smsId = "sms-other", eventId = "pe-other", amount = "9.00", last4 = "1111")
             val reviewId = world.requireReview("sms-owned", "purchase_instrument_ownership_unknown")
             world.parsed.reset()
@@ -215,7 +215,7 @@ class ReviewListRefreshTest {
 
             viewModel.openDetail(reviewId)
             advanceUntilIdle()
-            assertEquals("7271", viewModel.uiState.value.selectedDetail?.ownershipCard?.last4)
+            assertEquals("7384", viewModel.uiState.value.selectedDetail?.ownershipCard?.last4)
             viewModel.confirmOwnershipCardOwned()
             advanceUntilIdle()
 
@@ -249,8 +249,8 @@ class ReviewListRefreshTest {
     @Test
     fun restoreFollowUp_doesNotRunFullReconciliation() = runTest {
         World().use { world ->
-            world.confirmCardOwned("7271")
-            world.persistPurchase(smsId = "sms-buy", eventId = "pe-buy", amount = "40.00", last4 = "7271")
+            world.confirmCardOwned("7384")
+            world.persistPurchase(smsId = "sms-buy", eventId = "pe-buy", amount = "40.00", last4 = "7384")
             world.persistPurchase(smsId = "sms-old", eventId = "pe-old", amount = "9.00", last4 = "1111")
             val reviewId = world.requireReview("sms-buy", "user_ignored_transaction")
             world.reviewRepo.markResolved(
@@ -278,8 +278,8 @@ class ReviewListRefreshTest {
     @Test
     fun restoreWithARejectedType_keepsTheRowAndSaysTheTypeWasKept() = runTest {
         World().use { world ->
-            world.confirmCardOwned("7271")
-            world.persistPurchase(smsId = "sms-buy", eventId = "pe-buy", amount = "40.00", last4 = "7271")
+            world.confirmCardOwned("7384")
+            world.persistPurchase(smsId = "sms-buy", eventId = "pe-buy", amount = "40.00", last4 = "7384")
             val reviewId = world.requireReview("sms-buy", "user_ignored_transaction")
             world.reviewRepo.markResolved(reviewId, ReviewResolutionKind.USER_NON_FINANCIAL, clock.now(), null)
             val viewModel = world.viewModel
@@ -298,15 +298,15 @@ class ReviewListRefreshTest {
     @Test
     fun correctionFollowUp_readsTheQueueWithoutFullReconciliation() = runTest {
         World().use { world ->
-            world.confirmCardOwned("7271")
-            world.persistPurchase(smsId = "sms-buy", eventId = "pe-buy", amount = null, last4 = "7271")
+            world.confirmCardOwned("7384")
+            world.persistPurchase(smsId = "sms-buy", eventId = "pe-buy", amount = null, last4 = "7384")
             world.persistPurchase(smsId = "sms-old", eventId = "pe-old", amount = "9.00", last4 = "1111")
             val reviewId = world.requireReview("sms-buy", "missing_amount")
             world.parsed.reset()
 
             val corrected = world.workflow.applyCorrection(
                 reviewId = reviewId,
-                correctedAmount = Money.of("51.99", Currency.SAR),
+                correctedAmount = Money.of("46.85", Currency.SAR),
             )
             val summaries = world.loader.loadSummaries()
 
@@ -324,10 +324,10 @@ class ReviewListRefreshTest {
             val read = world.parsed.findByRawSmsId("wrong-amount")
             val message = world.rawRepo.getById("wrong-amount")
 
-            world.viewModel.correct(ReviewCorrectionDraft(amountText = "٥١٫٩٩"))
+            world.viewModel.correct(ReviewCorrectionDraft(amountText = "٤٦٫٨٥"))
             advanceUntilIdle()
 
-            assertEquals(Money.of("51.99", Currency.SAR), world.transactions.findByRawSmsId("wrong-amount")?.amount)
+            assertEquals(Money.of("46.85", Currency.SAR), world.transactions.findByRawSmsId("wrong-amount")?.amount)
             assertEquals(ReviewMessage.CORRECTED, world.viewModel.uiState.value.message)
             assertNull(world.viewModel.uiState.value.selectedDetail)
             assertEquals(ReviewResolutionKind.USER_CORRECTION, world.reviewRepo.getById(id)!!.resolutionKind)
@@ -486,25 +486,25 @@ class ReviewListRefreshTest {
     }
 
     @Test
-    fun returnFromTeachingKeepsPendingDetailUntilProcessingActuallyResolvesIt() = runTest {
+    fun returnFromPatternApprovalKeepsPendingDetailUntilProcessingActuallyResolvesIt() = runTest {
         World().use { world ->
-            val id = world.requireReview("teaching-return", "unsupported_format")
+            val id = world.requireReview("approval-return", "unsupported_format")
             world.viewModel.openDetail(id)
             advanceUntilIdle()
             world.parsed.reset()
-            world.viewModel.refreshAfterPatternTeaching()
+            world.viewModel.refreshAfterPatternApproval()
             advanceUntilIdle()
             assertEquals(id, world.viewModel.uiState.value.selectedDetail?.id)
             assertNull(world.viewModel.uiState.value.message)
-            assertNull(world.transactions.findByRawSmsId("teaching-return"))
-            world.viewModel.refreshAfterPatternTeaching()
+            assertNull(world.transactions.findByRawSmsId("approval-return"))
+            world.viewModel.refreshAfterPatternApproval()
             world.viewModel.closeDetail()
             advanceUntilIdle()
             assertNull(world.viewModel.uiState.value.selectedDetail)
             world.viewModel.openDetail(id)
             advanceUntilIdle()
             world.reviewRepo.markResolved(id, ReviewResolutionKind.USER_FINANCIAL_TYPE, clock.now(), null)
-            world.viewModel.refreshAfterPatternTeaching()
+            world.viewModel.refreshAfterPatternApproval()
             advanceUntilIdle()
             assertNull(world.viewModel.uiState.value.selectedDetail)
             assertTrue(world.viewModel.uiState.value.items.isEmpty())
@@ -594,8 +594,8 @@ class ReviewListRefreshTest {
 
         /** A purchase whose reading was not trusted, open on its detail. */
         suspend fun openWaitingPurchase(smsId: String): String {
-            confirmCardOwned("7271")
-            persistPurchase(smsId, "pe-$smsId", amount = "8340.50", last4 = "7271", status = ParseStatus.REVIEW_REQUIRED)
+            confirmCardOwned("7384")
+            persistPurchase(smsId, "pe-$smsId", amount = "8340.50", last4 = "7384", status = ParseStatus.REVIEW_REQUIRED)
             return requireReview(smsId, "parse_review_required").also(viewModel::openDetail).also { dispatcher.scheduler.advanceUntilIdle() }
         }
 

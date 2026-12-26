@@ -54,10 +54,11 @@ class StoredSmsReprocessor(
                     }
                 }
             }
-            refreshDerivedState()
-            // The full pass covered every successfully reparsed row; a reparsed LIVE marker became HISTORICAL_BATCH and is cleared here.
+            // The full pass covers every successfully reparsed row; a reparsed LIVE marker became HISTORICAL_BATCH and is cleared too.
             val historical = processingRetryRepository.listRetryableRawSmsIds(ProcessingRetryMode.HISTORICAL_BATCH).toSet()
-            processingRetryRepository.clear(reparsed.filter { it in historical })
+            val marks = processingRetryRepository.marks(reparsed.filter { it in historical })
+            refreshDerivedState()
+            processingRetryRepository.clear(marks)
             finished = true
         } finally {
             if (!finished) processingRecovery.scheduleBatchRecovery()

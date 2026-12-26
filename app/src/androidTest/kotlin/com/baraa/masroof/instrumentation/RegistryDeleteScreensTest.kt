@@ -73,7 +73,7 @@ class RegistryDeleteScreensTest {
 
     @Test fun accountScreenDeletesTheItemOfEachTab() {
         val accounts = tabs.mapIndexed { index, (ownership, _) ->
-            ManagedAccountUi("areg_$index", bank, "300$index", ownership, displayName = "Account $ownership")
+            ManagedAccountUi("areg_$index", bank, "340$index", ownership, displayName = "Account $ownership")
         }
         state = state.copy(followedAccounts = listOf(accounts[0]), unregisteredAccounts = listOf(accounts[1]),
             stoppedAccounts = listOf(accounts[2]))
@@ -86,7 +86,7 @@ class RegistryDeleteScreensTest {
 
     @Test fun cardScreenDeletesTheItemOfEachTab() {
         val cards = tabs.mapIndexed { index, (ownership, _) ->
-            ManagedCardUi("creg_$index", bank, "727$index", ownership, displayName = "Card $ownership")
+            ManagedCardUi("creg_$index", bank, "738$index", ownership, displayName = "Card $ownership")
         }
         state = state.copy(followedCards = listOf(cards[0]), unregisteredCards = listOf(cards[1]), stoppedCards = listOf(cards[2]))
         show {

@@ -96,15 +96,15 @@ class TransactionReclassificationServiceTest {
 
     @Test
     fun incomeToExternalTransferIn_updatesType() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-        persistIncomeTransfer(smsId = "sms-in", counterparty = "DERAYAH", amount = "28093.33")
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+        persistIncomeTransfer(smsId = "sms-in", counterparty = "TADBEER", amount = "27416.58")
         val txId = TransactionIdFactory.fromRawSmsIds(listOf("sms-in"))
         val result = service.reclassify(txId, FinancialTransactionType.EXTERNAL_TRANSFER_IN)
         assertTrue(result is ReclassificationResult.Success)
         val updated = ftRepo.getById(txId)!!
         assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_IN, updated.type)
         assertEquals(
-            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
+            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
             updated.destinationContainerId,
         )
         val decision = db.reviewItemDao().findByRawSmsId("sms-in")!!
@@ -113,20 +113,20 @@ class TransactionReclassificationServiceTest {
     }
 
     @Test fun moneyFromAnotherOwnedAccountIsATransferBetweenMyAccounts() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3002"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3402"))
         persistIncomeTransfer(smsId = "sms-own", counterparty = "ME", amount = "100.00",
-            source = AccountReference(Bank.BANK_ALJAZIRA, "3002"))
+            source = AccountReference(Bank.BANK_ALJAZIRA, "3402"))
         val txId = TransactionIdFactory.fromRawSmsIds(listOf("sms-own"))
         assertTrue(service.reclassify(txId, FinancialTransactionType.EXTERNAL_TRANSFER_IN) is ReclassificationResult.Success)
         val updated = ftRepo.getById(txId)!!
         assertEquals(FinancialTransactionType.SELF_TRANSFER, updated.type)
-        assertEquals(FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3002"), updated.sourceContainerId)
-        assertEquals(FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"), updated.destinationContainerId)
+        assertEquals(FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3402"), updated.sourceContainerId)
+        assertEquals(FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"), updated.destinationContainerId)
     }
 
     @Test fun decisionWriteFailureRollsBackTheFinancialEdit() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA,"3001"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA,"3401"))
         persistIncomeTransfer(smsId="atomic-edit",counterparty="TEST",amount="100.00")
         val txId=TransactionIdFactory.fromRawSmsIds(listOf("atomic-edit"))
         val original=ftRepo.getById(txId)
@@ -137,7 +137,7 @@ class TransactionReclassificationServiceTest {
     }
 
     @Test fun anAmountCorrectionBetweenAssemblyAndPostingInvalidatesTheOldEvidenceEvenWhenManuallyConfirmed() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA,"3001"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA,"3401"))
         persistIncomeTransfer(smsId="racing-edit",counterparty="TEST",amount="100.00")
         val effective=EffectiveParsedEventProvider(parsedRepo,com.baraa.masroof.data.repository.RoomUserDecisionRepository(db))
         val assembledFrom=effective.findEffectiveByRawSmsId("racing-edit")!!
@@ -164,16 +164,16 @@ class TransactionReclassificationServiceTest {
 
     @Test
     fun feeToLoanRepayment_updatesTypeAndConfirmsLoan() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
         loans.observe(LoanReference(Bank.BANK_ALJAZIRA, LoanType.PERSONAL), "sms-loan")
-        persistFinancingFee(smsId = "sms-loan", amount = "3036.11")
+        persistFinancingFee(smsId = "sms-loan", amount = "2871.46")
         val txId = TransactionIdFactory.fromRawSmsIds(listOf("sms-loan"))
         val result = service.reclassify(txId, FinancialTransactionType.LOAN_REPAYMENT)
         assertTrue(result is ReclassificationResult.Success)
         val updated = ftRepo.getById(txId)!!
         assertEquals(FinancialTransactionType.LOAN_REPAYMENT, updated.type)
         assertEquals(
-            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
+            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
             updated.sourceContainerId,
         )
         assertEquals(
@@ -188,10 +188,10 @@ class TransactionReclassificationServiceTest {
 
     @Test
     fun loanRepaymentSaveFailure_leavesLoanOwnershipUnchanged() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
         val loan = LoanReference(Bank.BANK_ALJAZIRA, LoanType.PERSONAL)
         loans.observe(loan, "sms-loan-fail")
-        persistFinancingFee(smsId = "sms-loan-fail", amount = "3036.11")
+        persistFinancingFee(smsId = "sms-loan-fail", amount = "2871.46")
         val before = loans.resolve(loan)
         db.openHelper.writableDatabase.execSQL("CREATE TRIGGER reject_decision BEFORE INSERT ON review_item BEGIN SELECT RAISE(ABORT,'injected'); END")
         val result = service.reclassify(TransactionIdFactory.fromRawSmsIds(listOf("sms-loan-fail")), FinancialTransactionType.LOAN_REPAYMENT)
@@ -201,14 +201,14 @@ class TransactionReclassificationServiceTest {
     }
 
     private suspend fun persistFinancingFee(smsId: String, amount: String) {
-        val body = "خصم: قسط تمويل\nمن: 3001\nالقسط: SAR $amount\nلـ: تمويل شخصي"
+        val body = "خصم: قسط تمويل\nمن: 3401\nالقسط: SAR $amount\nلـ: تمويل شخصي"
         rawRepo.insertIfAbsent(
             RawSms(
                 id = smsId,
                 sender = "AlJazira",
                 body = body,
                 bodyHash = SmsBodyHasher.sha256Hex(body),
-                receivedAt = Instant.parse("2026-08-27T01:10:00Z"),
+                receivedAt = Instant.parse("2026-08-27T01:25:00Z"),
                 deviceMessageId = smsId,
             ),
         )
@@ -220,8 +220,8 @@ class TransactionReclassificationServiceTest {
             direction = MoneyDirection.OUTGOING,
             parseStatus = ParseStatus.SUCCESS,
             amount = Money.of(amount, Currency.SAR),
-            occurredAt = Instant.parse("2026-08-27T01:10:00Z"),
-            sourceAccountRef = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+            occurredAt = Instant.parse("2026-08-27T01:25:00Z"),
+            sourceAccountRef = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
             destinationAccountRef = null,
             cardRef = null,
             purchaseChannel = null,
@@ -236,7 +236,7 @@ class TransactionReclassificationServiceTest {
             type = FinancialTransactionType.FEE,
             amount = Money.of(amount, Currency.SAR),
             occurredAt = event.occurredAt!!,
-            sourceContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
+            sourceContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
             destinationContainerId = null,
             merchant = null,
             counterparty = "تمويل شخصي",
@@ -269,7 +269,7 @@ class TransactionReclassificationServiceTest {
             amount = Money.of(amount, Currency.SAR),
             occurredAt = Instant.parse("2026-08-02T10:00:00Z"),
             sourceAccountRef = source,
-            destinationAccountRef = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+            destinationAccountRef = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
             cardRef = null,
             purchaseChannel = null,
             merchant = null,
@@ -284,7 +284,7 @@ class TransactionReclassificationServiceTest {
             amount = Money.of(amount, Currency.SAR),
             occurredAt = event.occurredAt!!,
             sourceContainerId = null,
-            destinationContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
+            destinationContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
             merchant = null,
             counterparty = counterparty,
             categoryId = null,

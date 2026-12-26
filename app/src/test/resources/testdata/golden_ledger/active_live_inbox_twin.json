@@ -4,7 +4,7 @@
   "periodAnchor": "2026-09-10",
   "description": "One purchase seen by live intake and the inbox within five seconds is one RawSms and one movement.",
   "ownedAccounts": [
-    {"bank": "BANK_ALJAZIRA", "masked": "3001"}
+    {"bank": "BANK_ALJAZIRA", "masked": "3401"}
   ],
   "ownedCards": [
     {"bank": "BANK_ALJAZIRA", "last4": "2210", "type": "DEBIT"}
@@ -12,13 +12,13 @@
   "messages": [
     {
       "sender": "AlJazira",
-      "body": "شراء من نقاط البيع\nبطاقة مدى: 2210\nلدى: TEST_BAKERY\nبمبلغ: 15.50 SAR\nخصمت من حساب: 3001\nفي: 09:15 05-09-2026",
+      "body": "شراء من نقاط البيع\nبطاقة مدى: 2210\nلدى: TEST_BAKERY\nبمبلغ: 15.50 SAR\nخصمت من حساب: 3401\nفي: 09:15 05-09-2026",
       "receivedAt": "2026-09-05T06:15:00Z"
     },
     {
       "providerMessageId": "inbox-bakery-15",
       "sender": "AlJazira",
-      "body": "شراء من نقاط البيع\nبطاقة مدى: 2210\nلدى: TEST_BAKERY\nبمبلغ: 15.50 SAR\nخصمت من حساب: 3001\nفي: 09:15 05-09-2026",
+      "body": "شراء من نقاط البيع\nبطاقة مدى: 2210\nلدى: TEST_BAKERY\nبمبلغ: 15.50 SAR\nخصمت من حساب: 3401\nفي: 09:15 05-09-2026",
       "receivedAt": "2026-09-05T06:15:03Z"
     }
   ],
@@ -31,7 +31,7 @@
         "amount": "15.50",
         "currency": "SAR",
         "bank": "BANK_ALJAZIRA",
-        "sourceAccount": "3001",
+        "sourceAccount": "3401",
         "cardLast4": "2210"
       }
     ],
@@ -40,7 +40,7 @@
         "type": "EXPENSE",
         "amount": "15.50",
         "currency": "SAR",
-        "source": "account:BANK_ALJAZIRA:3001",
+        "source": "account:BANK_ALJAZIRA:3401",
         "linkedRawSmsCount": 1
       }
     ],
@@ -49,7 +49,7 @@
         "type": "EXPENSE",
         "amount": "15.50",
         "currency": "SAR",
-        "source": "account:BANK_ALJAZIRA:3001",
+        "source": "account:BANK_ALJAZIRA:3401",
         "linkedRawSmsCount": 1
       }
     ],
@@ -61,7 +61,7 @@
     "accounts": [
       {
         "bank": "BANK_ALJAZIRA",
-        "masked": "3001",
+        "masked": "3401",
         "posPurchases": "15.50",
         "cashPosition": "-15.50"
       }

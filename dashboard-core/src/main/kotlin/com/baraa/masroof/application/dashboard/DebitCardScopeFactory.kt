@@ -11,6 +11,8 @@ data class DebitCardScopeFacts(
     val debitCardLinkedAccountIds: Map<String, String> = emptyMap(),
     /** Card keys of owned cards proven credit: they type a card message that does not name its type. */
     val ownedCreditCardKeys: Set<String> = emptySet(),
+    /** Card keys marked not his, except a debit card linked to one of his accounts: that account pays its charges. */
+    val externalCardKeys: Set<String> = emptySet(),
 )
 
 object DebitCardScopeFactory {
@@ -31,12 +33,22 @@ object DebitCardScopeFactory {
                 ?: return@mapNotNull null
             cardId to accountId
         }.toMap()
+        val ownedAccountIds = registryAccounts.filter { it.ownership == OwnershipStatus.OWNED }
+            .mapTo(mutableSetOf()) { FinancialContainerIdFactory.accountId(it.bank, it.maskedNumber) }
+        val external = cards.filter { it.ownership == OwnershipStatus.EXTERNAL }.filterNot {
+            CardRegistryDebitClassifier.isDebitRegistryEntry(it, parsedRecords) &&
+                resolveLinkedAccountId(it, parsedRecords, registryAccounts) in ownedAccountIds
+        }
         return DebitCardScopeFacts(
             ownedDebitCardContainerIds = ownedDebitCardContainerIds,
             debitCardLinkedAccountIds = debitCardLinkedAccountIds,
-            ownedCreditCardKeys = ownedCredit.mapTo(mutableSetOf()) { CardTransactionInvolvementResolver.cardKey(it.bank.id, it.last4) },
+            ownedCreditCardKeys = cardKeys(ownedCredit),
+            externalCardKeys = cardKeys(external),
         )
     }
+
+    private fun cardKeys(cards: List<CardRegistryEntry>): Set<String> =
+        cards.mapTo(mutableSetOf()) { CardTransactionInvolvementResolver.cardKey(it.bank.id, it.last4) }
 
     private fun resolveLinkedAccountId(
         entry: CardRegistryEntry,

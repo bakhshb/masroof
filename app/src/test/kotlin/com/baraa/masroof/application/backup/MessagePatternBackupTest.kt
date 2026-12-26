@@ -89,7 +89,7 @@ class MessagePatternBackupTest {
 
 internal fun patternArchive(bank: String, withBindings: Boolean = false): String {
     val body = "Synthetic event\nAmount:10SAR" + if (withBindings) "\nAcc:321" else ""
-    val pattern = SavedMessagePattern.fromChoices("pattern", bank, "Sender $bank", "PURCHASE", body,
+    val pattern = taughtPattern("pattern", bank, "Sender $bank", "PURCHASE", body,
         listOf(FieldChoice("amount", body.indexOf("10SAR"), body.indexOf("10SAR") + 5)) +
             if (withBindings) listOf(FieldChoice("account_reference", body.indexOf("321"), body.length)) else emptyList()).let {
         if (!withBindings) it else it.copy(factContract = PatternFactContract(com.baraa.masroof.engine.bank.MessageFamily.PURCHASE,

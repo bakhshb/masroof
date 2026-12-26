@@ -29,14 +29,14 @@ import java.time.Instant
 
 /**
  * An install from before the STC layouts below were bundled gets them with an update: the next start installs them
- * and links them to the wallet's one confirmed account before any message is read, so the owner's wordings post.
- * Bodies are the owner's STC wordings with the names and numbers replaced.
+ * and links them to the wallet's one confirmed account before any message is read, so those wordings post.
+ * Bodies are STC wordings with invented names and numbers.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class StcBuiltInUpgradeJourneyTest {
     private val addedLater = setOf("stc-outward-internal", "stc-prepaid-payment", "stc-qattah-in", "stc-visa-purchase")
-    private val qattah = "Pay qattah\nAmount: 84.86 SAR\nTo: SECOND PERSON\nAt: 08/10/26 12:34"
+    private val qattah = "Pay qattah\nAmount: 79.35 SAR\nTo: SECOND PERSON\nAt: 08/10/26 12:49"
 
     @Before fun workManager() {
         WorkManagerTestInitHelper.initializeTestWorkManager(ApplicationProvider.getApplicationContext<Context>(),
@@ -69,11 +69,11 @@ class StcBuiltInUpgradeJourneyTest {
                     stc.filter { it.id in addedLater && it.factContract?.accountBindings?.singleOrNull()?.last4 == "4321" }.map { it.id }.toSet())
 
                 for ((id, body, expected) in listOf(
-                    Triple("prepaid", "stc prepaid services payment\nAmount: 23.00 SAR\nAt: 28/11/26 16:18", FinancialTransactionType.BILL_PAYMENT),
-                    Triple("prepaid-2", "stc prepaid services payment\nAmount: 28.75 SAR\nAt: 01/12/26 10:48", FinancialTransactionType.BILL_PAYMENT),
-                    Triple("outward", "Outward Internal transfer\nAmount:75SR\nTo:T PERSON\nAcc:111\nAt:01/12/26 17:16",
+                    Triple("prepaid", "stc prepaid services payment\nAmount: 21.00 SAR\nAt: 28/11/26 16:33", FinancialTransactionType.BILL_PAYMENT),
+                    Triple("prepaid-2", "stc prepaid services payment\nAmount: 26.40 SAR\nAt: 01/12/26 11:03", FinancialTransactionType.BILL_PAYMENT),
+                    Triple("outward", "Outward Internal transfer\nAmount:80SR\nTo:T PERSON\nAcc:111\nAt:01/12/26 17:31",
                         FinancialTransactionType.EXTERNAL_TRANSFER_OUT),
-                    Triple("outward-2", "Outward Internal transfer\nAmount:200SR\nTo:S PERSON\nAcc:222\nAt:02/12/26 06:37",
+                    Triple("outward-2", "Outward Internal transfer\nAmount:210SR\nTo:S PERSON\nAcc:222\nAt:02/12/26 06:52",
                         FinancialTransactionType.EXTERNAL_TRANSFER_OUT),
                 )) {
                     c.sms.processRawSmsUseCase.ingest(RawSms(id, "STC Bank", body, Instant.parse("2026-12-01T10:00:00Z"), id,

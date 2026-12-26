@@ -113,7 +113,7 @@ class HistoricalBatchDurabilityTest {
         afterTwoRows: () -> Unit = {},
         scan: AtomicReference<Job> = AtomicReference(),
     ): Throwable? {
-        val rows = listOf("2026-08-03T14:32:00Z", "2026-08-04T14:32:00Z", "2026-08-05T14:32:00Z").map { at ->
+        val rows = listOf("2026-08-03T14:47:00Z", "2026-08-04T14:32:00Z", "2026-08-05T14:32:00Z").map { at ->
             val raw = LiveSmsProcessingHarness.liveSms(at = at)
             InboxRow.Valid(ProviderSmsRecord(null, raw.sender, raw.body, raw.receivedAt))
         }

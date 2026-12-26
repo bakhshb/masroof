@@ -45,7 +45,7 @@ class AppLogRedactorTest {
 
     @Test
     fun redact_preservesOrdinaryAmounts() {
-        val sanitized = AppLogRedactor.redact("purchase 51.99 SAR on 2026-08-03")
-        assertEquals("purchase 51.99 SAR on 2026-08-03", sanitized)
+        val sanitized = AppLogRedactor.redact("purchase 46.85 SAR on 2026-08-03")
+        assertEquals("purchase 46.85 SAR on 2026-08-03", sanitized)
     }
 }

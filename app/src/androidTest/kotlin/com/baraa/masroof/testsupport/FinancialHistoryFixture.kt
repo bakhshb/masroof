@@ -13,12 +13,12 @@ object FinancialHistoryFixture {
     private val bank=Bank.BANK_ALJAZIRA
     suspend fun own(c: AppContainer) {
         c.maintenance.awaitPostStartupBackgroundWorkForTesting()
-        c.review.onboardingOwnershipWorkflow.confirmAccountOwned(AccountReference(bank,"3001"))
-        c.review.onboardingOwnershipWorkflow.confirmCardOwned(CardReference(bank,"7271"))
+        c.review.onboardingOwnershipWorkflow.confirmAccountOwned(AccountReference(bank,"3401"))
+        c.review.onboardingOwnershipWorkflow.confirmCardOwned(CardReference(bank,"7384"))
     }
     fun message(id: String,amount: Int): RawSms {
         val at=LocalDateTime.now().minusMinutes(2).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
-        val body="شراء عبر الانترنت\nبطاقة ائتمانية: 7271\nمبلغ: SAR $amount\nلدى: SYNTHETIC_SHOP\nفي: $at"
+        val body="شراء عبر الانترنت\nبطاقة ائتمانية: 7384\nمبلغ: SAR $amount\nلدى: SYNTHETIC_SHOP\nفي: $at"
         return RawSms(id,"AlJazira",body,Instant.now(),id,SmsBodyHasher.sha256Hex(body))
     }
     suspend fun seed(c: AppContainer,count: Int) {

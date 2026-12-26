@@ -39,20 +39,20 @@ class CardRegistryDebitClassifierTest {
     fun untypedWithLinkedAccount_isDebit() {
         val entry = card(
             linkedAccountBankId = Bank.BANK_ALJAZIRA.id,
-            linkedAccountMaskedNumber = "3001",
+            linkedAccountMaskedNumber = "3401",
         )
         assertTrue(CardRegistryDebitClassifier.isDebitRegistryEntry(entry))
     }
 
     @Test
     fun untypedWithMadaSms_isDebit() {
-        val entry = card(last4 = "8219")
+        val entry = card(last4 = "8405")
         val body = """
             شراء عبر نقاط البيع (Google Pay)
-            بطاقة مدى: 8219
-            بمبلغ: 127.00 SAR
+            بطاقة مدى: 8405
+            بمبلغ: 134.00 SAR
         """.trimIndent()
-        val parsed = parsedRecord(cardLast4 = "8219", body = body, cardSmsChannel = CardSmsChannel.DEBIT, id = "evt-8219", rawSmsId = "sms-8219")
+        val parsed = parsedRecord(cardLast4 = "8405", body = body, cardSmsChannel = CardSmsChannel.DEBIT, id = "evt-8405", rawSmsId = "sms-8405")
 
         assertTrue(
             CardRegistryDebitClassifier.isDebitRegistryEntry(
@@ -77,16 +77,16 @@ class CardRegistryDebitClassifierTest {
 
     @Test
     fun untypedWithCreditSmsAtRamadanMerchant_isCredit_notDebit() {
-        val entry = card(last4 = "7271")
+        val entry = card(last4 = "7384")
         val body = """
             شراء عبر نقاط البيع (Google Pay)
-            بطاقة ائتمانية: 7271
+            بطاقة ائتمانية: 7384
             لدى: Ramadan Gifts
             بمبلغ: 75.00 SAR
-            الرصيد المتاح: 14569.09 SAR
-            إجمالي المبلغ المستحق:3921.11 SAR
+            الرصيد المتاح: 13827.64 SAR
+            إجمالي المبلغ المستحق:3648.29 SAR
         """.trimIndent()
-        val parsed = parsedRecord(cardLast4 = "7271", body = body, cardSmsChannel = CardSmsChannel.CREDIT, id = "evt-7271", rawSmsId = "sms-7271")
+        val parsed = parsedRecord(cardLast4 = "7384", body = body, cardSmsChannel = CardSmsChannel.CREDIT, id = "evt-7384", rawSmsId = "sms-7384")
 
         assertFalse(
             CardRegistryDebitClassifier.isDebitRegistryEntry(

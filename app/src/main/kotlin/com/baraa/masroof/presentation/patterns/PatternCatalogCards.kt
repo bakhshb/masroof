@@ -46,7 +46,7 @@ internal fun patternBadges(pattern: PatternDefinitionView, conflicting: Boolean)
 internal fun PatternDetailCard(
     bank: PatternBankView, pattern: PatternDefinitionView, busy: Boolean,
     onApprove: (() -> Unit)?, onToggle: () -> Unit, onHistory: () -> Unit,
-    onEdit: (() -> Unit)?, onDelete: () -> Unit, onCopy: (() -> Unit)? = null,
+    onDelete: () -> Unit,
 ) {
     MasroofCard {
         val toggleLabel = stringResource(if (pattern.enabled) R.string.pattern_disable else R.string.pattern_enable)
@@ -71,26 +71,15 @@ internal fun PatternDetailCard(
             icon = MasroofIcons.preview)
         PatternTemplatePreview(pattern)
     }
-    // A built-in rule has no template to select from; its fields are shown read-only and Edit teaches a replacement.
+    // A built-in rule has no template to select from; its fields are shown read-only.
     if (builtInRule && pattern.fieldLabels.isNotEmpty()) MasroofCard(Modifier.testTag("pattern-builtin-fields")) {
-        MasroofSectionHeader(stringResource(R.string.pattern_message_fields), icon = MasroofIcons.edit)
+        MasroofSectionHeader(stringResource(R.string.pattern_message_fields), icon = MasroofIcons.sms)
         Text(stringResource(R.string.pattern_builtin_fields_help), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
         pattern.fieldLabels.forEach { (field, labels) ->
             Text("${patternFieldName(field)}: ${labels.joinToString("، ")}", style = MaterialTheme.typography.bodyMedium)
         }
-        if (onEdit != null) {
-            MasroofOutlinedButton(onEdit, enabled = !busy, modifier = Modifier.fillMaxWidth().testTag("pattern-edit")) {
-                Text(stringResource(R.string.pattern_builtin_edit))
-            }
-            Text(stringResource(R.string.pattern_builtin_edit_help), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    } else if (onEdit != null) SettingsNavRow(
-        icon = MasroofIcons.edit, title = stringResource(R.string.pattern_message_fields),
-        subtitle = stringResource(R.string.pattern_message_fields_help), onClick = onEdit,
-        enabled = !busy, modifier = Modifier.testTag("pattern-edit"),
-    )
+    }
     if (pattern.canApprove && onApprove != null) {
         // Every built-in carries its rule's contract; only a saved account or card link makes it approved.
         val linked = pattern.approval?.accountLast4 != null || pattern.approval?.cardLast4 != null
@@ -101,9 +90,6 @@ internal fun PatternDetailCard(
         ) else MasroofButton(onClick = onApprove, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.pattern_financial_approve))
         }
-    }
-    if (onCopy != null) MasroofOutlinedButton(onCopy, enabled = !busy, modifier = Modifier.fillMaxWidth().testTag("pattern-copy")) {
-        Text(stringResource(R.string.pattern_copy))
     }
     SettingsNavRow(
         icon = MasroofIcons.clock, title = stringResource(R.string.pattern_approval_advanced),
@@ -138,9 +124,8 @@ internal fun PatternTemplatePreview(pattern: PatternDefinitionView) {
 }
 
 @Composable
-internal fun PatternApplyResult(result: PendingPatternApplyReport, singleMessage: Boolean = false) {
+internal fun PatternApplyResult(result: PendingPatternApplyReport) {
     if (result.incomplete) MasroofGuidanceLabel(stringResource(R.string.review_still_pending), stringResource(R.string.pattern_financial_incomplete), contentColor = MaterialTheme.colorScheme.error)
-    if (singleMessage) Text(stringResource(if (result.posted > 0) R.string.teaching_apply_posted else R.string.teaching_no_match))
     Text(stringResource(R.string.pattern_apply_result, result.processed, result.posted,
         result.failed?.toString() ?: stringResource(R.string.pattern_failure_count_unknown)), modifier = Modifier.testTag("pattern-apply-result"))
     if (result.reviewsBefore != null && result.reviewsAfter != null) Text(stringResource(R.string.pattern_approval_review_change,

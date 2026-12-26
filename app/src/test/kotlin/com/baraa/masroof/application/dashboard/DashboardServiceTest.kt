@@ -41,8 +41,8 @@ import java.time.ZoneId
 class DashboardServiceTest {
     private val zone = ZoneId.of("Asia/Riyadh")
     private val clock = Clock.fixed(Instant.parse("2026-08-11T08:00:00Z"), zone)
-    private val account = "account:bank_aljazira:3001"
-    private val otherAccount = "account:bank_aljazira:3002"
+    private val account = "account:bank_aljazira:3401"
+    private val otherAccount = "account:bank_aljazira:3402"
 
     @Test
     fun visaPurchaseAndCardPayment_regression() = runBlocking {

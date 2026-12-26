@@ -291,7 +291,7 @@
     <string name="dashboard_accounts_summary_empty">لا توجد حسابات مضافة</string>
     <string name="dashboard_account_remaining_calculated_hint">وارد − منصرف (تحويلات خارجية، سداد البطاقة الائتمانية، سحب نقدي، فواتير، أقساط تمويل، مدى، رسوم)</string>
     <string name="dashboard_accounts_remaining_total_title">صافي حركة الحسابات</string>
-    <string name="dashboard_accounts_fleet_total_hint">مجموع كل الوارد − كل المنصرف لجميع حساباتك</string>
+    <string name="dashboard_accounts_fleet_total_hint">الوارد − المنصرف لجميع حساباتك، بدون التحويل بينها ولا الشحن من بطاقاتك</string>
     <string name="dashboard_account_linked_mada_label">مربوط: %1$s</string>
     <string name="dashboard_summary_transactions_title">الحركات المالية (%1$d)</string>
     <string name="dashboard_summary_transactions_empty">لا توجد حركات في هذه الفترة</string>
@@ -342,6 +342,13 @@
     <string name="dashboard_commitments_status_paid">مدفوع</string>
     <string name="dashboard_commitments_status_unpaid">غير مدفوع</string>
     <string name="dashboard_customize_section_commitments">الالتزامات</string>
+    <string name="transaction_detail_own_account">هذا حسابي</string>
+    <string name="transaction_detail_own_account_confirm_title">هل هذا حسابك؟</string>
+    <string name="transaction_detail_own_account_subject">%1$s ••%2$s</string>
+    <string name="transaction_detail_own_account_confirm_body">كل التحويلات منه وإليه، القديمة والجديدة، ستحسب تحويلات بين حساباتك ولن تدخل في المصاريف. أي حركة حددت نوعها بنفسك تبقى كما هي. يمكنك التراجع من الإعدادات بإيقاف متابعة الحساب.</string>
+    <string name="transaction_detail_own_account_confirm_action">نعم، حسابي</string>
+    <string name="transaction_detail_own_account_success">أضيف الحساب إلى حساباتك</string>
+    <string name="transaction_detail_own_account_failed">تعذر حفظ الحساب. حاول مرة أخرى.</string>
     <string name="transaction_detail_mark_commitment">تعيين كالتزام</string>
     <string name="transaction_detail_mark_commitment_confirm_title">تعيين كالتزام؟</string>
     <string name="transaction_detail_mark_commitment_confirm_body">سيتم إنشاء التزام من هذه الحركة باستخدام اسم المتجر والمبلغ والتاريخ.</string>
@@ -601,8 +608,8 @@
     <string name="dashboard_daily_purchases">مشتريات ونقد</string>
     <string name="dashboard_chart_average_value">متوسط هذا العرض %1$s</string>
     <string name="dashboard_chart_no_elapsed_days">لم تبدأ هذه الفترة بعد؛ لا توجد أيام منقضية لعرض المصاريف أو حساب المتوسط.</string>
-    <string name="dashboard_purchases_trend_basis">تشمل مشتريات بطاقات الائتمان ومدى والسحب النقدي والتحويلات الخارجية الصادرة، بعد خصم الاستردادات المرتبطة بالبطاقات. تستبعد الفواتير وأقساط القروض والرسوم المستقلة وسداد البطاقات والتحويلات بين حساباتك. المتوسط يحسب على أيام الفترة المنقضية، بما فيها الأيام بلا مصاريف.</string>
-    <string name="dashboard_all_trend_basis">تشمل المشتريات والفواتير والرسوم وأقساط القروض والسحب النقدي والتحويلات الخارجية الصادرة، بعد خصم الاستردادات. تستبعد سداد البطاقات والتحويلات بين حساباتك لتجنب التكرار. المتوسط يحسب على أيام الفترة المنقضية، بما فيها الأيام بلا مصاريف.</string>
+    <string name="dashboard_purchases_trend_basis">تشمل مشتريات بطاقات الائتمان ومدى والسحب النقدي والتحويلات الخارجية الصادرة، بعد خصم الاستردادات المرتبطة بالبطاقات. تستبعد الفواتير وأقساط القروض والرسوم المستقلة وسداد البطاقات والتحويلات بين حساباتك. ولا تحسب بطاقة علمت عليها «ليس لي». المتوسط يحسب على أيام الفترة المنقضية، بما فيها الأيام بلا مصاريف.</string>
+    <string name="dashboard_all_trend_basis">تشمل المشتريات والفواتير والرسوم وأقساط القروض والسحب النقدي والتحويلات الخارجية الصادرة، بعد خصم الاستردادات. تستبعد سداد البطاقات والتحويلات بين حساباتك لتجنب التكرار. ولا تحسب بطاقة علمت عليها «ليس لي». المتوسط يحسب على أيام الفترة المنقضية، بما فيها الأيام بلا مصاريف.</string>
     <string name="dashboard_mada_trend_basis">تشمل مشتريات مدى والسحب النقدي المؤكد ارتباطه بهذه البطاقة، بعد خصم الاستردادات. لا ينسب السحب إلى بطاقة محددة دون بيانات تؤكد ارتباطه بها.</string>
     <string name="dashboard_expenses_before_refunds">المصاريف قبل الاستردادات</string>
     <string name="settings_card_setup">إعداد البطاقة</string>
@@ -626,8 +633,8 @@
     <string name="tour_period_body">انتقل بين فترات الرواتب بالأسهم، وغير ما يظهر في الرئيسية من زر التخصيص.</string>
     <string name="tour_transactions_title">كل العمليات</string>
     <string name="tour_transactions_body">كل عملية سجلها مصروف من رسائل البنك، مع البحث والتصفية.</string>
-    <string name="tour_review_title">المراجعة والتعليم</string>
-    <string name="tour_review_body">الرسائل التي لم يفهمها مصروف تنتظرك هنا. افتح رسالة واختر «علم مصروف هذه الرسالة»، وبعد اعتماد النمط يفهم الرسائل المشابهة وحده.</string>
+    <string name="tour_review_title">المراجعة</string>
+    <string name="tour_review_body">الرسائل التي لم يفهمها مصروف تنتظرك هنا. افتح رسالة وصحح المبلغ أو نوع الحركة، أو اربط حسابك إذا طلبه، أو اختر أنها ليست حركة مالية.</string>
     <string name="tour_settings_title">الإعدادات</string>
     <string name="tour_settings_body">البنوك والبطاقات والنسخ الاحتياطي. ويمكنك إعادة هذه الجولة من «حول».</string>
     <string name="tour_next">التالي</string>

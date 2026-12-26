@@ -51,7 +51,7 @@ internal object LedgerSnapshotCorpus {
         val stc = listOf(
             Triple("stc-in", "STC Bank", "Internal incoming transfer\nAmount:100SAR\nFrom:OTHER PERSON\nAcc:321\nAt:15/10/26 12:30"),
             Triple("stc-out", "STC Bank", "Internal outward transfer\nAmount:25SAR\nTo:SECOND PERSON\nAcc:876\nAt:16/10/26 12:30"),
-            Triple("stc-top-up", "STC Bank", "Adding money to account\nAmount: 300.00 SAR\nVia: *6789\nAt: 2026-10-12 18:06"),
+            Triple("stc-top-up", "STC Bank", "Adding money to account\nAmount: 320.00 SAR\nVia: *6789\nAt: 2026-10-12 18:21"),
         )
         val aljazira = GoldenLedgerCorpus.load("one_intra_pair").messages
             .map { Triple(it.providerMessageId ?: error("golden row without id"), it.sender, it.body) }
@@ -67,7 +67,7 @@ internal object LedgerSnapshotCorpus {
 
     /** Imports [allBankRows] with a few owned instruments so some rows post and the rest stay in review. */
     suspend fun populateAllBanks(world: DashboardLedgerWorld) {
-        listOf("3001" to Bank.BANK_ALJAZIRA, "3002" to Bank.BANK_ALJAZIRA, "1234" to Bank.fromId("BANK_SNB")).forEach { (masked, bank) ->
+        listOf("3401" to Bank.BANK_ALJAZIRA, "3402" to Bank.BANK_ALJAZIRA, "1234" to Bank.fromId("BANK_SNB")).forEach { (masked, bank) ->
             world.accounts.setOwnership(AccountReference(bank, masked), OwnershipStatus.OWNED)
         }
         GoldenLedgerRunner.requireSuccessfulImport("all_banks", world.importProviderRows(allBankRows()), "import")
@@ -83,7 +83,7 @@ internal object LedgerSnapshotCorpus {
             providerMessageId = "extras-usd-purchase", sender = "AlJazira", body = "synthetic usd purchase",
             receivedAt = "2026-09-05T10:00:00Z", bank = Bank.BANK_ALJAZIRA.id, family = "PURCHASE",
             parseStatus = "SUCCESS", direction = "OUTGOING", amount = "20.00", currency = "USD",
-            cardLast4 = "7271", merchant = "TEST ONLINE", transactionType = "EXPENSE",
+            cardLast4 = "7384", merchant = "TEST ONLINE", transactionType = "EXPENSE",
             occurredAt = "2026-09-05T10:00:00Z",
         ))
         val enriched = world.exchangeRateEnrichmentWorkflow(ForeignSarMarketRateProvider { _, _ -> BigDecimal("3.75") })
@@ -113,11 +113,11 @@ internal object LedgerSnapshotCorpus {
         listOf("9001", "9002", "9003").forEach {
             world.accounts.setOwnership(AccountReference(Bank.BANK_ALJAZIRA, it), OwnershipStatus.OWNED)
         }
-        GoldenLedgerRunner.seed(world, row("legacy-stale-out", "TRANSFER_OUT", "OUTGOING", "4445.67", "2026-08-07T09:00:00Z",
+        GoldenLedgerRunner.seed(world, row("legacy-stale-out", "TRANSFER_OUT", "OUTGOING", "4218.93", "2026-08-07T09:00:00Z",
             source = "9001", destination = "9002", type = "SELF_TRANSFER", network = "INTRA_BANK"))
-        GoldenLedgerRunner.seed(world, row("legacy-stale-in", "TRANSFER_IN", "INCOMING", "4445.67", "2026-08-07T09:02:00Z",
+        GoldenLedgerRunner.seed(world, row("legacy-stale-in", "TRANSFER_IN", "INCOMING", "4218.93", "2026-08-07T09:02:00Z",
             source = "9001", destination = "9002", type = "SELF_TRANSFER", network = "INTRA_BANK"), post = false)
-        GoldenLedgerRunner.seed(world, row("legacy-fee-loan", "FINANCING_INSTALLMENT", "OUTGOING", "3036.11", "2026-08-27T01:10:00Z",
+        GoldenLedgerRunner.seed(world, row("legacy-fee-loan", "FINANCING_INSTALLMENT", "OUTGOING", "2871.46", "2026-08-27T01:25:00Z",
             source = "9003", type = "FEE", loanType = "PERSONAL"))
         GoldenLedgerRunner.seed(world, row("legacy-fee-no-loan", "FINANCING_INSTALLMENT", "OUTGOING", "120.00", "2026-08-28T01:10:00Z",
             source = "9003", type = "FEE"))

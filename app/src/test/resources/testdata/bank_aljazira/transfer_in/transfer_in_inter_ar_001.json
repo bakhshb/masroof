@@ -1,17 +1,17 @@
 {
   "id": "transfer_in_inter_ar_001",
   "sender": "AlJazira",
-  "body": "حوالة واردة: محلية\nعبر: بنك الرياض\nمبلغ: SAR 4,445.67\nإلى: 3001\nاسم المرسل: TEST_COMPANY\nالبنك المرسل: بنك الرياض\nفي: 2026-08-03 09:12",
+  "body": "حوالة واردة: محلية\nعبر: بنك الرياض\nمبلغ: SAR 4,218.93\nإلى: 3401\nاسم المرسل: TEST_COMPANY\nالبنك المرسل: بنك الرياض\nفي: 2026-08-03 09:27",
   "expected": {
     "bank": "BANK_ALJAZIRA",
     "messageFamily": "TRANSFER_IN",
     "direction": "INCOMING",
-    "amount": "4445.67",
+    "amount": "4218.93",
     "currency": "SAR",
     "bankNetworkType": "INTER_BANK",
-    "destinationAccountLast4": "3001",
+    "destinationAccountLast4": "3401",
     "counterparty": "TEST_COMPANY",
-    "occurredAt": "2026-08-03T09:12:00",
+    "occurredAt": "2026-08-03T09:27:00",
     "parseStatus": "SUCCESS"
   }
 }

@@ -18,23 +18,23 @@ class CreditCardsOverviewDueTest {
         val due = resolveLatestStatementDue(
             listOf(
                 cardRow(
-                    last4 = "7271",
+                    last4 = "7384",
                     dueAmount = "0.00",
                     statementIssuedAt = older,
-                    dueDate = LocalDate.parse("2026-09-07"),
+                    dueDate = LocalDate.parse("2026-09-08"),
                 ),
                 cardRow(
-                    last4 = "3478",
-                    dueAmount = "8755.50",
+                    last4 = "3592",
+                    dueAmount = "8418.25",
                     statementIssuedAt = newer,
-                    dueDate = LocalDate.parse("2026-09-07"),
+                    dueDate = LocalDate.parse("2026-09-08"),
                 ),
             ),
         )
 
-        assertEquals(Money.of("8755.50", Currency.SAR), due?.amount)
+        assertEquals(Money.of("8418.25", Currency.SAR), due?.amount)
         assertEquals(newer, due?.updatedAt)
-        assertEquals(LocalDate.parse("2026-09-07"), due?.dueDate)
+        assertEquals(LocalDate.parse("2026-09-08"), due?.dueDate)
     }
 
     @Test
@@ -42,10 +42,10 @@ class CreditCardsOverviewDueTest {
         val due = resolveLatestStatementDue(
             listOf(
                 cardRow(
-                    last4 = "7271",
-                    dueAmount = "8755.50",
+                    last4 = "7384",
+                    dueAmount = "8418.25",
                     statementIssuedAt = null,
-                    updatedAt = Instant.parse("2026-08-20T19:10:00Z"),
+                    updatedAt = Instant.parse("2026-08-20T19:25:00Z"),
                 ),
             ),
         )
@@ -57,8 +57,8 @@ class CreditCardsOverviewDueTest {
     fun detailDue_keepsLatestFacilityAmountAndUnknownDateTogether() {
         val older = Instant.parse("2026-08-10T09:00:00Z")
         val newer = older.plusSeconds(86400)
-        val primary = cardRow("7271", "100", older, LocalDate.parse("2026-09-07"))
-        val supplementary = cardRow("3478", "200", newer)
+        val primary = cardRow("7384", "100", older, LocalDate.parse("2026-09-08"))
+        val supplementary = cardRow("3592", "200", newer)
         val facility = CreditFacilityOverview(primary.bank, primary, listOf(supplementary),
             resolveLatestStatementDue(listOf(primary, supplementary)), SignedMoneyAmount.zero(Currency.SAR),
             SignedMoneyAmount.zero(Currency.SAR), null, null, Currency.SAR)
@@ -71,10 +71,10 @@ class CreditCardsOverviewDueTest {
     @Test
     fun detailDue_doesNotBorrowAnotherBanksOrAnotherCardsStatement() {
         val at = Instant.parse("2026-08-10T09:00:00Z")
-        val row = cardRow("7271", "100", at)
+        val row = cardRow("7384", "100", at)
         val other = row.copy(bank = Bank("OTHER"))
         val facility = CreditFacilityOverview(other.bank, other, emptyList(),
-            StatementDueSnapshot(Money.of("900", Currency.SAR), at, LocalDate.parse("2026-09-07")),
+            StatementDueSnapshot(Money.of("900", Currency.SAR), at, LocalDate.parse("2026-09-08")),
             SignedMoneyAmount.zero(Currency.SAR), SignedMoneyAmount.zero(Currency.SAR), null, null, Currency.SAR)
         assertEquals(Money.of("100", Currency.SAR), row.statementDueFor(facility)?.amount)
         assertEquals(Money.of("100", Currency.SAR), row.statementDueFor(facility.copy(bank = row.bank, primary = row.copy(last4 = "9999")))?.amount)

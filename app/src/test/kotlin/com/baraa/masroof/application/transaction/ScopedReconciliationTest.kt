@@ -20,6 +20,7 @@ import com.baraa.masroof.domain.matching.TransactionMatcher
 import com.baraa.masroof.domain.model.AccountReference
 import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.domain.model.BankNetworkType
+import com.baraa.masroof.domain.model.CardReference
 import com.baraa.masroof.domain.model.FinancialTransactionType
 import com.baraa.masroof.domain.model.LoanReference
 import com.baraa.masroof.domain.model.LoanType
@@ -185,7 +186,7 @@ class ScopedReconciliationTest {
 
     @Test
     fun transfer_examinesTheBoundedWindowAndLinkedStaleEvidence() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
         val occurredAt = LocalDateTime.parse("2026-08-07T12:00:00")
         val outAt = Instant.parse("2026-08-07T09:00:00Z")
         persistTransfer(
@@ -193,24 +194,24 @@ class ScopedReconciliationTest {
             eventId = "pe-stale-out",
             at = outAt,
             family = MessageFamily.TRANSFER_OUT,
-            source = "3001",
-            destination = "3003",
-            amount = "4445.67",
+            source = "3401",
+            destination = "3403",
+            amount = "4218.93",
             details = ParsedEventDetails(occurredAtLocal = occurredAt),
         )
         reconciliation.reconcileStoredEventsDetailed()
         assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, ftDelegate.listAll().single().type)
 
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3003"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3403"))
         val inAt = outAt.plus(TransactionMatcher.TRANSFER_MATCH_WINDOW.multipliedBy(3))
         persistTransfer(
             smsId = "sms-stale-in",
             eventId = "pe-stale-in",
             at = inAt,
             family = MessageFamily.TRANSFER_IN,
-            source = "3001",
-            destination = "3003",
-            amount = "4445.67",
+            source = "3401",
+            destination = "3403",
+            amount = "4218.93",
             details = ParsedEventDetails(occurredAtLocal = occurredAt.plusMinutes(2)),
         )
         persistTransfer(
@@ -249,34 +250,85 @@ class ScopedReconciliationTest {
         )
     }
 
+    /** The first message posted alone; the second bank's message 14 minutes later makes both one own transfer. */
+    @Test
+    fun lateSecondMessageOfAnOwnTransfer_healsThePostedOutsideTransfer() = runBlocking {
+        val wallet = AccountReference(Bank("BANK_STC"), "5555")
+        val source = AccountReference(Bank.BANK_ALJAZIRA, "3401")
+        confirmation.confirmAccountOwned(source)
+        confirmation.confirmAccountOwned(wallet)
+        val at = Instant.parse("2026-08-06T04:36:00Z")
+        val amount = Money.of("80.00", Currency.SAR)
+        persist("sms-out", event("pe-out", "sms-out", MessageFamily.TRANSFER_OUT, amount, source = source,
+            destination = AccountReference(Bank.UNKNOWN, "9999"), network = BankNetworkType.INTER_BANK, counterparty = "FIRST PERS**"), at)
+        reconciliation.reconcileAffectedRawSmsIds(listOf("sms-out"))
+        assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, ftDelegate.findByRawSmsId("sms-out")?.type)
+
+        persist("sms-in", event("pe-in", "sms-in", MessageFamily.TRANSFER_IN, amount, bank = wallet.bank,
+            destination = wallet, counterparty = "FIRST PERSON"), at.plus(Duration.ofMinutes(14)))
+        parsed.reset()
+        transactions.reset()
+        reconciliation.reconcileAffectedRawSmsIds(listOf("sms-in"))
+
+        val row = ftDelegate.listAll().single()
+        assertEquals(FinancialTransactionType.SELF_TRANSFER, row.type)
+        assertEquals(setOf("sms-in", "sms-out"), ftDelegate.listRawSmsIds(row.id).toSet())
+        assertNoGlobalScan()
+    }
+
+    /** The dollar message posted a refund alone; the riyal one received hours later makes both the one refund in riyals. */
+    @Test
+    fun secondMessageOfOneRefund_replacesTheForeignRefund() = runBlocking {
+        val card = CardReference(Bank.BANK_ALJAZIRA, "4821")
+        RoomCardRegistryRepository.from(db).setOwnership(card, com.baraa.masroof.domain.model.OwnershipStatus.OWNED)
+        val at = Instant.parse("2026-08-06T04:36:00Z")
+        val details = ParsedEventDetails(availableBalance = Money.of("5000", Currency.SAR), occurredAtLocal = LocalDateTime.parse("2026-08-06T07:36:00"))
+        suspend fun refund(id: String, amount: Money, receivedAt: Instant) {
+            persist("sms-$id", event("pe-$id", "sms-$id", MessageFamily.REFUND, amount, card = card, merchant = "SAMPLE SHOP",
+                direction = com.baraa.masroof.domain.model.MoneyDirection.INCOMING), receivedAt, details)
+            parsed.reset()
+            transactions.reset()
+            reconciliation.reconcileAffectedRawSmsIds(listOf("sms-$id"))
+            assertNoGlobalScan()
+        }
+        refund("usd", Money.of("25", Currency.USD), at)
+        assertEquals(Currency.USD, ftDelegate.listAll().single().amount.currency)
+        refund("sar", Money.of("96.10", Currency.SAR), at.plus(Duration.ofHours(5)))
+
+        val row = ftDelegate.listAll().single()
+        assertEquals(FinancialTransactionType.REFUND, row.type)
+        assertEquals(Money.of("96.10", Currency.SAR), row.amount)
+        assertEquals(setOf("sms-usd", "sms-sar"), ftDelegate.listRawSmsIds(row.id).toSet())
+    }
+
     @Test
     fun competingLegInsideTwoMatcherWindows_staysUnpaired() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3003"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3403"))
         val start = Instant.parse("2026-08-06T04:36:00Z")
         persistTransfer(
             smsId = "sms-a",
             eventId = "pe-a",
             at = start,
             family = MessageFamily.TRANSFER_OUT,
-            source = "3001",
-            destination = "3003",
+            source = "3401",
+            destination = "3403",
         )
         persistTransfer(
             smsId = "sms-b",
             eventId = "pe-b",
             at = start.plus(TransactionMatcher.TRANSFER_MATCH_WINDOW).minus(Duration.ofMinutes(1)),
             family = MessageFamily.TRANSFER_IN,
-            source = "3001",
-            destination = "3003",
+            source = "3401",
+            destination = "3403",
         )
         persistTransfer(
             smsId = "sms-d",
             eventId = "pe-d",
             at = start.plus(TransactionMatcher.TRANSFER_MATCH_WINDOW.multipliedBy(2)).minus(Duration.ofMinutes(2)),
             family = MessageFamily.TRANSFER_OUT,
-            source = "3001",
-            destination = "3003",
+            source = "3401",
+            destination = "3403",
         )
 
         reconciliation.reconcileAffectedRawSmsIds(listOf("sms-a"))
@@ -371,8 +423,8 @@ class ScopedReconciliationTest {
 
     @Test
     fun scopedReconcile_onAnUnrelatedMessageNearInTime_releasesDoublePostedSelfTransfers() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3003"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3403"))
         val at = Instant.parse("2026-09-02T07:00:00Z")
         val legacySms = listOf("sms-leg-out-a", "sms-leg-out-b", "sms-leg-in-a", "sms-leg-in-b")
         val families = listOf(
@@ -387,8 +439,8 @@ class ScopedReconciliationTest {
                 eventId = "pe-$smsId",
                 at = at.plusSeconds(index.toLong()),
                 family = families[index],
-                source = "3001",
-                destination = "3003",
+                source = "3401",
+                destination = "3403",
                 amount = "2000.00",
             )
             ftDelegate.save(
@@ -397,11 +449,11 @@ class ScopedReconciliationTest {
                     type = FinancialTransactionType.SELF_TRANSFER,
                     occurredAt = at.plusSeconds(index.toLong()),
                     linked = listOf("pe-$smsId"),
-                    source = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
+                    source = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
                     occurredAtZone = zoneId.id,
                 ).copy(
                     amount = Money.of("2000.00", Currency.SAR),
-                    destinationContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3003"),
+                    destinationContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3403"),
                 ),
                 listOf(smsId),
             )
@@ -411,7 +463,7 @@ class ScopedReconciliationTest {
             eventId = "pe-new-unrelated",
             at = at,
             family = MessageFamily.TRANSFER_OUT,
-            source = "3001",
+            source = "3401",
             destination = "9999",
             amount = "11.00",
             network = BankNetworkType.INTER_BANK,
@@ -445,17 +497,17 @@ class ScopedReconciliationTest {
 
     @Test
     fun staleFee_upgradesWithoutListingEveryTransaction() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
         loans.observe(LoanReference(Bank.BANK_ALJAZIRA, LoanType.PERSONAL), "sms-loan")
         persistPurchase("sms-other", "pe-other", Instant.parse("2024-01-01T00:00:00Z"))
         reconciliation.reconcileStoredEventsDetailed()
         persistTransfer(
             smsId = "sms-loan",
             eventId = "evt-loan",
-            at = Instant.parse("2026-08-27T01:10:00Z"),
+            at = Instant.parse("2026-08-27T01:25:00Z"),
             family = MessageFamily.FINANCING_INSTALLMENT,
-            source = "3001",
-            amount = "3036.11",
+            source = "3401",
+            amount = "2871.46",
             details = ParsedEventDetails(loanType = LoanType.PERSONAL),
             counterparty = "تمويل شخصي",
         )
@@ -463,10 +515,10 @@ class ScopedReconciliationTest {
             tx(
                 id = TransactionIdFactory.fromRawSmsIds(listOf("sms-loan")),
                 type = FinancialTransactionType.FEE,
-                amount = "3036.11",
-                occurredAt = Instant.parse("2026-08-27T01:10:00Z"),
+                amount = "2871.46",
+                occurredAt = Instant.parse("2026-08-27T01:25:00Z"),
                 linked = listOf("evt-loan"),
-                source = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
+                source = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
                 counterparty = "تمويل شخصي",
                 occurredAtZone = zoneId.id,
             ),
@@ -508,8 +560,8 @@ class ScopedReconciliationTest {
             val cards = RoomCardRegistryRepository.from(database)
             val loanRegistry = RoomLoanRegistryRepository.from(database)
             val ownership = OwnershipConfirmationService(accounts, cards, loanRegistry)
-            ownership.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-            ownership.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3003"))
+            ownership.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+            ownership.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3403"))
             val service = TransactionReconciliationService(
                 rawSmsRepository = raw,
                 financialTransactionRepository = countedFinancial,
@@ -524,8 +576,8 @@ class ScopedReconciliationTest {
                 eventId = "pe-local-a",
                 at = aReceived,
                 family = MessageFamily.TRANSFER_OUT,
-                source = "3001",
-                destination = "3003",
+                source = "3401",
+                destination = "3403",
                 details = ParsedEventDetails(occurredAtLocal = aLocal),
                 raw = raw,
                 parsedEvents = parsedEvents,
@@ -535,8 +587,8 @@ class ScopedReconciliationTest {
                 eventId = "pe-local-b",
                 at = bReceived,
                 family = MessageFamily.TRANSFER_IN,
-                source = "3001",
-                destination = "3003",
+                source = "3401",
+                destination = "3403",
                 details = ParsedEventDetails(occurredAtLocal = bLocal),
                 raw = raw,
                 parsedEvents = parsedEvents,
@@ -546,8 +598,8 @@ class ScopedReconciliationTest {
                 eventId = "pe-local-c",
                 at = cReceived,
                 family = MessageFamily.TRANSFER_OUT,
-                source = "3001",
-                destination = "3003",
+                source = "3401",
+                destination = "3403",
                 details = ParsedEventDetails(occurredAtLocal = cLocal),
                 raw = raw,
                 parsedEvents = parsedEvents,
@@ -596,7 +648,7 @@ class ScopedReconciliationTest {
         smsId: String,
         eventId: String,
         at: Instant,
-        amount: String? = "51.99",
+        amount: String? = "46.85",
         status: ParseStatus = ParseStatus.SUCCESS,
     ) {
         persist(
@@ -618,8 +670,8 @@ class ScopedReconciliationTest {
         eventId: String,
         at: Instant,
         family: MessageFamily,
-        source: String? = "3001",
-        destination: String? = "3003",
+        source: String? = "3401",
+        destination: String? = "3403",
         amount: String = "80.00",
         network: BankNetworkType = BankNetworkType.INTRA_BANK,
         details: ParsedEventDetails = ParsedEventDetails(),

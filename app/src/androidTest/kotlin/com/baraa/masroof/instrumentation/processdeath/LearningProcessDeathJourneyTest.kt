@@ -23,7 +23,7 @@ import java.time.format.DateTimeFormatter
 @RunWith(AndroidJUnit4::class)
 class LearningProcessDeathJourneyTest {
     private val app get()=InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as MasroofApplication
-    private fun body(amount: Int)="سداد تمويل خاص\nمن: 3001\nالقسط: SAR $amount\nالمبلغ المتبقي: SAR 300\nلـ: تمويل شخصي\nفي: ${LocalDateTime.now().minusMinutes(1).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))}"
+    private fun body(amount: Int)="سداد تمويل خاص\nمن: 3401\nالقسط: SAR $amount\nالمبلغ المتبقي: SAR 300\nلـ: تمويل شخصي\nفي: ${LocalDateTime.now().minusMinutes(1).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))}"
     private fun sms(id: String, amount: Int): RawSms {
         val body=body(amount)
         return RawSms(id,"AlJazira",body,Instant.now(),id,SmsBodyHasher.sha256Hex(body))
@@ -32,7 +32,7 @@ class LearningProcessDeathJourneyTest {
         assertFalse(Build.FINGERPRINT.equals("robolectric",ignoreCase=true))
         val c=app.container
         c.maintenance.awaitPostStartupBackgroundWorkForTesting()
-        c.review.onboardingOwnershipWorkflow.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA,"3001"))
+        c.review.onboardingOwnershipWorkflow.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA,"3401"))
         val service=requireNotNull(c.learning.interpretationService)
         service.synchronizeFeedback()
         c.sms.processRawSmsUseCase.ingest(sms("death-teach",20))

@@ -12,8 +12,8 @@ import org.junit.jupiter.api.Test
 class CurrentAccountFlowDetailGrouperTest {
     @Test
     fun groupsExpenseTransactionsIntoMatchingCategories() {
-        val accountId = "account:bank_aljazira:3001"
-        val cardId = "card:bank_aljazira:7271"
+        val accountId = "account:bank_aljazira:3401"
+        val cardId = "card:bank_aljazira:7384"
         val transactions = listOf(
             tx("xfer-out", FinancialTransactionType.EXTERNAL_TRANSFER_OUT, "100", source = accountId),
             tx("card-pay", FinancialTransactionType.CREDIT_CARD_PAYMENT, "500", source = accountId, dest = cardId),
@@ -37,7 +37,7 @@ class CurrentAccountFlowDetailGrouperTest {
 
     @Test
     fun groupsIncomeTransactionsIntoSalaryTransfersAndOtherIncome() {
-        val accountId = "account:bank_aljazira:3001"
+        val accountId = "account:bank_aljazira:3401"
         val transactions = listOf(
             tx("salary", FinancialTransactionType.INCOME, "9000", dest = accountId, linked = listOf("evt-salary")),
             tx("income", FinancialTransactionType.INCOME, "15000", dest = accountId),
@@ -56,8 +56,8 @@ class CurrentAccountFlowDetailGrouperTest {
 
     @Test
     fun groupedExpenseTotalsMatchSummaryCalculator() {
-        val accountId = "account:bank_aljazira:3001"
-        val cardId = "card:bank_aljazira:7271"
+        val accountId = "account:bank_aljazira:3401"
+        val cardId = "card:bank_aljazira:7384"
         val transactions = listOf(
             tx("income", FinancialTransactionType.INCOME, "15000", dest = accountId),
             tx("xfer-in", FinancialTransactionType.EXTERNAL_TRANSFER_IN, "200", dest = accountId),
@@ -97,8 +97,8 @@ class CurrentAccountFlowDetailGrouperTest {
 
     @Test
     fun groupsSelfTransfersSeparatelyFromCoreExpenseCategories() {
-        val accountA = "account:bank_aljazira:3001"
-        val accountB = "account:bank_aljazira:3002"
+        val accountA = "account:bank_aljazira:3401"
+        val accountB = "account:bank_aljazira:3402"
         val transactions = listOf(
             tx(
                 id = "self",

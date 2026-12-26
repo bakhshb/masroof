@@ -21,7 +21,7 @@ class InterpretationProvenanceTest {
     private fun record(origin: String? = "ML", status: ParseStatus = ParseStatus.SUCCESS): ParsedEventRecord {
         val engine = RuleInterpreter(AlJaziraRuleProfile.current())
         val result = InterpretationTestAdapter { engine.interpretRouted(it, BankId("BANK_ALJAZIRA")) }.parse(
-            SmsParseInput("provenance", "AlJazira", "شراء عبر الانترنت\nبطاقة ائتمانية: 7271\nمبلغ: SAR 60.99\nلدى: TEST\nفي: 2026-10-06 13:57", Instant.parse("2026-10-06T12:00:00Z"))) as ParseResult.Success
+            SmsParseInput("provenance", "AlJazira", "شراء عبر الانترنت\nبطاقة ائتمانية: 7384\nمبلغ: SAR 62.49\nلدى: TEST\nفي: 2026-10-06 14:12", Instant.parse("2026-10-06T12:00:00Z"))) as ParseResult.Success
         return ParsedEventRecord(result.event.copy(parseStatus = status, confidence = Confidence(0.99,
             listOf("engine:current", "rules:current") + origin?.let { listOf("family_origin:$it", "model:test-model") }.orEmpty())), result.details)
     }

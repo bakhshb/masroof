@@ -1,7 +1,7 @@
 {
   "id": "supported_transfer_same_bank_other_in",
   "sender": "AlJazira",
-  "body": "حوالة واردة: داخلية\nمن: 5002\nالى: 3001\nمبلغ: SAR 62.00\nفي: 2026-10-06 09:00",
+  "body": "حوالة واردة: داخلية\nمن: 5002\nالى: 3401\nمبلغ: SAR 62.00\nفي: 2026-10-06 09:00",
   "expected": {
     "messageFamily": "TRANSFER_IN",
     "parseStatus": "SUCCESS"

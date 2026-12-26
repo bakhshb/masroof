@@ -31,10 +31,10 @@ class FinancialPolicyCompatibilityTest {
     fun moneyAndDurableIdentityRemainStable() {
         assertEquals(Money.of("1.00", Currency.SAR), Money.of("1.005", Currency.SAR))
         assertNotEquals(Money.of("1", Currency.SAR), Money.of("1", Currency.USD))
-        assertEquals("account:BANK_ALJAZIRA:3001", FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, " 3001 "))
+        assertEquals("account:BANK_ALJAZIRA:3401", FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, " 3401 "))
         assertNotEquals(
-            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
-            FinancialContainerIdFactory.accountId(Bank("D360"), "3001"),
+            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
+            FinancialContainerIdFactory.accountId(Bank("D360"), "3401"),
         )
         assertEquals(
             "transaction:438712f1ee08858c6a1d02347794cda44faab6a764d00348d71a7dce336dbae0",

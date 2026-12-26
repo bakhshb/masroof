@@ -1,5 +1,6 @@
 package com.baraa.masroof.application.dashboard
 
+import com.baraa.masroof.domain.model.MerchantNameNormalizer
 import kotlinx.serialization.Serializable
 import java.math.BigDecimal
 import java.math.RoundingMode

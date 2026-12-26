@@ -17,7 +17,7 @@ import com.baraa.masroof.presentation.common.MasroofText as Text
 import com.baraa.masroof.ui.theme.MasroofSpacing
 
 @Composable
-internal fun PatternHistoryScreen(bank: PatternBankView, pattern: PatternDefinitionView, busy: Boolean, failed: Boolean,
+internal fun PatternHistoryScreen(bank: PatternBankView, pattern: PatternDefinitionView, busy: Boolean, failed: Boolean, overlapping: Boolean,
     onBack: () -> Unit, onRestore: (Int) -> Unit) {
     BackHandler { onBack() }
     MasroofSecondaryScaffold(stringResource(R.string.pattern_approval_advanced), onBack, stringResource(R.string.settings_back)) { modifier ->
@@ -29,6 +29,7 @@ internal fun PatternHistoryScreen(bank: PatternBankView, pattern: PatternDefinit
                 pattern.fields.forEach { Text(patternFieldName(it)) }
             }
             if (failed) Text(stringResource(R.string.review_action_failed), color = MaterialTheme.colorScheme.error)
+            if (overlapping) Text(stringResource(R.string.pattern_enable_conflict), color = MaterialTheme.colorScheme.error)
             pattern.priorRevisions.forEach { revision ->
                 MasroofOutlinedButton({ onRestore(revision) }, enabled = !busy, modifier = Modifier.fillMaxWidth()
                     .testTag("pattern-restore-${bank.bankId}-${pattern.id}-$revision")) {

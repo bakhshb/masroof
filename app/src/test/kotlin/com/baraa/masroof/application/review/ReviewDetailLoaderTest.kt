@@ -25,7 +25,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.Instant
-import com.baraa.masroof.testsupport.NoOpAppLog
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
@@ -95,12 +94,12 @@ class ReviewDetailLoaderTest {
         assertEquals(body, summary.body)
         assertEquals(review.reasons, summary.review.reasons)
     }
-    @Test fun teachingUsesSelectedBankAndNeverChangesTheReviewedEvidenceOrDecision() = runBlocking {
+    @Test fun aResolvedReviewStillShowsTheBankTheUserSelected() = runBlocking {
         val body = "Payment\nAmount:10SAR"
-        val raw = RawSms("teaching-source", "Sender", body, clock.now(), "teaching-provider", SmsBodyHasher.sha256Hex(body))
+        val raw = RawSms("selected-bank", "Sender", body, clock.now(), "selected-bank", SmsBodyHasher.sha256Hex(body))
         rawRepo.insertIfAbsent(raw)
         val parsed = RoomParsedEventRepository(db.parsedEventDao())
-        val event = com.baraa.masroof.domain.model.ParsedEvent("event-teaching", raw.id,
+        val event = com.baraa.masroof.domain.model.ParsedEvent("event-selected-bank", raw.id,
             com.baraa.masroof.domain.model.Bank.BANK_ALJAZIRA, com.baraa.masroof.domain.model.MessageFamily.UNKNOWN,
             null, null, null, null, null, null, null, null, null, null,
             com.baraa.masroof.domain.model.Confidence(0.0), com.baraa.masroof.domain.model.ParseStatus.REVIEW_REQUIRED)
@@ -109,26 +108,10 @@ class ReviewDetailLoaderTest {
         assertEquals("BANK_ALJAZIRA", loader.loadDetail(review.id)!!.bankId)
         db.recordDecision(com.baraa.masroof.domain.model.UserDecision(raw.id,
             com.baraa.masroof.domain.model.UserDecisionKind.BANK_SELECTION, clock.now(), bankId = "STC"))
-        val decision = reviewRepo.markResolved(review.id,
+        reviewRepo.markResolved(review.id,
             com.baraa.masroof.domain.model.ReviewResolutionKind.USER_NON_FINANCIAL, clock.now(), null)
         val detail = loader.loadDetail(review.id)!!
         assertEquals("STC", detail.bankId)
-        run {
-            val patterns = com.baraa.masroof.application.patterns.MessagePatternsWorkflow(
-                com.baraa.masroof.data.patterns.MessagePatternStore(db),
-                com.baraa.masroof.data.room.DatabaseAccessGate(),
-                appLogService = NoOpAppLog,)
-            patterns.addBank(0, "Synthetic bank", detail.sender!!, detail.bankId)
-            val preview = patterns.teach(1, detail.bankId!!, detail.sender,
-                com.baraa.masroof.application.patterns.PatternOperation.PURCHASE, detail.body!!,
-                listOf(com.baraa.masroof.application.patterns.PatternBinding("amount", body.indexOf("10SAR"), body.length)))
-            patterns.saveTeaching(preview)
-            assertEquals(decision, reviewRepo.getById(review.id))
-            assertEquals(raw, rawRepo.getById(raw.id))
-            assertEquals(event, parsed.findByRawSmsId(raw.id)!!.event)
-            assertEquals(emptyList<com.baraa.masroof.domain.model.FinancialTransaction>(),
-                RoomFinancialTransactionRepository(db.financialTransactionDao(), db.parsedEventDao()).listAll())
-        }
         Unit
     }
 
@@ -136,7 +119,7 @@ class ReviewDetailLoaderTest {
         run {
             val store = com.baraa.masroof.data.patterns.MessagePatternStore(db)
             val body = "Payment\nAmount:10SAR"
-            val pattern = com.baraa.masroof.engine.bank.patterns.SavedMessagePattern.fromChoices("purchase", "STC", "STC Bank", "PURCHASE", body,
+            val pattern = com.baraa.masroof.engine.bank.patterns.taughtPattern("purchase", "STC", "STC Bank", "PURCHASE", body,
                 listOf(com.baraa.masroof.engine.bank.patterns.FieldChoice("amount", body.indexOf("10SAR"), body.length)))
             val bank = com.baraa.masroof.engine.bank.patterns.BankMessagePatterns("STC", listOf("STC Bank"), patterns = listOf(pattern))
             store.saveBank(0, bank)

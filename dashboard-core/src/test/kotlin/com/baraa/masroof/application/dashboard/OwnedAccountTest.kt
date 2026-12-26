@@ -34,8 +34,8 @@ class OwnedAccountTest {
 
     @Test
     fun accountsSummary_sumsFleetTotals() {
-        val a = ownedAccount(id = "3001", salary = "10000", externalOut = "1000")
-        val b = ownedAccount(id = "3002", salary = "5000", externalOut = "500")
+        val a = ownedAccount(id = "3401", salary = "10000", externalOut = "1000")
+        val b = ownedAccount(id = "3402", salary = "5000", externalOut = "500")
         val fleet = AccountsSummary(listOf(a, b))
         assertEquals(Money.of("15000.00", Currency.SAR), fleet.totalInflow)
         assertEquals(Money.of("1500.00", Currency.SAR), fleet.totalOutflow)
@@ -45,12 +45,12 @@ class OwnedAccountTest {
     @Test
     fun totalInflow_excludesTransferToAnotherOwnedAccount() {
         val source = ownedAccount(
-            id = "3001",
+            id = "3401",
             externalIn = "10000",
             selfOut = "10000",
         )
         val destination = ownedAccount(
-            id = "3002",
+            id = "3402",
             selfIn = "10000",
         )
         val fleet = AccountsSummary(listOf(source, destination))
@@ -63,7 +63,7 @@ class OwnedAccountTest {
     @Test
     fun accountRefund_netsPurchaseInAccountAndFleetWithoutIncome() {
         val account = ownedAccount(pos = "100", refund = "100")
-        val fleet = AccountsSummary(listOf(account, ownedAccount(id = "3002")))
+        val fleet = AccountsSummary(listOf(account, ownedAccount(id = "3402")))
 
         assertEquals(Money.zero(Currency.SAR), account.summary.inflow.otherIncome)
         assertEquals(SignedMoneyAmount.zero(Currency.SAR), account.summary.cashPosition().remaining)
@@ -73,7 +73,7 @@ class OwnedAccountTest {
     }
 
     private fun ownedAccount(
-        id: String = "3001",
+        id: String = "3401",
         salary: String = "0",
         externalIn: String = "0",
         externalOut: String = "0",

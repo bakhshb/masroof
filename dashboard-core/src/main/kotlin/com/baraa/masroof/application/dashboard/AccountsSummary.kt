@@ -8,16 +8,16 @@ import com.baraa.masroof.core.money.Money
  * [totalInflow] and [totalOutflow] are external movement only. A transfer
  * between owned accounts is not income and not spending, even when the
  * destination account is at the same bank.
- * [totalRemaining] is all in − all out per account, summed. Those internal
- * legs cancel across the fleet, so remaining still matches external remaining.
+ * [totalRemaining] is [totalInflow] − [totalOutflow]. Internal legs stay out of it because they need not
+ * cancel: a wallet topped up from a credit card has an incoming leg and no outgoing one on any account.
  * Per-account cards use [CurrentAccountSummary.cashPosition] (transfers between owned accounts included).
  */
 data class AccountsSummary(
     val accounts: List<OwnedAccountPeriodSummary>,
 ) {
-    /** Sum of every account's total in − total out. */
+    /** The shown inflow minus the shown outflow. */
     val totalRemaining: SignedMoneyAmount?
-        get() = accounts.map { it.summary.cashPosition().remaining }.reduceOrNull(SignedMoneyAmount::plus)
+        get() = accounts.map { it.summary.externalMovement().remaining }.reduceOrNull(SignedMoneyAmount::plus)
 
     /** Salary, other income, external transfers in, and account refunds. Excludes transfers between owned accounts. */
     val totalInflow: Money?

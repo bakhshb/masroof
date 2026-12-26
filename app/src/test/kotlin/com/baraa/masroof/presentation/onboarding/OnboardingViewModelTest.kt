@@ -107,10 +107,10 @@ class OnboardingViewModelTest {
 
     @Test
     fun unselectedUnknownAccounts_doNotBlockSetup_butOwnedCardWithoutTypeDoes() = runTest {
-        val cardRows = mutableListOf(CardRegistryEntry.forTest(Bank.BANK_ALJAZIRA, "8219", OwnershipStatus.OWNED,
+        val cardRows = mutableListOf(CardRegistryEntry.forTest(Bank.BANK_ALJAZIRA, "8405", OwnershipStatus.OWNED,
             firstSeenRawSmsId = null, lastSeenRawSmsId = null))
         val fixture = Fixture(cards = cardRows, accounts = mutableListOf(AccountRegistryEntry.forTest(
-            Bank("stc_bank"), "3001", OwnershipStatus.UNKNOWN, firstSeenRawSmsId = null, lastSeenRawSmsId = null)))
+            Bank("stc_bank"), "3401", OwnershipStatus.UNKNOWN, firstSeenRawSmsId = null, lastSeenRawSmsId = null)))
         advanceUntilIdle()
         fixture.vm.onStartClicked(); fixture.vm.startImport()
         advanceUntilIdle()
@@ -397,7 +397,7 @@ class OnboardingViewModelTest {
             accounts = mutableListOf(
 AccountRegistryEntry.forTest(
                     Bank.BANK_ALJAZIRA,
-                    "3001",
+                    "3401",
                     OwnershipStatus.UNKNOWN,
                     firstSeenRawSmsId = null,
                     lastSeenRawSmsId = null,
@@ -413,7 +413,7 @@ AccountRegistryEntry.forTest(
             cards = mutableListOf(
                 CardRegistryEntry.forTest(
                     Bank.BANK_ALJAZIRA,
-                    "7271",
+                    "7384",
                     OwnershipStatus.UNKNOWN,
                     firstSeenRawSmsId = null,
                     lastSeenRawSmsId = null,
@@ -425,7 +425,7 @@ AccountRegistryEntry.forTest(
         fixture.vm.startImport()
         advanceUntilIdle()
         assertEquals(1, fixture.vm.uiState.value.accounts.size)
-        assertEquals("3001", fixture.vm.uiState.value.accounts.single().suffix)
+        assertEquals("3401", fixture.vm.uiState.value.accounts.single().suffix)
         assertEquals(1, fixture.vm.uiState.value.cards.size)
     }
 
@@ -436,7 +436,7 @@ AccountRegistryEntry.forTest(
             accounts = mutableListOf(
                 AccountRegistryEntry.forTest(
                     Bank.BANK_ALJAZIRA,
-                    "3001",
+                    "3401",
                     OwnershipStatus.UNKNOWN,
                     firstSeenRawSmsId = null,
                     lastSeenRawSmsId = null,
@@ -450,10 +450,10 @@ AccountRegistryEntry.forTest(
         val account = fixture.vm.uiState.value.accounts.single()
         fixture.vm.setAccountOwnership(account, owned = true)
         advanceUntilIdle()
-        assertEquals(OwnershipStatus.OWNED, fixture.accountRepo.resolve(AccountReference(Bank.BANK_ALJAZIRA, "3001")))
+        assertEquals(OwnershipStatus.OWNED, fixture.accountRepo.resolve(AccountReference(Bank.BANK_ALJAZIRA, "3401")))
         fixture.vm.setAccountOwnership(account.copy(ownership = OwnershipStatus.OWNED), owned = false)
         advanceUntilIdle()
-        assertEquals(OwnershipStatus.EXTERNAL, fixture.accountRepo.resolve(AccountReference(Bank.BANK_ALJAZIRA, "3001")))
+        assertEquals(OwnershipStatus.EXTERNAL, fixture.accountRepo.resolve(AccountReference(Bank.BANK_ALJAZIRA, "3401")))
     }
 
     @Test
@@ -463,7 +463,7 @@ AccountRegistryEntry.forTest(
             accounts = mutableListOf(
                 AccountRegistryEntry.forTest(
                     Bank.BANK_ALJAZIRA,
-                    "3001",
+                    "3401",
                     OwnershipStatus.UNKNOWN,
                     firstSeenRawSmsId = null,
                     lastSeenRawSmsId = null,
@@ -514,7 +514,7 @@ AccountRegistryEntry.forTest(
         fixture.vm.onStartClicked()
         fixture.vm.startImport()
         advanceUntilIdle()
-        fixture.accountRepo.addUnknown("3001")
+        fixture.accountRepo.addUnknown("3401")
         fixture.vm.finalizeOnboarding()
         advanceUntilIdle()
         assertFalse(fixture.prefs.isOnboardingCompleted())

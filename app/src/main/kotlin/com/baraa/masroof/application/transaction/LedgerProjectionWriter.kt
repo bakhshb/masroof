@@ -14,6 +14,12 @@ import com.baraa.masroof.parsing.repository.ParsedEventRecord
 typealias AutomaticWrite =
     suspend (List<ParsedEventRecord>, suspend () -> FinancialTransactionSaveResult) -> FinancialTransactionSaveResult
 
+/** Asks the guard, writing nothing, whether the evidence in [records] behind [rows] may still post them. */
+internal suspend fun AutomaticWrite.accepts(rows: List<LedgerRow>, records: Map<String, ParsedEventRecord>): Boolean {
+    val expected = rows.flatMap { it.rawSmsIds }.map { records[it] ?: return false }
+    return this(expected) { FinancialTransactionSaveResult.Saved } !is FinancialTransactionSaveResult.Conflict
+}
+
 /**
  * The reconciliation writer (plan 3.3a; docs/ARCHITECTURE.md, "Ledger writer"): projects the affected raw SMS with
  * [LedgerProjector], compares the projection with the stored rows of that scope and writes only the differences, in
@@ -127,8 +133,7 @@ internal class LedgerProjectionWriter(
     private suspend fun guardAccepts(unit: Change, records: Map<String, ParsedEventRecord>): Boolean {
         val guard = automaticWrite ?: return true
         if (unit.projected.isEmpty()) return true // Removing a row the rules no longer post is not an automatic post.
-        val expected = unit.projected.flatMap { it.rawSmsIds }.map { records[it] ?: return false }
-        return guard(expected) { FinancialTransactionSaveResult.Saved } !is FinancialTransactionSaveResult.Conflict
+        return guard.accepts(unit.projected, records)
     }
 
     /**

@@ -21,7 +21,7 @@ import java.time.Instant
  * Loads the retry set's ParsedEvents, then runs ownership discovery, scoped
  * reconciliation, and review refresh once. It does not reparse SMS text and does
  * not scan unrelated history. The set is cleared only after the report's failed
- * count is zero and the required review update has finished. A nonzero failed
+ * count is zero and the required review update has finished; a row marked again meanwhile stays. A nonzero failed
  * count leaves the set in place and fails the attempt. A thrown failure does too.
  */
 class HistoricalDerivedRecovery(
@@ -36,6 +36,7 @@ class HistoricalDerivedRecovery(
     suspend fun recoverPending() {
         val ids = processingRetryRepository.listRetryableRawSmsIds(ProcessingRetryMode.HISTORICAL_BATCH)
         if (ids.isEmpty()) return
+        val marks = processingRetryRepository.marks(ids)
         for (record in parsedEventRepository.listByRawSmsIds(ids)) {
             if (record.event.parseStatus == ParseStatus.NON_FINANCIAL) continue
             ownershipDiscovery.observe(record.event, record.details.loanType)
@@ -54,7 +55,7 @@ class HistoricalDerivedRecovery(
                 maskedRawSmsId = masked,
             )
         }
-        processingRetryRepository.clear(ids)
+        processingRetryRepository.clear(marks)
         if (processingRetryRepository.listRetryableRawSmsIds(ProcessingRetryMode.HISTORICAL_BATCH).isNotEmpty()) {
             throw IllegalStateException("historical recovery still has retry rows")
         }

@@ -153,7 +153,7 @@ class TransactionRestoreServiceTest {
     private fun purchaseRecord(): ParsedEventRecord {
         val engine = RuleInterpreter(AlJaziraRuleProfile.current())
         val result = InterpretationTestAdapter { engine.interpretRouted(it, BankId("BANK_ALJAZIRA")) }.parse(
-            SmsParseInput("sms-1", "AlJazira", "شراء عبر الانترنت\nبطاقة ائتمانية: 7271\nمبلغ: SAR 60.99\nلدى: TEST\nفي: 2026-10-06 13:57",
+            SmsParseInput("sms-1", "AlJazira", "شراء عبر الانترنت\nبطاقة ائتمانية: 7384\nمبلغ: SAR 62.49\nلدى: TEST\nفي: 2026-10-06 14:12",
                 Instant.parse("2026-10-06T12:00:00Z"))) as ParseResult.Success
         return ParsedEventRecord(result.event, result.details)
     }

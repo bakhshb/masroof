@@ -268,7 +268,8 @@
                   "credit card: refund",
                   "debit card: refund",
                   "استرجاع مبلغ عملية شراء عبر نقاط البيع",
-                  "بطاقة ائتمانية: استرجاع مبلغ"
+                  "بطاقة ائتمانية: استرجاع مبلغ",
+                  "بطاقة ائتمانية: استرجاع نقدي"
                 ],
                 "excludes": [],
                 "labels": {
@@ -321,7 +322,8 @@
                     "الرصيد المتاح",
                     "رصيد",
                     "available balance",
-                    "available balance is"
+                    "available balance is",
+                    "balance"
                   ]
                 },
                 "detailLabels": {

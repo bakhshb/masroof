@@ -1,14 +1,14 @@
 {
   "id": "balance_notice_ar_001",
   "sender": "AlJazira",
-  "body": "إشعار رصيد\nحساب: 3001\nالرصيد المتاح: SAR 17230.03\nفي: 2026-08-03 08:00",
+  "body": "إشعار رصيد\nحساب: 3401\nالرصيد المتاح: SAR 16482.57\nفي: 2026-08-03 08:00",
   "expected": {
     "bank": "BANK_ALJAZIRA",
     "messageFamily": "BALANCE_NOTICE",
-    "sourceAccountLast4": "3001",
+    "sourceAccountLast4": "3401",
     "occurredAt": "2026-08-03T08:00:00",
     "parseStatus": "NON_FINANCIAL",
-    "availableBalance": "17230.03"
+    "availableBalance": "16482.57"
   },
   "notes": "Balance notice is not an expense/transaction amount fixture."
 }

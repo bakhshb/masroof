@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test
 
 /** A card purchase that paid a top-up of the user's own wallet. Fictional values. */
 class CardTopUpMatcherTest {
-    private val at = Instant.parse("2026-11-26T15:18:00Z")
+    private val at = Instant.parse("2026-11-26T15:33:00Z")
     private val barq = Bank("BANK_BARQ")
 
     @Test
@@ -39,10 +39,10 @@ class CardTopUpMatcherTest {
 
     @Test
     fun aDebitPurchaseTopUpComesFromItsAccountAsThePurchaseWouldHave() {
-        val debit = purchase("p").let { it.copy(event = it.event.copy(sourceAccountRef = AccountReference(Bank.BANK_ALJAZIRA, "3001"))) }
+        val debit = purchase("p").let { it.copy(event = it.event.copy(sourceAccountRef = AccountReference(Bank.BANK_ALJAZIRA, "3401"))) }
         val pair = CardTopUpMatcher.findMutuallyUniquePairs(listOf(debit, topUp("t"))).single()
         val tx = (TransactionAssembler.assembleCardTopUp(pair) as TransactionAssembler.Outcome.Assembled).transaction
-        assertEquals("account:BANK_ALJAZIRA:3001", tx.sourceContainerId)
+        assertEquals("account:BANK_ALJAZIRA:3401", tx.sourceContainerId)
     }
 
     @Test

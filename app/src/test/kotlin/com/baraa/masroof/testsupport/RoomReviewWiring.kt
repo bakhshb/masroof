@@ -1,5 +1,6 @@
 package com.baraa.masroof.testsupport
 
+import androidx.room.withTransaction
 import com.baraa.masroof.application.review.EffectiveParsedEventProvider
 import com.baraa.masroof.application.ingestion.ProcessingRecovery
 import com.baraa.masroof.application.review.ReviewQueueUpdater
@@ -72,6 +73,7 @@ internal class RoomReviewWiring(
         manualReviewResolutionRepository = RoomManualReviewResolutionRepository(db, ledger),
         clock = clock,
         processingRecovery = processingRecovery,
+        inTransaction = { write -> db.withTransaction(write) },
         ioDispatcher = ioDispatcher,
         appLogService = NoOpAppLog,
     )

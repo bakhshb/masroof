@@ -27,7 +27,7 @@ class ReconciliationTimingTest : ReconciliationTestFixture() {
         val local = LocalDateTime.of(2026, 8, 26, 22, 30)
         val riyadhInstant = local.atZone(java.time.ZoneId.of("Asia/Riyadh")).toInstant()
         for (bank in listOf(Bank.BANK_ALJAZIRA, Bank("OTHER"))) {
-            confirmation.confirmCardOwned(CardReference(bank, "7271"))
+            confirmation.confirmCardOwned(CardReference(bank, "7384"))
             persistEvent(
                 smsId = "sms-${bank.id}",
                 event = event(
@@ -36,7 +36,7 @@ class ReconciliationTimingTest : ReconciliationTestFixture() {
                     family = MessageFamily.PURCHASE,
                     amount = money("12.00"),
                     bank = bank,
-                    card = CardReference(bank, "7271"),
+                    card = CardReference(bank, "7384"),
                     channel = PurchaseChannel.ONLINE,
                     merchant = "Shop",
                 ),
@@ -59,7 +59,7 @@ class ReconciliationTimingTest : ReconciliationTestFixture() {
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/New_York"))
         try {
             val other = Bank("OTHER")
-            confirmation.confirmAccountOwned(AccountReference(other, "3001"))
+            confirmation.confirmAccountOwned(AccountReference(other, "3401"))
             val local = java.time.LocalDateTime.parse("2026-08-01T12:00:00")
             val riyadh = java.time.ZoneId.of("Asia/Riyadh")
             val outAt = Instant.parse("2026-08-01T12:00:00Z")
@@ -74,15 +74,15 @@ class ReconciliationTimingTest : ReconciliationTestFixture() {
                     family = MessageFamily.TRANSFER_OUT,
                     amount = money("90.00"),
                     bank = other,
-                    source = AccountReference(other, "3001"),
-                    destination = AccountReference(other, "3003"),
+                    source = AccountReference(other, "3401"),
+                    destination = AccountReference(other, "3403"),
                     network = BankNetworkType.INTRA_BANK,
                 ),
             )
             service().reconcileAffectedRawSmsIds(listOf("sms-out-zone-heal"))
             assertEquals("Asia/Riyadh", ftRepo.listAll().single().occurredAtZone)
 
-            confirmation.confirmAccountOwned(AccountReference(other, "3003"))
+            confirmation.confirmAccountOwned(AccountReference(other, "3403"))
             persistEvent(
                 smsId = "sms-in-zone-heal",
                 at = inAt,
@@ -93,8 +93,8 @@ class ReconciliationTimingTest : ReconciliationTestFixture() {
                     family = MessageFamily.TRANSFER_IN,
                     amount = money("90.00"),
                     bank = other,
-                    source = AccountReference(other, "3001"),
-                    destination = AccountReference(other, "3003"),
+                    source = AccountReference(other, "3401"),
+                    destination = AccountReference(other, "3403"),
                     network = BankNetworkType.INTRA_BANK,
                 ),
             )
@@ -116,7 +116,7 @@ class ReconciliationTimingTest : ReconciliationTestFixture() {
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/New_York"))
         try {
             val other = Bank("OTHER")
-            confirmation.confirmAccountOwned(AccountReference(other, "3001"))
+            confirmation.confirmAccountOwned(AccountReference(other, "3401"))
             val local = java.time.LocalDateTime.parse("2026-08-01T12:00:00")
             val riyadh = java.time.ZoneId.of("Asia/Riyadh")
             val riyadhInstant = local.atZone(riyadh).toInstant()
@@ -131,8 +131,8 @@ class ReconciliationTimingTest : ReconciliationTestFixture() {
                     family = MessageFamily.TRANSFER_OUT,
                     amount = money("90.00"),
                     bank = other,
-                    source = AccountReference(other, "3001"),
-                    destination = AccountReference(other, "3003"),
+                    source = AccountReference(other, "3401"),
+                    destination = AccountReference(other, "3403"),
                     network = BankNetworkType.INTRA_BANK,
                 ),
             )
@@ -142,7 +142,7 @@ class ReconciliationTimingTest : ReconciliationTestFixture() {
             assertEquals("Asia/Riyadh", posted.occurredAtZone)
             assertEquals(riyadhInstant, posted.occurredAt)
 
-            confirmation.confirmAccountOwned(AccountReference(other, "3003"))
+            confirmation.confirmAccountOwned(AccountReference(other, "3403"))
             persistEvent(
                 smsId = "sms-in-mixed-zone",
                 at = counterpartReceivedAt,
@@ -153,8 +153,8 @@ class ReconciliationTimingTest : ReconciliationTestFixture() {
                     family = MessageFamily.TRANSFER_IN,
                     amount = money("90.00"),
                     bank = other,
-                    source = AccountReference(other, "3001"),
-                    destination = AccountReference(other, "3003"),
+                    source = AccountReference(other, "3401"),
+                    destination = AccountReference(other, "3403"),
                     network = BankNetworkType.INTRA_BANK,
                 ),
             )
@@ -172,8 +172,8 @@ class ReconciliationTimingTest : ReconciliationTestFixture() {
     @Test
     fun postedSingleLegSelfTransfer_holdsMixedClockCounterpart() = runBlocking {
         val other = Bank("OTHER")
-        confirmation.confirmAccountOwned(AccountReference(other, "3001"))
-        confirmation.confirmAccountOwned(AccountReference(other, "3003"))
+        confirmation.confirmAccountOwned(AccountReference(other, "3401"))
+        confirmation.confirmAccountOwned(AccountReference(other, "3403"))
         val local = LocalDateTime.parse("2026-08-01T12:00:00")
         val riyadh = java.time.ZoneId.of("Asia/Riyadh")
         val riyadhInstant = local.atZone(riyadh).toInstant()
@@ -187,8 +187,8 @@ class ReconciliationTimingTest : ReconciliationTestFixture() {
                 family = MessageFamily.TRANSFER_OUT,
                 amount = money("70.00"),
                 bank = other,
-                source = AccountReference(other, "3001"),
-                destination = AccountReference(other, "3003"),
+                source = AccountReference(other, "3401"),
+                destination = AccountReference(other, "3403"),
                 network = BankNetworkType.INTRA_BANK,
             ),
         )
@@ -208,8 +208,8 @@ class ReconciliationTimingTest : ReconciliationTestFixture() {
                 family = MessageFamily.TRANSFER_IN,
                 amount = money("70.00"),
                 bank = other,
-                source = AccountReference(other, "3001"),
-                destination = AccountReference(other, "3003"),
+                source = AccountReference(other, "3401"),
+                destination = AccountReference(other, "3403"),
                 network = BankNetworkType.INTRA_BANK,
             ),
         )

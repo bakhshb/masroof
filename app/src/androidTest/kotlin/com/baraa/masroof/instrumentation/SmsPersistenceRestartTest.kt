@@ -87,7 +87,7 @@ import com.baraa.masroof.testsupport.NoOpLiveCaptureRecoveryScheduler
 import com.baraa.masroof.testsupport.NoOpHistoricalBatchRecoveryScheduler
 
 private const val OTP_CODE: String = "482913"
-private const val PURCHASE_AT: String = "2026-08-03T14:32:00Z"
+private const val PURCHASE_AT: String = "2026-08-03T14:47:00Z"
 private const val REVIEW_AT: String = "2026-08-03T15:00:00Z"
 private const val OTP_AT: String = "2026-08-03T16:00:00Z"
 private const val ORIGINAL_AT: String = "2026-08-05T10:00:00Z"
@@ -96,10 +96,10 @@ private const val REVIEW_BODY: String =
     "تنبيه بنك الجزيرة: حدث تحديث في خدماتك. راجع التطبيق للتفاصيل."
 private val PURCHASE_BODY: String = """
     شراء عبر الانترنت
-    بطاقة: 7271
+    بطاقة: 7384
     لدى: Keeta
-    بمبلغ: 51.99 SAR
-    في: 14:32 03-08-2026
+    بمبلغ: 46.85 SAR
+    في: 14:47 03-08-2026
 """.trimIndent()
 private val OTP_BODY: String =
     "رمز التحقق لعملية شراء عبر الانترنت: $OTP_CODE\nبمبلغ: 250.00 SAR\nلدى: TEST_STORE\nلا تشارك الرمز مع أحد"
@@ -823,7 +823,7 @@ private class DeviceSmsSession(
         scheduler.clear()
         database = openRoom()
         bindRepos()
-        cards.setOwnership(CardReference(Bank.BANK_ALJAZIRA, "7271"), OwnershipStatus.OWNED)
+        cards.setOwnership(CardReference(Bank.BANK_ALJAZIRA, "7384"), OwnershipStatus.OWNED)
     }
 
     fun reopen() {
@@ -918,7 +918,7 @@ private class DeviceSmsSession(
         checkNotNull(transaction) { "Transaction missing for ${masked(rawSmsId)}" }
         check(transaction.type == FinancialTransactionType.EXPENSE)
         check(transaction.merchant == "Keeta")
-        check(transaction.amount == Money.of("51.99", Currency.SAR))
+        check(transaction.amount == Money.of("46.85", Currency.SAR))
         check(ftRepo.listRawSmsIds(transaction.id) == listOf(rawSmsId))
         return PostedLedger(rawSmsId = rawSmsId, transactionId = transaction.id)
     }

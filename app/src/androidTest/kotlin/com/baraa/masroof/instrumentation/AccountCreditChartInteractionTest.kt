@@ -31,21 +31,21 @@ class AccountCreditChartInteractionTest {
         val bank = com.baraa.masroof.domain.model.Bank.BANK_ALJAZIRA
         val other = com.baraa.masroof.domain.model.Bank("OTHER")
         val accounts = listOf(
-            OwnedAccountUi(bank, "3001", "  Salary  "),
-            OwnedAccountUi(other, "3001", "Bills"),
+            OwnedAccountUi(bank, "3401", "  Salary  "),
+            OwnedAccountUi(other, "3401", "Bills"),
         )
         val cards = listOf(
-            OwnedCardUi(bank, "7271", displayName = "  Travel  "),
-            OwnedCardUi(other, "7271", displayName = "Main CC"),
+            OwnedCardUi(bank, "7384", displayName = "  Travel  "),
+            OwnedCardUi(other, "7384", displayName = "Main CC"),
         )
         compose.setContent {
             MasroofTheme {
                 androidx.compose.foundation.layout.Column {
-                    androidx.compose.material3.Text(accountDisplayLabel(accounts, bank, "3001"))
-                    androidx.compose.material3.Text(accountDisplayLabel(accounts, "account:OTHER:3001")!!)
-                    androidx.compose.material3.Text(cardDisplayLabel(cards, bank, "7271"))
-                    androidx.compose.material3.Text(cardDisplayLabel(cards, other, "7271"))
-                    androidx.compose.material3.Text(OwnedAccountUi(bank, "****6810", " ").displayLabel())
+                    androidx.compose.material3.Text(accountDisplayLabel(accounts, bank, "3401"))
+                    androidx.compose.material3.Text(accountDisplayLabel(accounts, "account:OTHER:3401")!!)
+                    androidx.compose.material3.Text(cardDisplayLabel(cards, bank, "7384"))
+                    androidx.compose.material3.Text(cardDisplayLabel(cards, other, "7384"))
+                    androidx.compose.material3.Text(OwnedAccountUi(bank, "****6724", " ").displayLabel())
                     androidx.compose.material3.Text(OwnedCardUi(bank, "5123").displayLabel())
                 }
             }
@@ -53,7 +53,7 @@ class AccountCreditChartInteractionTest {
         for (label in listOf("Salary", "Bills", "Travel", "Main CC")) {
             compose.onNodeWithText(label).assertExists()
         }
-        compose.onNodeWithText(compose.activity.getString(R.string.dashboard_account_item, "6810")).assertExists()
+        compose.onNodeWithText(compose.activity.getString(R.string.dashboard_account_item, "6724")).assertExists()
         compose.onNodeWithText(compose.activity.getString(R.string.dashboard_credit_card_last4, "5123")).assertExists()
     }
 
@@ -65,7 +65,7 @@ class AccountCreditChartInteractionTest {
         val state = FidelityFixtures.financial()
         val trends = state.spendingTrends!!
         assertEquals("7200.00", trends.accounts.totalSpending.amount.toPlainString())
-        assertEquals("8200.00", trends.byAccount.getValue("BANK_ALJAZIRA:3001").totalSpending.amount.toPlainString())
+        assertEquals("8200.00", trends.byAccount.getValue("BANK_ALJAZIRA:3401").totalSpending.amount.toPlainString())
         val facility = state.creditFacilities!!.facilities.first()
         compose.setContent {
             val localized = AppLocaleContext.wrap(LocalContext.current, language.value)
@@ -92,7 +92,7 @@ class AccountCreditChartInteractionTest {
                 val context = AppLocaleContext.wrap(compose.activity, lang)
                 val trend = when (id) {
                     "accounts" -> trends.accounts
-                    "accountDetail" -> trends.byAccount.getValue("BANK_ALJAZIRA:3001")
+                    "accountDetail" -> trends.byAccount.getValue("BANK_ALJAZIRA:3401")
                     "credit" -> trends.creditCards
                     "primary" -> trends.byCard.getValue(CardOwnershipKey.of(facility.primary))
                     else -> trends.byCard.getValue(CardOwnershipKey.of(facility.supplementaries.first()))

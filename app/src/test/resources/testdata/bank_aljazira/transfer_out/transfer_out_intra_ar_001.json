@@ -1,21 +1,21 @@
 {
   "id": "transfer_out_intra_ar_001",
   "sender": "AlJazira",
-  "body": "حوالة صادرة الى حسابك الجاري\nمن: 3001\nمبلغ: SAR 4,445.67\nإلى: 3003\nفي: 2026-08-03 10:38",
+  "body": "حوالة صادرة الى حسابك الجاري\nمن: 3401\nمبلغ: SAR 4,218.93\nإلى: 3403\nفي: 2026-08-03 10:53",
   "expected": {
     "bank": "BANK_ALJAZIRA",
     "messageFamily": "TRANSFER_OUT",
     "direction": "OUTGOING",
-    "amount": "4445.67",
+    "amount": "4218.93",
     "currency": "SAR",
     "purchaseChannel": null,
     "bankNetworkType": "INTRA_BANK",
-    "sourceAccountLast4": "3001",
-    "destinationAccountLast4": "3003",
+    "sourceAccountLast4": "3401",
+    "destinationAccountLast4": "3403",
     "cardLast4": null,
     "merchant": null,
     "counterparty": null,
-    "occurredAt": "2026-08-03T10:38:00",
+    "occurredAt": "2026-08-03T10:53:00",
     "parseStatus": "SUCCESS"
   },
   "notes": "Parse-time only. Ownership/self-transfer is domain, not fixture expected."

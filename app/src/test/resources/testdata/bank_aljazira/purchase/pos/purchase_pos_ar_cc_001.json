@@ -1,21 +1,21 @@
 {
   "id": "purchase_pos_ar_cc_001",
   "sender": "AlJazira",
-  "body": "شراء عبر نقاط البيع (Samsung Pay)\nبطاقة ائتمانية: 7271\nلدى: TEST_SHOP_C\nبمبلغ: 178.02 SAR\nفي: 09:08 30-07-2026\nالرصيد المتاح: 18346.84 SAR\nإجمالي المبلغ المستحق:802.62 SAR",
+  "body": "شراء عبر نقاط البيع (Samsung Pay)\nبطاقة ائتمانية: 7384\nلدى: TEST_SHOP_C\nبمبلغ: 163.47 SAR\nفي: 09:23 30-07-2026\nالرصيد المتاح: 17594.21 SAR\nإجمالي المبلغ المستحق:764.38 SAR",
   "expected": {
     "bank": "BANK_ALJAZIRA",
     "messageFamily": "PURCHASE",
     "direction": "OUTGOING",
-    "amount": "178.02",
+    "amount": "163.47",
     "currency": "SAR",
     "purchaseChannel": "POS",
-    "cardLast4": "7271",
+    "cardLast4": "7384",
     "merchant": "TEST_SHOP_C",
-    "occurredAt": "2026-07-30T09:08:00",
+    "occurredAt": "2026-07-30T09:23:00",
     "parseStatus": "SUCCESS",
-    "availableBalance": "18346.84",
-    "outstandingBalance": "802.62",
+    "availableBalance": "17594.21",
+    "outstandingBalance": "764.38",
     "cardSmsChannel": "CREDIT"
   },
-  "notes": "Critical regression: card 7271 must not be amount; balances are not amount."
+  "notes": "Critical regression: card 7384 must not be amount; balances are not amount."
 }

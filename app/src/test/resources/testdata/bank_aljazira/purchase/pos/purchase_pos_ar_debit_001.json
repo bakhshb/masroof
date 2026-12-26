@@ -1,7 +1,7 @@
 {
   "id": "purchase_pos_ar_debit_001",
   "sender": "AlJazira",
-  "body": "شراء من نقاط البيع\nبطاقة مدى: 2210\nلدى: TEST_GROCER\nبمبلغ: 120.00 SAR\nخصمت من حساب: 3001\nفي: 11:05 01-08-2026",
+  "body": "شراء من نقاط البيع\nبطاقة مدى: 2210\nلدى: TEST_GROCER\nبمبلغ: 120.00 SAR\nخصمت من حساب: 3401\nفي: 11:05 01-08-2026",
   "expected": {
     "bank": "BANK_ALJAZIRA",
     "messageFamily": "PURCHASE",
@@ -9,12 +9,12 @@
     "amount": "120.00",
     "currency": "SAR",
     "purchaseChannel": "POS",
-    "sourceAccountLast4": "3001",
+    "sourceAccountLast4": "3401",
     "cardLast4": "2210",
     "merchant": "TEST_GROCER",
     "occurredAt": "2026-08-01T11:05:00",
     "parseStatus": "SUCCESS",
     "cardSmsChannel": "DEBIT",
-    "debitSourceAccountLast4": "3001"
+    "debitSourceAccountLast4": "3401"
   }
 }

@@ -6,8 +6,8 @@ import org.junit.Test
 class TransactionPreviewSubtitleTest {
     @Test
     fun typeIsDroppedOnlyWhenTheTitleAlreadySaysItAndACardRemains() {
-        assertEquals("Mada ···8219", previewSubtitle("Cash withdrawal", "Cash withdrawal", "Mada ···8219"))
-        assertEquals("Purchase · Card ···7271", previewSubtitle("Keeta", "Purchase", "Card ···7271"))
+        assertEquals("Mada ···8405", previewSubtitle("Cash withdrawal", "Cash withdrawal", "Mada ···8405"))
+        assertEquals("Purchase · Card ···7384", previewSubtitle("Keeta", "Purchase", "Card ···7384"))
         assertEquals("Cash withdrawal", previewSubtitle("Cash withdrawal", "Cash withdrawal", null))
     }
 }

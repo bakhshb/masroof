@@ -16,7 +16,7 @@ class ExampleTemplateTest {
     }
 
     @Test fun oneAnnotatedExampleExtractsNewValuesRatherThanCopyingTheTeacher() {
-        val body = "Internal incoming transfer\nAmount:123.45SR\nFrom:EXAMPLE PERSON\nAcc:007\nAt:14/10/26 12:21"
+        val body = "Internal incoming transfer\nAmount:123.45SR\nFrom:EXAMPLE PERSON\nAcc:007\nAt:14/10/26 12:36"
         fun select(field: String, kind: FieldKind, value: String): Selection {
             val start = body.indexOf(value)
             return Selection(field, kind, start, start + value.length)
@@ -25,7 +25,7 @@ class ExampleTemplateTest {
             select("amount", FieldKind.MONEY, "123.45SR"),
             select("counterparty", FieldKind.TEXT, "EXAMPLE PERSON"),
             select("account", FieldKind.DIGITS, "007"),
-            select("time", FieldKind.DATE_DMY_SHORT, "14/10/26 12:21"),
+            select("time", FieldKind.DATE_DMY_SHORT, "14/10/26 12:36"),
         ))
         val changed = "Internal incoming transfer\nAmount:96SR\nFrom:ANOTHER PERSON\nAcc:009\nAt:15/10/26 09:05"
         val result = requireNotNull(template.preview("STC Bank", changed))
@@ -69,6 +69,13 @@ class ExampleTemplateTest {
         result.fields.values.forEach { assertEquals(it.raw, body.substring(it.start, it.end)) }
     }
 
+    @Test fun spacesAtTheEndOfALineNeverDecideALayout() {
+        val example = markedExample("PURCHASE", "Voucher\nAmount:[[amount|DECIMAL|12.5]] \nCode:\n\n[[code|TEXT|ABC]]\nEnd")
+        for (body in listOf("Voucher\nAmount:9.75\nCode:\n\nXYZ\nEnd", "Voucher \nAmount:9.75 \nCode: \n \nXYZ\nEnd"))
+            assertEquals("9.75", requireNotNull(example.learn().preview("STC Bank", body)).fields.getValue("amount").raw)
+        assertNull(example.learn().preview("STC Bank", "Voucher Amount:9.75\nCode:\n\nXYZ\nEnd"))
+    }
+
     @Test fun originalSelectionsDisambiguateEqualDigitsInMoneyAndAccount() {
         val example = markedExample("TRANSFER_IN", "Incoming\nAmount:[[amount|MONEY|123SR]]\nAcc:[[account|DIGITS|123]]")
         val result = requireNotNull(example.learn().preview("STC Bank", "Incoming\nAmount:89SR\nAcc:001"))
@@ -100,7 +107,7 @@ class ExampleTemplateTest {
             assertNull(template.preview("STC Bank", example.replace("amount", amount)))
         }
         assertNull(template.preview("STC Bank", example.replace("time", "31/02/26 12:21")))
-        assertNull(template.preview("STC Bank", example.replace("time", "2026-10-14 12:21")))
+        assertNull(template.preview("STC Bank", example.replace("time", "2026-10-14 12:36")))
         assertNull(template.preview("STC Bank", example.replace("account", "0007")))
     }
 
@@ -235,9 +242,9 @@ internal fun markedExample(label: String, annotated: String): TeachingExample {
 }
 
 internal fun syntheticExamples(): List<TeachingExample> = listOf(
-    markedExample("TRANSFER_IN", "Internal incoming transfer\nAmount:[[amount|MONEY|137.28SR]]\nFrom:[[counterparty|TEXT|SYNTHETIC PERSON]]\nAcc:[[account|DIGITS|007]]\nAt:[[time|DATE_DMY_SHORT|14/10/26 12:21]]"),
-    markedExample("TRANSFER_OUT", "Internal outward transfer\nAmount:[[amount|MONEY|29SR]]\nTo:[[counterparty|TEXT|SYNTHETIC RECIPIENT]]\nAcc:[[account|DIGITS|008]]\nAt:[[time|DATE_DMY_SHORT|12/10/26 18:06]]"),
-    markedExample("FUNDING_EXECUTED", "Adding money to account\nAmount: [[amount|MONEY|210.00 SAR]]\nVia: *[[funding_card|DIGITS|4567]]\nAt: [[time|DATE_YMD|2026-10-12 18:06]]"),
-    markedExample("TRANSFER_IN", "Credit Local transfer\n[[amount|MONEY|36SR]]\nFrom [[counterparty|TEXT|SYNTHETIC SENDER]]\nFrom [[counterparty_bank|TEXT|EXAMPLE_BANK]]\nFrom [[account|DIGITS|001]]\n[[time|DATE_DMY_LONG|08-10-2026 14:57]]"),
-    markedExample("PERSON_PAYMENT_EXECUTED", "Pay qattah\nAmount: [[amount|MONEY|18.75 SAR]]\nTo: [[counterparty|TEXT|SYNTHETIC PAYEE]]\nAt: [[time|DATE_DMY_SHORT|08/10/26 12:34]]"),
+    markedExample("TRANSFER_IN", "Internal incoming transfer\nAmount:[[amount|MONEY|137.28SR]]\nFrom:[[counterparty|TEXT|SYNTHETIC PERSON]]\nAcc:[[account|DIGITS|007]]\nAt:[[time|DATE_DMY_SHORT|14/10/26 12:36]]"),
+    markedExample("TRANSFER_OUT", "Internal outward transfer\nAmount:[[amount|MONEY|29SR]]\nTo:[[counterparty|TEXT|SYNTHETIC RECIPIENT]]\nAcc:[[account|DIGITS|008]]\nAt:[[time|DATE_DMY_SHORT|12/10/26 18:21]]"),
+    markedExample("FUNDING_EXECUTED", "Adding money to account\nAmount: [[amount|MONEY|210.00 SAR]]\nVia: *[[funding_card|DIGITS|4567]]\nAt: [[time|DATE_YMD|2026-10-12 18:21]]"),
+    markedExample("TRANSFER_IN", "Credit Local transfer\n[[amount|MONEY|36SR]]\nFrom [[counterparty|TEXT|SYNTHETIC SENDER]]\nFrom [[counterparty_bank|TEXT|EXAMPLE_BANK]]\nFrom [[account|DIGITS|001]]\n[[time|DATE_DMY_LONG|08-10-2026 15:12]]"),
+    markedExample("PERSON_PAYMENT_EXECUTED", "Pay qattah\nAmount: [[amount|MONEY|18.75 SAR]]\nTo: [[counterparty|TEXT|SYNTHETIC PAYEE]]\nAt: [[time|DATE_DMY_SHORT|08/10/26 12:49]]"),
 )

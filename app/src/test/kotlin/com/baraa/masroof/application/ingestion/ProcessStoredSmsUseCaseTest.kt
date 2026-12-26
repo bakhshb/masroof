@@ -81,7 +81,7 @@ class ProcessStoredSmsUseCaseTest {
         ftRepo = RoomFinancialTransactionRepository(db.financialTransactionDao(), db.parsedEventDao())
         reviewRepo = RoomReviewRepository(db.reviewItemDao())
         val cards = RoomCardRegistryRepository.from(db)
-        cards.setOwnership(CardReference(Bank.BANK_ALJAZIRA, "7271"), OwnershipStatus.OWNED)
+        cards.setOwnership(CardReference(Bank.BANK_ALJAZIRA, "7384"), OwnershipStatus.OWNED)
         parseCalls.set(0)
         registry = BankSmsRegistry(listOf(engineFixtureAdapter(pipeline = countingGateway())))
         processStored = ProcessStoredSmsUseCase(
@@ -212,8 +212,8 @@ class ProcessStoredSmsUseCaseTest {
 
     @Test
     fun captureThenProcess_matchesFacadeEndToEnd() = runBlocking {
-        val split = sms(PURCHASE_BODY, at = "2026-08-03T14:32:00Z")
-        val viaFacade = sms(PURCHASE_BODY.replace("51.99", "61.99"), at = "2026-08-03T15:32:00Z")
+        val split = sms(PURCHASE_BODY, at = "2026-08-03T14:47:00Z")
+        val viaFacade = sms(PURCHASE_BODY.replace("46.85", "61.99"), at = "2026-08-03T15:32:00Z")
         val facade = ProcessRawSmsUseCase(capture, processStored)
 
         val captured = capture.capture(split) as BankSmsCaptureResult.Captured
@@ -313,6 +313,6 @@ class ProcessStoredSmsUseCaseTest {
         EngineFixtureParser().parse(input)
     }
 
-    private fun sms(body: String, at: String = "2026-08-03T14:32:00Z"): RawSms =
+    private fun sms(body: String, at: String = "2026-08-03T14:47:00Z"): RawSms =
         AndroidSmsMapper.toRawSms(ProviderSmsRecord(null, "AlJazira", body, Instant.parse(at)))
 }

@@ -65,7 +65,7 @@ class MasroofDatabasePersistenceTest {
 
     @Test
     fun rawSms_roundTrip_preservesBodyAndReceivedAt() = runBlocking {
-        val sms = sampleSms(id = "r1", body = "exact\nbody  ", receivedAt = Instant.parse("2026-08-01T12:26:00Z"))
+        val sms = sampleSms(id = "r1", body = "exact\nbody  ", receivedAt = Instant.parse("2026-08-01T12:41:00Z"))
         assertEquals(RawSmsInsertResult.Inserted, rawSmsRepo.insertIfAbsent(sms))
         assertEquals(sms, rawSmsRepo.getById("r1"))
     }
@@ -193,10 +193,10 @@ class MasroofDatabasePersistenceTest {
             bank = Bank.BANK_ALJAZIRA,
             messageFamily = MessageFamily.TRANSFER_OUT,
             direction = MoneyDirection.OUTGOING,
-            amount = Money.of("13258.00", Currency.SAR),
+            amount = Money.of("12846.00", Currency.SAR),
             purchaseChannel = null,
-            sourceAccountRef = AccountReference(Bank.BANK_ALJAZIRA, "3002"),
-            destinationAccountRef = AccountReference(Bank.UNKNOWN, "0593"),
+            sourceAccountRef = AccountReference(Bank.BANK_ALJAZIRA, "3402"),
+            destinationAccountRef = AccountReference(Bank.UNKNOWN, "0684"),
             cardRef = null,
             merchant = null,
             counterparty = "TEST_BENEFICIARY",
@@ -211,7 +211,7 @@ class MasroofDatabasePersistenceTest {
             outstandingBalance = null,
             biller = null,
             billerCode = null,
-            occurredAtLocal = LocalDateTime.parse("2026-08-01T12:26:00"),
+            occurredAtLocal = LocalDateTime.parse("2026-08-01T12:41:00"),
         )
         parsedEventRepo.save(event, details)
         val loaded = parsedEventRepo.findByRawSmsId(sms.id)
@@ -262,7 +262,7 @@ class MasroofDatabasePersistenceTest {
             direction = MoneyDirection.OUTGOING,
             amount = Money.of("210.00", Currency.SAR),
             purchaseChannel = null,
-            sourceAccountRef = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+            sourceAccountRef = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
             destinationAccountRef = null,
             cardRef = null,
             merchant = "NOT_BILLER",

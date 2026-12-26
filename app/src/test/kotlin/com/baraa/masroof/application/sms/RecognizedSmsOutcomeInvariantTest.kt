@@ -459,7 +459,7 @@ class RecognizedSmsOutcomeInvariantTest {
         assertEquals(0, harness.db.rawSmsDao().listIdsByReceivedAt().size)
     }
 
-    private suspend fun capture(body: String, at: String = "2026-08-03T14:32:00Z"): String {
+    private suspend fun capture(body: String, at: String = "2026-08-03T14:47:00Z"): String {
         val raw = LiveSmsProcessingHarness.liveSms(body = body, at = at)
         assertTrue(harness.capture.capture(raw) is BankSmsCaptureResult.Captured)
         return raw.id

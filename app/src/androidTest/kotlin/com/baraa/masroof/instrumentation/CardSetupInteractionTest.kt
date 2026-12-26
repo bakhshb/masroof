@@ -24,7 +24,7 @@ class CardSetupInteractionTest {
     }
     private val bank = Bank.BANK_ALJAZIRA
     private val legacy = ManagedCardUi("card", bank, "1234", OwnershipStatus.OWNED,
-        cardNetwork = CardNetwork.MADA, cardType = CardType.DEBIT, linkedAccountMaskedNumber = "3001")
+        cardNetwork = CardNetwork.MADA, cardType = CardType.DEBIT, linkedAccountMaskedNumber = "3401")
 
     @Test fun debitCardHasOneSetupActionAndStillShowsAccountChoices() = verifySingleSetupAction(legacy)
 
@@ -77,7 +77,7 @@ class CardSetupInteractionTest {
     @Test fun choosingMadaShowsSameBankAccountsAndNoCreditRole() {
         var saved: CardConfiguration? = null
         val card = legacy.copy(cardNetwork = CardNetwork.VISA, cardType = CardType.CREDIT, cardRole = CardRole.STANDALONE)
-        val account = ManagedAccountUi("account", bank, "3001", OwnershipStatus.OWNED)
+        val account = ManagedAccountUi("account", bank, "3401", OwnershipStatus.OWNED)
         val foreign = account.copy(id = "foreign", bank = Bank("OTHER"), maskedNumber = "9999")
         compose.setContent { TestTheme {
             SettingsCardSetupSheet(card, null, listOf(card), listOf(account, foreign), false, false, {}, { saved = it })
@@ -86,10 +86,10 @@ class CardSetupInteractionTest {
         compose.onNodeWithTag("card-role-PRIMARY").assertDoesNotExist()
         compose.onNodeWithTag("card-type-CREDIT").assertDoesNotExist()
         compose.onNodeWithTag("card-account-9999").assertDoesNotExist()
-        compose.onNodeWithTag("card-account-3001").performScrollTo().performClick()
+        compose.onNodeWithTag("card-account-3401").performScrollTo().performClick()
         compose.onNodeWithTag("sheet-apply").performClick()
         compose.runOnIdle { assertEquals(CardConfiguration(CardNetwork.MADA, CardType.DEBIT,
-            linkedAccount = AccountReference(bank, "3001")), saved) }
+            linkedAccount = AccountReference(bank, "3401")), saved) }
     }
 
     @Test fun cancelDiscardsNetworkTypeAndRoleChanges() {

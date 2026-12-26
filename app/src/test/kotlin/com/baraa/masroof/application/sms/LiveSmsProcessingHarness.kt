@@ -131,7 +131,7 @@ internal class LiveSmsProcessingHarness(context: Context) : AutoCloseable {
     val capture = CaptureBankSmsUseCase(rawRepo, registry, appLogService = NoOpAppLog)
 
     init {
-        runBlocking { cards.setOwnership(CardReference(Bank.BANK_ALJAZIRA, "7271"), OwnershipStatus.OWNED) }
+        runBlocking { cards.setOwnership(CardReference(Bank.BANK_ALJAZIRA, "7384"), OwnershipStatus.OWNED) }
     }
 
     fun processStored(
@@ -325,9 +325,12 @@ internal class LiveSmsProcessingHarness(context: Context) : AutoCloseable {
     }
 
     /** One batch derived pass over historical retry rows. Does not reparse SMS text. */
-    fun derivedRecovery(reconciliationFails: Boolean = false): HistoricalDerivedRecovery {
+    fun derivedRecovery(
+        reconciliationFails: Boolean = false,
+        parsedEvents: com.baraa.masroof.parsing.repository.ParsedEventRepository = parsedRepo,
+    ): HistoricalDerivedRecovery {
         return HistoricalDerivedRecovery(
-            parsedEventRepository = parsedRepo,
+            parsedEventRepository = parsedEvents,
             processingRetryRepository = processingRetryRepo,
             reconciliation = batchReconciliation(reconciliationFails),
             reviewQueueUpdater = ReviewQueueUpdater(reviewRepo, ftRepo, clock),
@@ -360,7 +363,7 @@ internal class LiveSmsProcessingHarness(context: Context) : AutoCloseable {
     }
 
     companion object {
-        fun liveSms(body: String = PURCHASE_BODY, at: String = "2026-08-03T14:32:00Z"): RawSms =
+        fun liveSms(body: String = PURCHASE_BODY, at: String = "2026-08-03T14:47:00Z"): RawSms =
             AndroidSmsMapper.toRawSms(ProviderSmsRecord(null, "AlJazira", body, Instant.parse(at)))
     }
 }

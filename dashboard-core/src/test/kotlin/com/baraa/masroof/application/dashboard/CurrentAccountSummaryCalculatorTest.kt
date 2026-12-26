@@ -22,8 +22,8 @@ import java.time.ZoneId
 class CurrentAccountSummaryCalculatorTest {
     @Test
     fun splitsAccountFlowsAndExcludesCreditCardPurchases() {
-        val accountId = "account:bank_aljazira:3001"
-        val cardId = "card:bank_aljazira:7271"
+        val accountId = "account:bank_aljazira:3401"
+        val cardId = "card:bank_aljazira:7384"
         val summary = CurrentAccountSummaryCalculator.summarize(
             transactions = listOf(
                 tx("income", FinancialTransactionType.INCOME, "15000", source = accountId, linked = listOf("evt-income")),
@@ -48,11 +48,11 @@ class CurrentAccountSummaryCalculatorTest {
 
     @Test
     fun salaryTransferDetectedFromSmsWording() {
-        val accountId = "account:bank_aljazira:3001"
+        val accountId = "account:bank_aljazira:3401"
         val salaryTx = tx(
             id = "salary-xfer",
             type = FinancialTransactionType.EXTERNAL_TRANSFER_IN,
-            amount = "3191.68",
+            amount = "3248.35",
             dest = accountId,
             linked = listOf("evt-salary"),
         )
@@ -68,13 +68,13 @@ class CurrentAccountSummaryCalculatorTest {
             ),
         )
 
-        assertEquals(Money.of("3191.68", Currency.SAR), summary.inflow.salary)
+        assertEquals(Money.of("3248.35", Currency.SAR), summary.inflow.salary)
         assertEquals(Money.zero(Currency.SAR), summary.inflow.externalTransfersIn)
     }
 
     @Test
     fun billPayment_autoAssemblesToBillPaymentType() {
-        val owned = "account:bank_aljazira:3001"
+        val owned = "account:bank_aljazira:3401"
         val billTx = tx(
             id = "bill",
             type = FinancialTransactionType.BILL_PAYMENT,
@@ -96,7 +96,7 @@ class CurrentAccountSummaryCalculatorTest {
 
     @Test
     fun feeWithBillPaymentWording_countsAsBillPayment() {
-        val owned = "account:bank_aljazira:3001"
+        val owned = "account:bank_aljazira:3401"
         val feeBill = tx(
             id = "fee-bill",
             type = FinancialTransactionType.FEE,
@@ -110,7 +110,7 @@ class CurrentAccountSummaryCalculatorTest {
                 parsedRecord(
                     id = "evt-fee-bill",
                     family = MessageFamily.BILL_PAYMENT,
-                    sourceLast4 = "3001",
+                    sourceLast4 = "3401",
                     body = "سداد فاتورة\nالمفوتر: STC",
                     direction = MoneyDirection.INCOMING,
                 ),
@@ -123,7 +123,7 @@ class CurrentAccountSummaryCalculatorTest {
 
     @Test
     fun billPaymentDetectedFromLinkedParsedEvent() {
-        val accountId = "account:bank_aljazira:3001"
+        val accountId = "account:bank_aljazira:3401"
         val billTx = tx("bill", FinancialTransactionType.EXPENSE, "210", source = accountId, linked = listOf("evt-bill"))
         val summary = CurrentAccountSummaryCalculator.summarize(
             transactions = listOf(billTx),
@@ -137,8 +137,8 @@ class CurrentAccountSummaryCalculatorTest {
 
     @Test
     fun accountRemaining_includesSelfTransfersInPerAccountCashPosition() {
-        val accountA = "account:bank_aljazira:3001"
-        val accountB = "account:bank_aljazira:3002"
+        val accountA = "account:bank_aljazira:3401"
+        val accountB = "account:bank_aljazira:3402"
         val summary = CurrentAccountSummaryCalculator.summarize(
             transactions = listOf(
                 tx(
@@ -182,9 +182,9 @@ class CurrentAccountSummaryCalculatorTest {
 
     @Test
     fun accountOutflow_includesAllListedExpenseCategories() {
-        val accountId = "account:bank_aljazira:3001"
-        val cardId = "card:bank_aljazira:7271"
-        val otherAccount = "account:bank_aljazira:3002"
+        val accountId = "account:bank_aljazira:3401"
+        val cardId = "card:bank_aljazira:7384"
+        val otherAccount = "account:bank_aljazira:3402"
         val summary = CurrentAccountSummaryCalculator.summarize(
             transactions = listOf(
                 tx("xfer-out", FinancialTransactionType.EXTERNAL_TRANSFER_OUT, "100", source = accountId, linked = listOf("evt-xfer-out")),
@@ -220,11 +220,11 @@ class CurrentAccountSummaryCalculatorTest {
 
     @Test
     fun expenseResolvedFromReview_countsUsingLinkedAccountAndSmsFamily() {
-        val owned = "account:bank_aljazira:3001"
+        val owned = "account:bank_aljazira:3401"
         val cardPay = tx(
             id = "card-pay-expense",
             type = FinancialTransactionType.EXPENSE,
-            amount = "802.62",
+            amount = "764.38",
             source = null,
             linked = listOf("evt-card-pay"),
         )
@@ -246,22 +246,22 @@ class CurrentAccountSummaryCalculatorTest {
             parsedRecord(
                 id = "evt-card-pay",
                 family = MessageFamily.CARD_PAYMENT,
-                sourceLast4 = "3001",
-                cardLast4 = "7271",
-                body = "سداد بطاقة ائتمانية\nمن حساب: 3001\nبطاقة: 7271",
+                sourceLast4 = "3401",
+                cardLast4 = "7384",
+                body = "سداد بطاقة ائتمانية\nمن حساب: 3401\nبطاقة: 7384",
                 direction = MoneyDirection.INCOMING,
             ),
             parsedRecord(
                 id = "evt-cash",
                 family = MessageFamily.WITHDRAWAL,
-                sourceLast4 = "3001",
-                body = "سحب نقدي\nمن حساب: 3001",
+                sourceLast4 = "3401",
+                body = "سحب نقدي\nمن حساب: 3401",
                 direction = MoneyDirection.INCOMING,
             ),
             parsedRecord(
                 id = "evt-bill",
                 family = MessageFamily.BILL_PAYMENT,
-                sourceLast4 = "3001",
+                sourceLast4 = "3401",
                 body = "سداد فاتورة\nالمفوتر: TEST",
                 direction = MoneyDirection.INCOMING,
             ),
@@ -271,7 +271,7 @@ class CurrentAccountSummaryCalculatorTest {
             parsedRecords = parsedRecords,
             ownedAccountContainerIds = setOf(owned),
         )
-        assertEquals(Money.of("802.62", Currency.SAR), summary.outflow.creditCardPayments)
+        assertEquals(Money.of("764.38", Currency.SAR), summary.outflow.creditCardPayments)
         assertEquals(Money.of("500.00", Currency.SAR), summary.outflow.cashWithdrawals)
         assertEquals(Money.of("210.00", Currency.SAR), summary.outflow.billPayments)
         assertEquals(Money.zero(Currency.SAR), summary.outflow.posPurchases)
@@ -279,8 +279,8 @@ class CurrentAccountSummaryCalculatorTest {
 
     @Test
     fun summarize_filtersToOwnedAccountsOnly() {
-        val owned = "account:bank_aljazira:3001"
-        val other = "account:bank_aljazira:3002"
+        val owned = "account:bank_aljazira:3401"
+        val other = "account:bank_aljazira:3402"
         val summary = CurrentAccountSummaryCalculator.summarize(
             transactions = listOf(
                 tx("owned-pos", FinancialTransactionType.EXPENSE, "90", source = owned, linked = listOf("evt-owned-pos")),
@@ -295,7 +295,7 @@ class CurrentAccountSummaryCalculatorTest {
 
     @Test
     fun madaPosWithLegacyCardSource_countsWhenSmsLinksOwnedAccount() {
-        val owned = "account:bank_aljazira:3001"
+        val owned = "account:bank_aljazira:3401"
         val cardId = "card:bank_aljazira:2210"
         val pos = tx(
             id = "pos-mada",
@@ -308,9 +308,9 @@ class CurrentAccountSummaryCalculatorTest {
             parsedRecord(
                 id = "evt-pos",
                 family = MessageFamily.PURCHASE,
-                sourceLast4 = "3001",
+                sourceLast4 = "3401",
                 cardLast4 = "2210",
-                body = "شراء من نقاط البيع\nبطاقة مدى: 2210\nخصمت من حساب: 3001",
+                body = "شراء من نقاط البيع\nبطاقة مدى: 2210\nخصمت من حساب: 3401",
                 direction = MoneyDirection.INCOMING,
             ),
         )
@@ -325,7 +325,7 @@ class CurrentAccountSummaryCalculatorTest {
 
     @Test
     fun orphanCashWithdrawal_countedAtFleetScope_only() {
-        val owned = "account:bank_aljazira:3001"
+        val owned = "account:bank_aljazira:3401"
         val cashWithdrawal = tx(
             id = "orphan-cash",
             type = FinancialTransactionType.CASH_WITHDRAWAL,
@@ -352,8 +352,8 @@ class CurrentAccountSummaryCalculatorTest {
 
     @Test
     fun selfTransfersTrackedSeparatelyWithoutAffectingNet() {
-        val ownedA = "account:bank_aljazira:3001"
-        val ownedB = "account:bank_aljazira:3002"
+        val ownedA = "account:bank_aljazira:3401"
+        val ownedB = "account:bank_aljazira:3402"
         val summary = CurrentAccountSummaryCalculator.summarize(
             transactions = listOf(
                 tx(
@@ -374,11 +374,11 @@ class CurrentAccountSummaryCalculatorTest {
 
     @Test
     fun feeWithFinancingInstallmentFamily_countsAsLoanRepayment() {
-        val owned = "account:bank_aljazira:3001"
+        val owned = "account:bank_aljazira:3401"
         val feeLoan = tx(
             id = "fee-loan",
             type = FinancialTransactionType.FEE,
-            amount = "3036.11",
+            amount = "2871.46",
             source = owned,
             linked = listOf("evt-fee-loan"),
         )
@@ -388,17 +388,17 @@ class CurrentAccountSummaryCalculatorTest {
                 parsedRecord(
                     id = "evt-fee-loan",
                     family = MessageFamily.FINANCING_INSTALLMENT,
-                    sourceLast4 = "3001",
-                    body = "خصم: قسط تمويل\nمن: 3001\nلـ: تمويل شخصي",
+                    sourceLast4 = "3401",
+                    body = "خصم: قسط تمويل\nمن: 3401\nلـ: تمويل شخصي",
                     loanType = com.baraa.masroof.domain.model.LoanType.PERSONAL,
                     direction = MoneyDirection.INCOMING,
                 ),
             ),
             ownedAccountContainerIds = setOf(owned),
         )
-        assertEquals(Money.of("3036.11", Currency.SAR), summary.outflow.loanRepayments)
+        assertEquals(Money.of("2871.46", Currency.SAR), summary.outflow.loanRepayments)
         assertEquals(Money.zero(Currency.SAR), summary.outflow.fees)
-        assertEquals(Money.of("3036.11", Currency.SAR), summary.outflow.coreTotal)
+        assertEquals(Money.of("2871.46", Currency.SAR), summary.outflow.coreTotal)
     }
 
     @Test
@@ -407,8 +407,8 @@ class CurrentAccountSummaryCalculatorTest {
         val period = FinancialPeriodPolicy.periodContaining(LocalDate.parse("2026-09-10"))
         val purchaseAt = FinancialPeriodPolicy.toInclusiveStartInstant(period.startDate, zone).plusSeconds(3_600)
         val refundAt = purchaseAt.plusSeconds(86_400)
-        val accountId = "account:BANK_ALJAZIRA:3001"
-        val creditCardId = "card:BANK_ALJAZIRA:7271"
+        val accountId = "account:BANK_ALJAZIRA:3401"
+        val creditCardId = "card:BANK_ALJAZIRA:7384"
         val purchase = tx(
             id = "purchase",
             type = FinancialTransactionType.EXPENSE,
@@ -467,7 +467,7 @@ class CurrentAccountSummaryCalculatorTest {
         val zone = ZoneId.of("Asia/Riyadh")
         val period = FinancialPeriodPolicy.periodContaining(LocalDate.parse("2026-09-10"))
         val next = FinancialPeriodPolicy.next(period)
-        val accountId = "account:BANK_ALJAZIRA:3001"
+        val accountId = "account:BANK_ALJAZIRA:3401"
         val purchaseAt = FinancialPeriodPolicy.toInclusiveStartInstant(period.startDate, zone).plusSeconds(3_600)
         val refundAt = FinancialPeriodPolicy.toExclusiveEndInstant(period.endDateExclusive, zone)
         val purchase = tx(
@@ -515,8 +515,8 @@ class CurrentAccountSummaryCalculatorTest {
 
     @Test
     fun creditCardRefund_doesNotIncreaseAccountCash_andUnknownDestinationStaysOut() {
-        val accountId = "account:BANK_ALJAZIRA:3001"
-        val creditCardId = "card:BANK_ALJAZIRA:7271"
+        val accountId = "account:BANK_ALJAZIRA:3401"
+        val creditCardId = "card:BANK_ALJAZIRA:7384"
         val summary = summarizeOwned(
             transactions = listOf(
                 tx("pos", FinancialTransactionType.EXPENSE, "100.00", source = accountId, linked = listOf("evt-pos")),
@@ -538,8 +538,8 @@ class CurrentAccountSummaryCalculatorTest {
 
     @Test
     fun accountRefund_countedOnceAcrossFleetAccounts() {
-        val accountA = "account:BANK_ALJAZIRA:3001"
-        val accountB = "account:BANK_ALJAZIRA:3002"
+        val accountA = "account:BANK_ALJAZIRA:3401"
+        val accountB = "account:BANK_ALJAZIRA:3402"
         val transactions = listOf(
             tx("pos", FinancialTransactionType.EXPENSE, "100.00", source = accountA, linked = listOf("evt-pos")),
             tx("refund", FinancialTransactionType.REFUND, "100.00", dest = accountA, linked = listOf("evt-refund")),
@@ -565,8 +565,8 @@ class CurrentAccountSummaryCalculatorTest {
 
     @Test
     fun twoBanksSharingAccountSuffix_keepSeparatePosTotals() {
-        val aljazira = "account:BANK_ALJAZIRA:3001"
-        val other = "account:OTHER_BANK:3001"
+        val aljazira = "account:BANK_ALJAZIRA:3401"
+        val other = "account:OTHER_BANK:3401"
         val transactions = listOf(
             tx("alj", FinancialTransactionType.EXPENSE, "100.00", source = aljazira, linked = listOf("evt-alj")),
             tx("other", FinancialTransactionType.EXPENSE, "250.00", source = other, linked = listOf("evt-other")),
@@ -591,13 +591,13 @@ class CurrentAccountSummaryCalculatorTest {
 
     @Test
     fun unqualifiedSuffix_matchesOnlyWhenOneOwnedAccountHasIt() {
-        val aljazira = "account:BANK_ALJAZIRA:3001"
-        val other = "account:OTHER_BANK:3001"
+        val aljazira = "account:BANK_ALJAZIRA:3401"
+        val other = "account:OTHER_BANK:3401"
         val legacy = tx(
             "legacy",
             FinancialTransactionType.EXPENSE,
             "40.00",
-            source = "account:3001",
+            source = "account:3401",
             linked = listOf("evt-legacy"),
         )
         val unique = CurrentAccountSummaryCalculator.summarize(
@@ -619,11 +619,11 @@ class CurrentAccountSummaryCalculatorTest {
 
     @Test
     fun loanRepayment_countsInAccountOutflow() {
-        val owned = "account:bank_aljazira:3001"
+        val owned = "account:bank_aljazira:3401"
         val loanTx = tx(
             id = "loan",
             type = FinancialTransactionType.LOAN_REPAYMENT,
-            amount = "3036.11",
+            amount = "2871.46",
             source = owned,
             dest = FinancialContainerIdFactory.loanId(Bank.BANK_ALJAZIRA, com.baraa.masroof.domain.model.LoanType.PERSONAL),
             linked = listOf("evt-loan"),
@@ -634,14 +634,14 @@ class CurrentAccountSummaryCalculatorTest {
                 parsedRecord(
                     id = "evt-loan",
                     family = MessageFamily.FINANCING_INSTALLMENT,
-                    sourceLast4 = "3001",
+                    sourceLast4 = "3401",
                     direction = MoneyDirection.INCOMING,
                 ),
             ),
             ownedAccountContainerIds = setOf(owned),
         )
-        assertEquals(Money.of("3036.11", Currency.SAR), summary.outflow.loanRepayments)
-        assertEquals(Money.of("3036.11", Currency.SAR), summary.outflow.coreTotal)
+        assertEquals(Money.of("2871.46", Currency.SAR), summary.outflow.loanRepayments)
+        assertEquals(Money.of("2871.46", Currency.SAR), summary.outflow.coreTotal)
     }
 
     private fun summarizeOwned(

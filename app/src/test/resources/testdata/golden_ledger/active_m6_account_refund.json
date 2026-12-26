@@ -4,29 +4,29 @@
   "periodAnchor": "2026-09-10",
   "description": "A 100 SAR account purchase and a 100 SAR refund into that account net to 0 SAR cash and are not salary. A 25 SAR credit-card refund does not increase account cash.",
   "ownedAccounts": [
-    {"bank": "BANK_ALJAZIRA", "masked": "3001"}
+    {"bank": "BANK_ALJAZIRA", "masked": "3401"}
   ],
   "ownedCards": [
     {"bank": "BANK_ALJAZIRA", "last4": "2210", "type": "DEBIT"},
-    {"bank": "BANK_ALJAZIRA", "last4": "7271", "type": "CREDIT"}
+    {"bank": "BANK_ALJAZIRA", "last4": "7384", "type": "CREDIT"}
   ],
   "messages": [
     {
       "providerMessageId": "inbox-m6-purchase",
       "sender": "AlJazira",
-      "body": "شراء من نقاط البيع\nبطاقة مدى: 2210\nلدى: TEST_GROCER\nبمبلغ: 100.00 SAR\nخصمت من حساب: 3001\nفي: 11:05 02-09-2026",
+      "body": "شراء من نقاط البيع\nبطاقة مدى: 2210\nلدى: TEST_GROCER\nبمبلغ: 100.00 SAR\nخصمت من حساب: 3401\nفي: 11:05 02-09-2026",
       "receivedAt": "2026-09-02T08:05:00Z"
     },
     {
       "providerMessageId": "inbox-m6-account-refund",
       "sender": "AlJazira",
-      "body": "استرداد مبلغ\nإلى: 3001\nلدى: TEST_SHOP\nبمبلغ: 100.00 SAR\nفي: 2026-09-06 13:10",
+      "body": "استرداد مبلغ\nإلى: 3401\nلدى: TEST_SHOP\nبمبلغ: 100.00 SAR\nفي: 2026-09-06 13:10",
       "receivedAt": "2026-09-06T10:10:00Z"
     },
     {
       "providerMessageId": "inbox-m6-card-refund",
       "sender": "AlJazira",
-      "body": "استرداد مبلغ\nبطاقة: 7271\nلدى: TEST_SHOP_C\nبمبلغ: 25.00 SAR\nفي: 2026-09-07 13:10",
+      "body": "استرداد مبلغ\nبطاقة: 7384\nلدى: TEST_SHOP_C\nبمبلغ: 25.00 SAR\nفي: 2026-09-07 13:10",
       "receivedAt": "2026-09-07T10:10:00Z"
     }
   ],
@@ -39,7 +39,7 @@
         "amount": "100.00",
         "currency": "SAR",
         "bank": "BANK_ALJAZIRA",
-        "sourceAccount": "3001",
+        "sourceAccount": "3401",
         "cardLast4": "2210"
       },
       {
@@ -48,7 +48,7 @@
         "amount": "100.00",
         "currency": "SAR",
         "bank": "BANK_ALJAZIRA",
-        "destinationAccount": "3001"
+        "destinationAccount": "3401"
       },
       {
         "family": "REFUND",
@@ -56,7 +56,7 @@
         "amount": "25.00",
         "currency": "SAR",
         "bank": "BANK_ALJAZIRA",
-        "cardLast4": "7271"
+        "cardLast4": "7384"
       }
     ],
     "transactions": [
@@ -64,21 +64,21 @@
         "type": "EXPENSE",
         "amount": "100.00",
         "currency": "SAR",
-        "source": "account:BANK_ALJAZIRA:3001",
+        "source": "account:BANK_ALJAZIRA:3401",
         "linkedRawSmsCount": 1
       },
       {
         "type": "REFUND",
         "amount": "100.00",
         "currency": "SAR",
-        "destination": "account:BANK_ALJAZIRA:3001",
+        "destination": "account:BANK_ALJAZIRA:3401",
         "linkedRawSmsCount": 1
       },
       {
         "type": "REFUND",
         "amount": "25.00",
         "currency": "SAR",
-        "destination": "card:BANK_ALJAZIRA:7271",
+        "destination": "card:BANK_ALJAZIRA:7384",
         "linkedRawSmsCount": 1
       }
     ],
@@ -87,21 +87,21 @@
         "type": "EXPENSE",
         "amount": "100.00",
         "currency": "SAR",
-        "source": "account:BANK_ALJAZIRA:3001",
+        "source": "account:BANK_ALJAZIRA:3401",
         "linkedRawSmsCount": 1
       },
       {
         "type": "REFUND",
         "amount": "100.00",
         "currency": "SAR",
-        "destination": "account:BANK_ALJAZIRA:3001",
+        "destination": "account:BANK_ALJAZIRA:3401",
         "linkedRawSmsCount": 1
       },
       {
         "type": "REFUND",
         "amount": "25.00",
         "currency": "SAR",
-        "destination": "card:BANK_ALJAZIRA:7271",
+        "destination": "card:BANK_ALJAZIRA:7384",
         "linkedRawSmsCount": 1
       }
     ],
@@ -111,7 +111,7 @@
     "accounts": [
       {
         "bank": "BANK_ALJAZIRA",
-        "masked": "3001",
+        "masked": "3401",
         "posPurchases": "100.00",
         "salary": "0.00",
         "otherIncome": "0.00",

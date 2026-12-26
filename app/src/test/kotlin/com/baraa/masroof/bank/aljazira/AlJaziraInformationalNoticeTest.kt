@@ -44,20 +44,20 @@ class AlJaziraInformationalNoticeTest {
         "عزيزي العميل،\nلتجربة مصرفية أفضل، نود إبلاغك أن بعض خدماتنا ستكون غير متاحة يوم الجمعة 4 ديسمبر من الساعة 1 حتى 5 صباحاً.",
         "عميلنا العزيز\nسيتم تنفيذ بعض التحديثات التقنية لأنظمة البنك يوم السبت 5 ديسمبر 2026.",
         "عزيزي عميل الماسي،\nضمن جهودنا لتحسين تجربتك المصرفية، ستكون جميع قنواتنا الرقمية خارج الخدمة يوم الجمعة.",
-        "عزيزي العميل ,تم إضافة بطاقتكم المنتهية برقم 7271 بنجاح إلى محفظة Samsung Pay",
-        "عزيزي العميل,\nتم إيقاف خدمة الشراء الآمن عبر الإنترنت بنجاح لبطاقة مدى المنتهية بـ 3001",
+        "عزيزي العميل ,تم إضافة بطاقتكم المنتهية برقم 7384 بنجاح إلى محفظة Samsung Pay",
+        "عزيزي العميل,\nتم إيقاف خدمة الشراء الآمن عبر الإنترنت بنجاح لبطاقة مدى المنتهية بـ 3401",
         "عزيزي العميل،\nبناء على طلبك، تم تغيير الحد اليومي للشراء عبر الإنترنت الخاص بك.",
-        "عزيزي العميل، لقد استخدمت 90% من حدك الائتماني لبطاقتك رقم 7271",
-        "Dear customer You have used 90% of your credit card limit 7271",
+        "عزيزي العميل، لقد استخدمت 90% من حدك الائتماني لبطاقتك رقم 7384",
+        "Dear customer You have used 90% of your credit card limit 7384",
         "طلب الأشتراك الى برنامج التقسيط \"لا تأجل\" تم بنجاح",
         "تم استلام طلبك الخاص بالاشتراك في برنامج \"لاتأجل\" وسيتم إفادتكم عند الانتهاء",
         "عميلنا العزيز، لقد تم إغلاق طلبكم رقم 10000000001، وللمزيد من المعلومات يرجى التواصل معنا",
         "Dear Customer, your previous Request number 10000000001 has been reopened",
-        "بطاقة: مدى\nرقم: 3001\nلحساب: 3001\nحالة:مفقودة\nفي: 10:00 01-12-2026",
-        "Issuing Card: Credit\nNumber: 7271\nstatus: Created\nDate: 2026-12-01 10:00",
-        "Your card 7271 has been activated, you can use it immediately and enjoy the card",
-        "عزيزي العميل , تم استلام طلبك لإعادة إصدار بطاقتك الائتمانية المنتهية برقم 7271",
-        "عزيزي عميل الويلث\nبطاقتك مدى رقم 3001 من بنك الجزيرة قاربت على الإنتهاء",
+        "بطاقة: مدى\nرقم: 3401\nلحساب: 3401\nحالة:مفقودة\nفي: 10:00 01-12-2026",
+        "Issuing Card: Credit\nNumber: 7384\nstatus: Created\nDate: 2026-12-01 10:00",
+        "Your card 7384 has been activated, you can use it immediately and enjoy the card",
+        "عزيزي العميل , تم استلام طلبك لإعادة إصدار بطاقتك الائتمانية المنتهية برقم 7384",
+        "عزيزي عميل الويلث\nبطاقتك مدى رقم 3401 من بنك الجزيرة قاربت على الإنتهاء",
         "تم بنجاح اضافة المعرف البديل 0500000000",
         "New sign-in to your online banking account",
         "Dear customer,\nTo protect you, your account has been blocked as a precautionary action.",
@@ -72,7 +72,7 @@ class AlJaziraInformationalNoticeTest {
     @Test
     fun codeMessages_areNotFinancial() {
         listOf(
-            "الرجاء استخدام الرمز 4821 لتغيير رقمك السري للبطاقة المنتهية بـ 7271",
+            "الرجاء استخدام الرمز 4821 لتغيير رقمك السري للبطاقة المنتهية بـ 7384",
             "الرجاء استخدام الرقم 4821 للدخول لخدمات الجزيرة فون",
             "Enter code 4821 to log in to AlJazira Online",
         ).forEach { assertFamily(MessageFamily.NON_FINANCIAL, it) }
@@ -83,7 +83,7 @@ class AlJaziraInformationalNoticeTest {
     @Test
     fun sameWordingWithAnAmount_staysReviewable() = listOf(
         "عزيزي العميل\nبناء على طلبك فقد تم تغيير الحد اليومي للشراء عبر الإنترنت ليصبح 5,000.00 SAR",
-        "عزيزي العميل، لقد استخدمت 90% من حدك الائتماني لبطاقتك رقم 7271\nالمبلغ المستحق: 1,250.00 SAR",
+        "عزيزي العميل، لقد استخدمت 90% من حدك الائتماني لبطاقتك رقم 7384\nالمبلغ المستحق: 1,250.00 SAR",
         "عزيزي العميل,\nتم إيقاف خدمة الشراء الآمن عبر الإنترنت بنجاح\nبمبلغ: 50.00 SAR",
         "امر مستديم\nبمبلغ: 300.00 SAR\nفي: 10:00 01-12-2026",
         "فاتورة: TEST_BILLER\nمبلغ: 210.00 SAR\nحالة: نشط",
@@ -93,9 +93,9 @@ class AlJaziraInformationalNoticeTest {
     @Test
     fun cardPaymentConfirmation_isANotice_andThePaymentItselfStillReadsAsAPayment() {
         assertFamily(MessageFamily.NON_FINANCIAL,
-            "بطاقة ائتمانية: تأكيد السداد\nبطاقة ائتمانية رقم 7271\nبمبلغ SAR 210.00\nفي 10:00 01-12-2026\nالرصيد المتاح 4,000.00 SAR")
+            "بطاقة ائتمانية: تأكيد السداد\nبطاقة ائتمانية رقم 7384\nبمبلغ SAR 210.00\nفي 10:00 01-12-2026\nالرصيد المتاح 4,000.00 SAR")
         senders.forEach { sender ->
-            val result = parse("بطاقة إئتمانية: تسديد\nبطاقة: 7271\nمبلغ: 210.00 SAR\nمن حساب: 3001\nفي: 10:00 01-12-2026", sender)
+            val result = parse("بطاقة إئتمانية: تسديد\nبطاقة: 7384\nمبلغ: 210.00 SAR\nمن حساب: 3401\nفي: 10:00 01-12-2026", sender)
             assertTrue("$sender: $result", result is ParseResult.Success)
             assertEquals(MessageFamily.CARD_PAYMENT, (result as ParseResult.Success).event.messageFamily)
         }
@@ -104,7 +104,7 @@ class AlJaziraInformationalNoticeTest {
     @Test
     fun courtesyHeaderAloneStillHidesNothing() {
         // A greeting followed by a purchase is still reviewed, never read as a notice.
-        assertReviewable("عميلنا العزيز،\nشراء\nمبلغ: 43.25 SAR\nبطاقة: 7271")
+        assertReviewable("عميلنا العزيز،\nشراء\nمبلغ: 43.25 SAR\nبطاقة: 7384")
     }
 
     @Test

@@ -145,8 +145,8 @@ class TransactionMatcherTest {
             rawSmsId = "raw-out-1",
             reference = null,
             localTime = defaultLocalTime,
-            source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-            destination = AccountReference(Bank.BANK_ALJAZIRA, "3002"),
+            source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+            destination = AccountReference(Bank.BANK_ALJAZIRA, "3402"),
             network = BankNetworkType.INTRA_BANK,
         )
         val firstIn = incoming(
@@ -154,8 +154,8 @@ class TransactionMatcherTest {
             rawSmsId = "raw-in-1",
             reference = null,
             localTime = defaultLocalTime,
-            source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-            destination = AccountReference(Bank.BANK_ALJAZIRA, "3002"),
+            source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+            destination = AccountReference(Bank.BANK_ALJAZIRA, "3402"),
             network = BankNetworkType.INTRA_BANK,
         )
         val secondOut = outgoing(
@@ -163,8 +163,8 @@ class TransactionMatcherTest {
             rawSmsId = "raw-out-2",
             reference = null,
             localTime = defaultLocalTime.plusMinutes(8),
-            source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-            destination = AccountReference(Bank.BANK_ALJAZIRA, "3002"),
+            source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+            destination = AccountReference(Bank.BANK_ALJAZIRA, "3402"),
             network = BankNetworkType.INTRA_BANK,
         )
         val secondIn = incoming(
@@ -172,8 +172,8 @@ class TransactionMatcherTest {
             rawSmsId = "raw-in-2",
             reference = null,
             localTime = defaultLocalTime.plusMinutes(8),
-            source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-            destination = AccountReference(Bank.BANK_ALJAZIRA, "3002"),
+            source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+            destination = AccountReference(Bank.BANK_ALJAZIRA, "3402"),
             network = BankNetworkType.INTRA_BANK,
         )
 
@@ -193,32 +193,32 @@ class TransactionMatcherTest {
             id = "out-1",
             rawSmsId = "raw-out-1",
             reference = null,
-            source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-            destination = AccountReference(Bank.BANK_ALJAZIRA, "3002"),
+            source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+            destination = AccountReference(Bank.BANK_ALJAZIRA, "3402"),
             network = BankNetworkType.INTRA_BANK,
         )
         val secondOut = outgoing(
             id = "out-2",
             rawSmsId = "raw-out-2",
             reference = null,
-            source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-            destination = AccountReference(Bank.BANK_ALJAZIRA, "3002"),
+            source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+            destination = AccountReference(Bank.BANK_ALJAZIRA, "3402"),
             network = BankNetworkType.INTRA_BANK,
         )
         val firstIn = incoming(
             id = "in-1",
             rawSmsId = "raw-in-1",
             reference = null,
-            source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-            destination = AccountReference(Bank.BANK_ALJAZIRA, "3002"),
+            source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+            destination = AccountReference(Bank.BANK_ALJAZIRA, "3402"),
             network = BankNetworkType.INTRA_BANK,
         )
         val secondIn = incoming(
             id = "in-2",
             rawSmsId = "raw-in-2",
             reference = null,
-            source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-            destination = AccountReference(Bank.BANK_ALJAZIRA, "3002"),
+            source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+            destination = AccountReference(Bank.BANK_ALJAZIRA, "3402"),
             network = BankNetworkType.INTRA_BANK,
         )
 
@@ -233,14 +233,14 @@ class TransactionMatcherTest {
     fun conflictingReferencesDoNotMatchAcrossAnAccountBridge() {
         val outgoing = outgoing(
             reference = "REF-A",
-            source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-            destination = AccountReference(Bank.BANK_ALJAZIRA, "3002"),
+            source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+            destination = AccountReference(Bank.BANK_ALJAZIRA, "3402"),
             network = BankNetworkType.INTRA_BANK,
         )
         val incoming = incoming(
             reference = "ref-b",
-            source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-            destination = AccountReference(Bank.BANK_ALJAZIRA, "3002"),
+            source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+            destination = AccountReference(Bank.BANK_ALJAZIRA, "3402"),
             network = BankNetworkType.INTRA_BANK,
         )
 
@@ -251,14 +251,14 @@ class TransactionMatcherTest {
     fun intraBankBridgeRequiresTheSameBank() {
         val outgoing = outgoing(
             reference = null,
-            source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-            destination = AccountReference(Bank.BANK_ALJAZIRA, "3002"),
+            source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+            destination = AccountReference(Bank.BANK_ALJAZIRA, "3402"),
             network = BankNetworkType.INTRA_BANK,
         )
         val incoming = incoming(
             reference = null,
-            source = AccountReference(Bank("OTHER_BANK"), "3001"),
-            destination = AccountReference(Bank("OTHER_BANK"), "3002"),
+            source = AccountReference(Bank("OTHER_BANK"), "3401"),
+            destination = AccountReference(Bank("OTHER_BANK"), "3402"),
             network = BankNetworkType.INTRA_BANK,
         ).let { candidate ->
             candidate.copy(event = candidate.event.copy(bank = Bank("OTHER_BANK")))
@@ -291,7 +291,7 @@ class TransactionMatcherTest {
     fun unrelatedAccountsWithoutReferenceStayUnpaired() {
         val outgoing = outgoing(
             reference = null,
-            source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+            source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
             destination = AccountReference(Bank.UNKNOWN, "9999"),
             network = null,
         )
@@ -304,11 +304,11 @@ class TransactionMatcherTest {
     fun matchingAccountOutsideTheWindowStaysUnpaired() {
         val outgoing = outgoing(
             reference = null,
-            source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-            destination = AccountReference(Bank.UNKNOWN, "6810"),
+            source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+            destination = AccountReference(Bank.UNKNOWN, "6724"),
             network = null,
         )
-        val incoming = d360Incoming(localTime = defaultLocalTime.plusMinutes(30))
+        val incoming = d360Incoming(localTime = defaultLocalTime.plusMinutes(31))
 
         assertTrue(TransactionMatcher.findMutuallyUniquePairs(listOf(outgoing, incoming)).isEmpty())
     }
@@ -316,7 +316,7 @@ class TransactionMatcherTest {
     private fun d360Incoming(localTime: LocalDateTime) = incoming(
         reference = null,
         localTime = localTime,
-        destination = AccountReference(Bank("D360"), "6810"),
+        destination = AccountReference(Bank("D360"), "6724"),
         network = null,
     ).let { candidate -> candidate.copy(event = candidate.event.copy(bank = Bank("D360"))) }
 

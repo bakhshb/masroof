@@ -76,7 +76,7 @@ class DashboardEvidenceQueriesTest {
             .filter { it.details.isCreditCardSms() && it.event.cardRef?.last4 != null }
             .groupBy { it.event.cardRef }
             .map { (_, rows) -> latestByEventTime(rows) }
-        assertTrue(expected.map { it.event.cardRef?.last4 }.containsAll(listOf("7271", "5555", "4444", "3333")))
+        assertTrue(expected.map { it.event.cardRef?.last4 }.containsAll(listOf("7384", "5555", "4444", "3333")))
         assertExact(expected, world.parsedRepo.listLatestCreditCardRowFacts(), defaults.listLatestCreditCardRowFacts())
     }
 
@@ -117,7 +117,7 @@ class DashboardEvidenceQueriesTest {
 
     @Test
     fun firstDebitCardFacts_areEarliestDebitAndSourceAccountRowPerCard() = runBlocking<Unit> {
-        val last4s = listOf("2210", "8219", "6666", "7271", "0000")
+        val last4s = listOf("2210", "8405", "6666", "7384", "0000")
         val wanted = all.filter { it.event.cardRef?.last4 in last4s }
             .groupBy { it.event.bank to it.event.cardRef?.last4 }
         val expected = wanted.values.flatMap { rows ->
@@ -257,7 +257,7 @@ class DashboardEvidenceQueriesTest {
             receivedAt = late,
             last4 = "9003",
             channel = CardSmsChannel.CREDIT,
-            sourceAccount = "XXXX3002",
+            sourceAccount = "XXXX3402",
         )
         saveCard(
             id = "src-9",
@@ -265,14 +265,14 @@ class DashboardEvidenceQueriesTest {
             receivedAt = early,
             last4 = "9003",
             channel = CardSmsChannel.CREDIT,
-            sourceAccount = "XXXX3001",
+            sourceAccount = "XXXX3401",
         )
         // Equal event time: the least id is the stable tie-break.
         saveCard(
             id = "same-9",
             occurredAt = early,
             receivedAt = late,
-            last4 = "9004",
+            last4 = "9014",
             channel = CardSmsChannel.DEBIT,
             debitSource = "3333",
         )
@@ -280,16 +280,16 @@ class DashboardEvidenceQueriesTest {
             id = "same-10",
             occurredAt = early,
             receivedAt = early,
-            last4 = "9004",
+            last4 = "9014",
             channel = CardSmsChannel.DEBIT,
             debitSource = "4444",
         )
 
-        val debit = world.parsedRepo.listFirstDebitCardFacts(listOf("9002", "9003", "9004"))
+        val debit = world.parsedRepo.listFirstDebitCardFacts(listOf("9002", "9003", "9014"))
         assertEquals(listOf("9"), debit.filter { it.event.cardRef?.last4 == "9002" }.map { it.event.id })
         assertEquals("1111", debit.single { it.event.id == "9" }.details.debitSourceAccountLast4)
         assertEquals(listOf("src-9"), debit.filter { it.event.cardRef?.last4 == "9003" }.map { it.event.id })
-        assertEquals(listOf("same-10"), debit.filter { it.event.cardRef?.last4 == "9004" }.map { it.event.id })
+        assertEquals(listOf("same-10"), debit.filter { it.event.cardRef?.last4 == "9014" }.map { it.event.id })
     }
 
     @Test

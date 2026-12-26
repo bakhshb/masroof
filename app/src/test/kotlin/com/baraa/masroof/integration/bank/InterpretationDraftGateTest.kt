@@ -12,7 +12,7 @@ import org.junit.Test
 import java.time.Instant
 
 class InterpretationDraftGateTest {
-    private val input = MessageInput("gate", "AlJazira", "شراء عبر الإنترنت\nبطاقة ائتمانية: 7271\nمبلغ: SAR 60.99\nلدى: TEST_SHOP\nفي: 2026-10-06 13:57",Instant.parse("2026-10-06T11:00:00Z"),true)
+    private val input = MessageInput("gate", "AlJazira", "شراء عبر الإنترنت\nبطاقة ائتمانية: 7384\nمبلغ: SAR 62.49\nلدى: TEST_SHOP\nفي: 2026-10-06 14:12",Instant.parse("2026-10-06T11:15:00Z"),true)
     private fun parsed() = PatternFactInterpreter(bundledPatterns("BANK_ALJAZIRA")).interpretRouted(input,BankId("BANK_ALJAZIRA"))
     @Test fun completeFactsNeverOverrideAnEngineBlocker() {
         val facts = parsed(); assertEquals(ParseStatus.SUCCESS,facts.status)

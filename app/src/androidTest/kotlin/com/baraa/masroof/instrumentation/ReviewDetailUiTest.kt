@@ -25,7 +25,7 @@ import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 
-class ReviewTeachingUiTest {
+class ReviewDetailUiTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     @Test fun choosingATypeIsOnlyADraftUntilApply_andCancelDiscardsIt() {
@@ -47,7 +47,7 @@ class ReviewTeachingUiTest {
         compose.runOnIdle { assertEquals(FinancialTransactionType.INCOME, saved) }
     }
 
-    @Test fun unfamiliarMessageShowsTeachingAndKeepsDiagnosticsBehindWhy_inBothThemesAndLanguages() {
+    @Test fun unfamiliarMessageSaysSoAndKeepsDiagnosticsBehindWhy_inBothThemesAndLanguages() {
         val dark = mutableStateOf(false)
         val language = mutableStateOf("ar")
         val body = "Payment\nAmount:85SAR\nMerchant:SHOP"
@@ -66,9 +66,9 @@ class ReviewTeachingUiTest {
         listOf("ar" to false, "ar" to true, "en" to false).forEach { (locale, isDark) ->
             compose.runOnIdle { language.value = locale; dark.value = isDark }
             compose.onNodeWithText(body).assertExists()
-            compose.onNodeWithTag("review-teach-pattern").assertExists()
+            compose.onNodeWithTag("review-link-account").assertDoesNotExist()
             compose.onNodeWithTag("review_resolve_EXPENSE").assertDoesNotExist()
-            ScreenshotArtifactWriter.capture(compose, "teaching-review", "$locale-${if (isDark) "dark" else "light"}")
+            ScreenshotArtifactWriter.capture(compose, "unfamiliar-review", "$locale-${if (isDark) "dark" else "light"}")
         }
         compose.onNodeWithTag("review-correct-type").performScrollTo().performClick()
         compose.onNodeWithTag("sheet-apply").assertIsNotEnabled()
@@ -81,6 +81,30 @@ class ReviewTeachingUiTest {
         compose.onNodeWithTag("review-report-preview").assertDoesNotExist()
         compose.onNodeWithTag("review-why").performScrollTo().performClick()
         compose.onNodeWithText("Unsupported bank message format").assertExists()
+    }
+
+    @Test fun aTransferThatOnlyLacksItsAccount_offersTheLinkInPlaceOfTheExternalAction() {
+        val waiting = ReviewDetailUi("review-link", "sms-link", ReviewKind.NEEDS_REVIEW,
+            R.string.review_kind_needs_review, "TEST BANK", "Incoming transfer", "26 Oct 2026",
+            MessageFamily.TRANSFER_IN, null, null, null, emptyList(), emptyList(),
+            false, false, false, true, approvalPatternId = "bank.transfer-in")
+        val shown = mutableStateOf(waiting)
+        var opened = 0
+        compose.setContent {
+            val context = AppLocaleContext.wrap(LocalContext.current, "en")
+            CompositionLocalProvider(LocalContext provides context, LocalConfiguration provides context.resources.configuration) {
+                MasroofTheme { Surface {
+                    ReviewDetailScreen(shown.value, false, null, null, null, {}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {},
+                        onApprovePattern = { opened++ })
+                } }
+            }
+        }
+        val external = AppLocaleContext.wrap(compose.activity, "en").getString(R.string.review_action_external_transfer_in)
+        compose.onNodeWithText(external).assertDoesNotExist()
+        compose.onNodeWithTag("review-link-account").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(1, opened); shown.value = waiting.copy(showExternalTransferAction = true, approvalPatternId = null) }
+        compose.onNodeWithText(external).assertExists()
+        compose.onNodeWithTag("review-link-account").assertDoesNotExist()
     }
 
     @Test fun aCorrectionDraft_comesBackAfterAStoppedProcess_onItsOwnMessageOnly() {

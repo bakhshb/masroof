@@ -1,5 +1,6 @@
 package com.baraa.masroof.ledger
 
+import com.baraa.masroof.core.money.Money
 import com.baraa.masroof.domain.model.AccountReference
 import com.baraa.masroof.domain.model.CardReference
 import com.baraa.masroof.domain.model.FinancialTransaction
@@ -23,6 +24,8 @@ data class LedgerEvidence(
     val occurredAtLocal: LocalDateTime?,
     val loanType: LoanType?,
     val automationConfirmed: Boolean,
+    /** The balance the message states after the movement ([com.baraa.masroof.domain.matching.RefundPairMatcher]). */
+    val availableBalance: Money? = null,
 )
 
 /** Registry ownership already resolved for the references the evidence names; a reference not listed is UNKNOWN. */

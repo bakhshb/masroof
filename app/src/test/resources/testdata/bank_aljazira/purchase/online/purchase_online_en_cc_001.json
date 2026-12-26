@@ -1,20 +1,20 @@
 {
   "id": "purchase_online_en_cc_001",
   "sender": "AlJazira",
-  "body": "Internet Purchase Credit card: 3478 of: 41.30 SAR At TEST_SHOP_A on: 2026-08-02 12:04\nAvailable Balance: 17373.27 SAR Due Amount: 1826.12 SAR",
+  "body": "Internet Purchase Credit card: 3592 of: 43.85 SAR At TEST_SHOP_A on: 2026-08-02 12:19\nAvailable Balance: 16644.98 SAR Due Amount: 1739.55 SAR",
   "expected": {
     "bank": "BANK_ALJAZIRA",
     "messageFamily": "PURCHASE",
     "direction": "OUTGOING",
-    "amount": "41.30",
+    "amount": "43.85",
     "currency": "SAR",
     "purchaseChannel": "ONLINE",
-    "cardLast4": "3478",
+    "cardLast4": "3592",
     "merchant": "TEST_SHOP_A",
-    "occurredAt": "2026-08-02T12:04:00",
+    "occurredAt": "2026-08-02T12:19:00",
     "parseStatus": "SUCCESS",
-    "availableBalance": "17373.27",
-    "outstandingBalance": "1826.12",
+    "availableBalance": "16644.98",
+    "outstandingBalance": "1739.55",
     "cardSmsChannel": "CREDIT"
   },
   "notes": "Card last4 and balance/due must NOT become amount."

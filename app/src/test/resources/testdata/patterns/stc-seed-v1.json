@@ -1,75 +1,75 @@
 {
-  "note": "User-provided structures; personal names and account/card/reference values anonymized. Teachers and held-out messages; an \"ignored\" value is a variable the pattern skips. Local-transfer has no independent real holdout. Labels grant no financial authority.",
+  "note": "STC message structures; every name, number, amount and time is invented. Teachers and held-out messages; an \"ignored\" value is a variable the pattern skips. Local-transfer has no independent real holdout. Labels grant no financial authority.",
   "rows": [
     {
       "id": "stc-internal-in",
       "operation": "TRANSFER_IN",
-      "body": "Internal incoming transfer\nAmount:3240.02SR\nFrom:A PERSON\nAcc:123\nAt:14/10/26 12:21",
+      "body": "Internal incoming transfer\nAmount:3518.07SR\nFrom:A PERSON\nAcc:123\nAt:14/10/26 12:36",
       "fields": {
-        "amount": "3240.02SR",
+        "amount": "3518.07SR",
         "counterparty": "A PERSON",
         "account_reference": "123",
-        "occurred_at": "14/10/26 12:21"
+        "occurred_at": "14/10/26 12:36"
       },
       "teach": true
     },
     {
       "id": "stc-internal-out",
       "operation": "TRANSFER_OUT",
-      "body": "Internal outward transfer\nAmount:54SR\nTo:B PERSON\nAcc:234\nAt:12/10/26 18:06",
+      "body": "Internal outward transfer\nAmount:57SR\nTo:B PERSON\nAcc:234\nAt:12/10/26 18:21",
       "fields": {
-        "amount": "54SR",
+        "amount": "57SR",
         "counterparty": "B PERSON",
         "account_reference": "234",
-        "occurred_at": "12/10/26 18:06"
+        "occurred_at": "12/10/26 18:21"
       },
       "teach": true
     },
     {
       "id": "stc-top-up",
       "operation": "TRANSFER_IN",
-      "body": "Adding money to account\nAmount: 300.00 SAR\nVia: *6789\nAt: 2026-10-12 18:06",
+      "body": "Adding money to account\nAmount: 320.00 SAR\nVia: *6789\nAt: 2026-10-12 18:21",
       "fields": {
-        "amount": "300.00 SAR",
+        "amount": "320.00 SAR",
         "funding_reference": "*6789",
-        "occurred_at": "2026-10-12 18:06"
+        "occurred_at": "2026-10-12 18:21"
       },
       "teach": true
     },
     {
       "id": "stc-local-in",
       "operation": "TRANSFER_IN",
-      "body": "Credit Local transfer\n50SR\nFrom FIRST PERSON\nFrom BJAZ\nFrom 789\n08-10-2026 14:57",
+      "body": "Credit Local transfer\n55SR\nFrom FIRST PERSON\nFrom BJAZ\nFrom 789\n08-10-2026 15:12",
       "fields": {
-        "amount": "50SR",
+        "amount": "55SR",
         "counterparty": "FIRST PERSON",
         "counterparty_bank": "BJAZ",
         "source_account": "789",
-        "occurred_at": "08-10-2026 14:57"
+        "occurred_at": "08-10-2026 15:12"
       },
       "teach": true
     },
     {
       "id": "stc-qattah",
       "operation": "TRANSFER_OUT",
-      "body": "Pay qattah\nAmount: 84.86 SAR\nTo: SECOND PERSON\nAt: 08/10/26 12:34",
+      "body": "Pay qattah\nAmount: 79.35 SAR\nTo: SECOND PERSON\nAt: 08/10/26 12:49",
       "fields": {
-        "amount": "84.86 SAR",
+        "amount": "79.35 SAR",
         "counterparty": "SECOND PERSON",
-        "occurred_at": "08/10/26 12:34"
+        "occurred_at": "08/10/26 12:49"
       },
       "teach": true
     },
     {
       "id": "stc-sarie-in",
       "operation": "TRANSFER_IN",
-      "body": "Inward transfer (SARIE)\n50.00 SAR\nFrom FIRST PERSON\nFrom BJAZ\nAccount *345\n26-07-2026 17:27\nRef. No. *AB1C",
+      "body": "Inward transfer (SARIE)\n55.00 SAR\nFrom FIRST PERSON\nFrom BJAZ\nAccount *345\n26-07-2026 17:42\nRef. No. *AB1C",
       "fields": {
-        "amount": "50.00 SAR",
+        "amount": "55.00 SAR",
         "counterparty": "FIRST PERSON",
         "counterparty_bank": "BJAZ",
         "account_reference": "*345",
-        "occurred_at": "26-07-2026 17:27",
+        "occurred_at": "26-07-2026 17:42",
         "reference": "*AB1C"
       },
       "teach": true
@@ -77,105 +77,105 @@
     {
       "id": "stc-qattah",
       "operation": "TRANSFER_OUT",
-      "body": "Pay qattah\nAmount: 58.50 SAR\nTo: THIRD PERSON\nAt: 18/08/26 13:59",
+      "body": "Pay qattah\nAmount: 61.25 SAR\nTo: THIRD PERSON\nAt: 18/08/26 14:14",
       "fields": {
-        "amount": "58.50 SAR",
+        "amount": "61.25 SAR",
         "counterparty": "THIRD PERSON",
-        "occurred_at": "18/08/26 13:59"
+        "occurred_at": "18/08/26 14:14"
       },
       "teach": false
     },
     {
       "id": "stc-qattah",
       "operation": "TRANSFER_OUT",
-      "body": "Pay qattah\nAmount: 41.30 SAR\nTo: SECOND PERSON\nAt: 11/08/26 15:14",
+      "body": "Pay qattah\nAmount: 43.85 SAR\nTo: SECOND PERSON\nAt: 11/08/26 15:29",
       "fields": {
-        "amount": "41.30 SAR",
+        "amount": "43.85 SAR",
         "counterparty": "SECOND PERSON",
-        "occurred_at": "11/08/26 15:14"
+        "occurred_at": "11/08/26 15:29"
       },
       "teach": false
     },
     {
       "id": "stc-qattah",
       "operation": "TRANSFER_OUT",
-      "body": "Pay qattah\nAmount: 97.00 SAR\nTo: FOURTH PERSON\nAt: 02/07/26 07:32",
+      "body": "Pay qattah\nAmount: 94.00 SAR\nTo: FOURTH PERSON\nAt: 02/07/26 07:47",
       "fields": {
-        "amount": "97.00 SAR",
+        "amount": "94.00 SAR",
         "counterparty": "FOURTH PERSON",
-        "occurred_at": "02/07/26 07:32"
+        "occurred_at": "02/07/26 07:47"
       },
       "teach": false
     },
     {
       "id": "stc-top-up",
       "operation": "TRANSFER_IN",
-      "body": "Adding money to account\nAmount: 300.00 SAR\nVia: *6789\nAt: 2026-08-18 13:59",
+      "body": "Adding money to account\nAmount: 320.00 SAR\nVia: *6789\nAt: 2026-08-18 14:14",
       "fields": {
-        "amount": "300.00 SAR",
+        "amount": "320.00 SAR",
         "funding_reference": "*6789",
-        "occurred_at": "2026-08-18 13:59"
+        "occurred_at": "2026-08-18 14:14"
       },
       "teach": false
     },
     {
       "id": "stc-internal-out",
       "operation": "TRANSFER_OUT",
-      "body": "Internal outward transfer\nAmount:64SR\nTo:C PERSON\nAcc:456\nAt:10/08/26 10:17",
+      "body": "Internal outward transfer\nAmount:68SR\nTo:C PERSON\nAcc:456\nAt:10/08/26 10:32",
       "fields": {
-        "amount": "64SR",
+        "amount": "68SR",
         "counterparty": "C PERSON",
         "account_reference": "456",
-        "occurred_at": "10/08/26 10:17"
+        "occurred_at": "10/08/26 10:32"
       },
       "teach": false
     },
     {
       "id": "stc-internal-out",
       "operation": "TRANSFER_OUT",
-      "body": "Internal outward transfer\nAmount:66SR\nTo:B PERSON\nAcc:234\nAt:26/07/26 17:28",
+      "body": "Internal outward transfer\nAmount:71SR\nTo:B PERSON\nAcc:234\nAt:26/07/26 17:43",
       "fields": {
-        "amount": "66SR",
+        "amount": "71SR",
         "counterparty": "B PERSON",
         "account_reference": "234",
-        "occurred_at": "26/07/26 17:28"
+        "occurred_at": "26/07/26 17:43"
       },
       "teach": false
     },
     {
       "id": "stc-internal-out",
       "operation": "TRANSFER_OUT",
-      "body": "Internal outward transfer\nAmount:200SR\nTo:D PERSON\nAcc:567\nAt:30/06/26 19:32",
+      "body": "Internal outward transfer\nAmount:210SR\nTo:D PERSON\nAcc:567\nAt:30/06/26 19:47",
       "fields": {
-        "amount": "200SR",
+        "amount": "210SR",
         "counterparty": "D PERSON",
         "account_reference": "567",
-        "occurred_at": "30/06/26 19:32"
+        "occurred_at": "30/06/26 19:47"
       },
       "teach": false
     },
     {
       "id": "stc-internal-in",
       "operation": "TRANSFER_IN",
-      "body": "Internal incoming transfer\nAmount:64SR\nFrom:C PERSON\nAcc:456\nAt:03/08/26 19:45",
+      "body": "Internal incoming transfer\nAmount:68SR\nFrom:C PERSON\nAcc:456\nAt:03/08/26 20:00",
       "fields": {
-        "amount": "64SR",
+        "amount": "68SR",
         "counterparty": "C PERSON",
         "account_reference": "456",
-        "occurred_at": "03/08/26 19:45"
+        "occurred_at": "03/08/26 20:00"
       },
       "teach": false
     },
     {
       "id": "stc-sarie-in",
       "operation": "TRANSFER_IN",
-      "body": "Inward transfer (SARIE)\n100.00 SAR\nFrom FIRST PERSON\nFrom BJAZ\nAccount *345\n02-07-2026 07:28\nRef. No. *DE2F",
+      "body": "Inward transfer (SARIE)\n110.00 SAR\nFrom FIRST PERSON\nFrom BJAZ\nAccount *345\n02-07-2026 07:43\nRef. No. *DE2F",
       "fields": {
-        "amount": "100.00 SAR",
+        "amount": "110.00 SAR",
         "counterparty": "FIRST PERSON",
         "counterparty_bank": "BJAZ",
         "account_reference": "*345",
-        "occurred_at": "02-07-2026 07:28",
+        "occurred_at": "02-07-2026 07:43",
         "reference": "*DE2F"
       },
       "teach": false
@@ -229,11 +229,11 @@
     {
       "id": "stc-outward-internal",
       "operation": "TRANSFER_OUT",
-      "body": "Outward Internal transfer\nAmount:75SR\nTo:R PERSON\nAcc:555\nAt:01/12/26 17:16",
+      "body": "Outward Internal transfer\nAmount:80SR\nTo:R PERSON\nAcc:555\nAt:01/12/26 17:31",
       "fields": {
-        "amount": "75SR",
+        "amount": "80SR",
         "counterparty": "R PERSON",
-        "occurred_at": "01/12/26 17:16"
+        "occurred_at": "01/12/26 17:31"
       },
       "ignored": {
         "destination_account": "555"
@@ -243,19 +243,19 @@
     {
       "id": "stc-prepaid-payment",
       "operation": "BILL_PAYMENT",
-      "body": "stc prepaid services payment\nAmount: 23.00 SAR\nAt: 28/11/26 16:18",
+      "body": "stc prepaid services payment\nAmount: 21.00 SAR\nAt: 28/11/26 16:33",
       "fields": {
-        "amount": "23.00 SAR",
-        "occurred_at": "28/11/26 16:18"
+        "amount": "21.00 SAR",
+        "occurred_at": "28/11/26 16:33"
       },
       "teach": true
     },
     {
       "id": "stc-qattah-in",
       "operation": "TRANSFER_IN",
-      "body": "Credit qattah\nAmount: 14.69 SAR\nFrom: E PERSON\nAt: 22/12/25 13:50",
+      "body": "Credit qattah\nAmount: 16.35 SAR\nFrom: E PERSON\nAt: 22/12/25 13:50",
       "fields": {
-        "amount": "14.69 SAR",
+        "amount": "16.35 SAR",
         "counterparty": "E PERSON",
         "occurred_at": "22/12/25 13:50"
       },
@@ -264,10 +264,10 @@
     {
       "id": "stc-visa-purchase",
       "operation": "PURCHASE",
-      "body": "VISA Purchase\nVia: *4321\nAmount: 31.99 SAR\nFrom: Amazon SA\nAt: 09/12/25 19:28",
+      "body": "VISA Purchase\nVia: *4321\nAmount: 34.49 SAR\nFrom: Amazon SA\nAt: 09/12/25 19:28",
       "fields": {
         "card": "*4321",
-        "amount": "31.99 SAR",
+        "amount": "34.49 SAR",
         "merchant": "Amazon SA",
         "occurred_at": "09/12/25 19:28"
       },
@@ -276,30 +276,30 @@
     {
       "id": "stc-outward-internal",
       "operation": "TRANSFER_OUT",
-      "body": "Outward Internal transfer\nAmount:200SR\nTo:S PERSON\nAcc:666\nAt:02/12/26 06:37",
+      "body": "Outward Internal transfer\nAmount:210SR\nTo:S PERSON\nAcc:666\nAt:02/12/26 06:52",
       "fields": {
-        "amount": "200SR",
+        "amount": "210SR",
         "counterparty": "S PERSON",
-        "occurred_at": "02/12/26 06:37"
+        "occurred_at": "02/12/26 06:52"
       },
       "teach": false
     },
     {
       "id": "stc-prepaid-payment",
       "operation": "BILL_PAYMENT",
-      "body": "stc prepaid services payment\nAmount: 28.75 SAR\nAt: 01/12/26 10:48",
+      "body": "stc prepaid services payment\nAmount: 26.40 SAR\nAt: 01/12/26 11:03",
       "fields": {
-        "amount": "28.75 SAR",
-        "occurred_at": "01/12/26 10:48"
+        "amount": "26.40 SAR",
+        "occurred_at": "01/12/26 11:03"
       },
       "teach": false
     },
     {
       "id": "stc-qattah-in",
       "operation": "TRANSFER_IN",
-      "body": "Credit qattah\nAmount: 14.69 SAR\nFrom: F PERSON\nAt: 31/12/25 06:40",
+      "body": "Credit qattah\nAmount: 16.35 SAR\nFrom: F PERSON\nAt: 31/12/25 06:40",
       "fields": {
-        "amount": "14.69 SAR",
+        "amount": "16.35 SAR",
         "counterparty": "F PERSON",
         "occurred_at": "31/12/25 06:40"
       },

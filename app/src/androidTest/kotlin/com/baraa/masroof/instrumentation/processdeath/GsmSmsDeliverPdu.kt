@@ -71,8 +71,8 @@ internal object GsmSmsDeliverPdu {
         out.write(alphanumericAddress(sender))
         out.write(0x00)
         out.write(0x08)
-        // 2026-08-03 14:32:00 UTC, nibble-swapped BCD, timezone 0.
-        out.write(byteArrayOf(0x62, 0x80.toByte(), 0x30, 0x41, 0x23, 0x00, 0x00))
+        // 2026-08-03 14:47:00 UTC, nibble-swapped BCD, timezone 0.
+        out.write(byteArrayOf(0x62, 0x80.toByte(), 0x30, 0x41, 0x74, 0x00, 0x00))
         out.write(userData.size)
         out.write(userData)
         return out.toByteArray()

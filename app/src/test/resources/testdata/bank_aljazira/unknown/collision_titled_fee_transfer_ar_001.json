@@ -1,13 +1,13 @@
 {
   "id": "collision_titled_fee_transfer_ar_001",
   "sender": "AlJazira",
-  "body": "رسوم حوالة صادرة\nخصمت من حساب: 3002\nبمبلغ: 5.75 SAR\nفي: 2026-08-02 09:16",
+  "body": "رسوم حوالة صادرة\nخصمت من حساب: 3402\nبمبلغ: 5.75 SAR\nفي: 2026-08-02 09:16",
   "expected": {
     "bank": "BANK_ALJAZIRA",
     "messageFamily": "UNKNOWN",
     "amount": "5.75",
     "currency": "SAR",
-    "sourceAccountLast4": "3002",
+    "sourceAccountLast4": "3402",
     "occurredAt": "2026-08-02T09:16:00",
     "parseStatus": "REVIEW_REQUIRED"
   },

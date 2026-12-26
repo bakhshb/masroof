@@ -1,5 +1,7 @@
 package com.baraa.masroof.ledger
 
+import com.baraa.masroof.core.money.Currency
+import com.baraa.masroof.core.money.Money
 import com.baraa.masroof.domain.assembly.TransactionAssembler
 import com.baraa.masroof.domain.assembly.TransactionTiming
 import com.baraa.masroof.domain.matching.TransactionMatcher
@@ -46,18 +48,35 @@ class LedgerProjectorPropertyTest {
 
     private val storedTypes = listOf(
         FinancialTransactionType.EXPENSE, FinancialTransactionType.SELF_TRANSFER, FinancialTransactionType.FEE,
-        FinancialTransactionType.EXTERNAL_TRANSFER_OUT, FinancialTransactionType.EXTERNAL_TRANSFER_IN,
+        FinancialTransactionType.EXTERNAL_TRANSFER_OUT, FinancialTransactionType.EXTERNAL_TRANSFER_IN, FinancialTransactionType.REFUND,
     )
+
+    /** One refund told by a riyal and a foreign message ([com.baraa.masroof.domain.matching.RefundPairMatcher]). */
+    private fun LedgerRow.isRefundPair() = rawSmsIds.size == 2 && transaction.type == FinancialTransactionType.REFUND &&
+        transaction.amount.currency == Currency.SAR
+
+    /** Two legs whose own times are further apart than the short window: only an own transfer's late message pairs so. */
+    private fun LedgerRow.isLatePair(corpus: Corpus): Boolean {
+        val legs = corpus.events.filter { it.event.rawSmsId in rawSmsIds && it.event.messageFamily.isTransfer() }
+        val times = legs.map { it.occurredAtLocal }
+        return rawSmsIds.size == 2 && legs.size == 2 && null !in times &&
+            java.time.Duration.between(times[0], times[1]).abs() > TransactionMatcher.TRANSFER_MATCH_WINDOW
+    }
 
     @Test
     fun theProjectionIsDeterministicAndIgnoresInputOrder() {
         var rows = 0
         var topUps = 0
+        var refunds = 0
+        var late = 0
         for (seed in seeds) {
             val corpus = corpus(Random(seed))
             val expected = corpus.project()
             rows += expected.rows.size
             topUps += expected.rows.count { it.isCardTopUp(corpus) }
+            val derived = expected.rows - corpus.stored.rows.toSet()
+            refunds += derived.count { it.isRefundPair() }
+            late += derived.count { it.isLatePair(corpus) }
             assertEquals(expected, corpus.project(), "seed $seed")
             assertEquals(expected, corpus.project(corpus.events.shuffled(Random(seed + 1))), "seed $seed")
             assertEquals(expected, corpus.project(decisions = corpus.decisions.entries.shuffled(Random(seed)).associate { it.toPair() }), "seed $seed")
@@ -66,6 +85,8 @@ class LedgerProjectorPropertyTest {
         }
         assertTrue(rows > seeds.count(), "corpora must post rows")
         assertTrue(topUps > 30, "corpora must pair card top-ups: $topUps")
+        assertTrue(refunds > 30, "corpora must pair refunds told twice: $refunds")
+        assertTrue(late > 5, "corpora must pair late own transfers: $late")
     }
 
     @Test
@@ -92,20 +113,25 @@ class LedgerProjectorPropertyTest {
     /**
      * The keep invariant: every stored row is in the projection verbatim, or replaced by (a) one derived row on its
      * raw SMS set with the same type and amount (FEE→LOAN_REPAYMENT allowed), (b) a self-transfer pair joining a stored
-     * external or single-leg self-transfer leg, (c) dropped as a lone, unprotected informational row, or (d) released
+     * external or single-leg self-transfer leg, or one refund joining the stored refund of each of its two messages, (c) dropped as a lone, unprotected informational row, or (d) released
      * as a double-posted single-leg self-transfer ([doublePosted], an independent reading of the rule): replaced by a
-     * self-transfer pair containing it, or by a lone row of its own leg, or by no row and a PENDING_MATCH candidate.
+     * self-transfer pair containing it, or by a lone row of its own leg, or by no row and a PENDING_MATCH candidate, or
+     * (e) released because the transfer's other account was marked since ([changedCounterparty]): replaced by such a pair,
+     * by a lone row of its own leg with the type its accounts give it, or kept verbatim while neither can be posted.
      * A protected row is always verbatim.
      */
     @Test
     fun everyStoredRowIsKeptVerbatimOrReplacedByAnAllowedRule() {
         var replaced = 0
         var doubles = 0
+        var remarked = 0
+        var waiting = 0
         for (seed in seeds) {
             val corpus = corpus(Random(seed))
             val result = corpus.project()
             val events = corpus.events.associateBy { it.event.rawSmsId }
             val doublePosted = doublePosted(corpus)
+            val changedCounterparty = changedCounterparty(corpus)
             for (row in corpus.stored.rows) {
                 if (row.rawSmsIds.singleOrNull() in doublePosted) {
                     val id = row.rawSmsIds.single()
@@ -116,6 +142,18 @@ class LedgerProjectorPropertyTest {
                         replacement.rawSmsIds.size == 2 && replacement.transaction.type == FinancialTransactionType.SELF_TRANSFER)
                     assertTrue(pairOrOwn || over.isEmpty() && pending, "seed $seed: double-posted $row became $over")
                     doubles++
+                    continue
+                }
+                changedCounterparty[row.rawSmsIds.singleOrNull()]?.let { type ->
+                    val id = row.rawSmsIds.single()
+                    val over = result.rows.filter { id in it.rawSmsIds }
+                    val pending = result.reviewCandidates.any { it.rawSmsId == id && it.kind == ReviewKind.PENDING_MATCH }
+                    val alone = over.singleOrNull()?.let { it.rawSmsIds == listOf(id) && it.transaction.type == type } == true
+                    val pair = over.singleOrNull()?.let { it.rawSmsIds.size == 2 && it.transaction.type == FinancialTransactionType.SELF_TRANSFER } == true
+                    assertTrue(alone || pair || row in over && !pending, "seed $seed: re-marked $row became $over")
+                    val again = corpus.project(stored = corpus.stored.copy(rows = result.rows))
+                    assertEquals(over, again.rows.filter { id in it.rawSmsIds }, "seed $seed: a second pass changed re-marked $row")
+                    if (row in over) waiting++ else remarked++
                     continue
                 }
                 if (row in result.rows) continue
@@ -150,13 +188,16 @@ class LedgerProjectorPropertyTest {
                 val joinable = row.transaction.type in setOf(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, FinancialTransactionType.EXTERNAL_TRANSFER_IN) ||
                     row.isSingleLegSelf() || cardTopUp
                 val joined = single != null && joinable && derived != null && derived.transaction.type == FinancialTransactionType.SELF_TRANSFER &&
-                    derived.rawSmsIds.size == 2 && single in derived.rawSmsIds
+                    derived.rawSmsIds.size == 2 && single in derived.rawSmsIds ||
+                    single != null && derived != null && derived.isRefundPair() && row.transaction.type == FinancialTransactionType.REFUND
                 assertTrue(informational || sameSet || joined, "seed $seed: $row replaced by $over")
                 replaced++
             }
         }
         assertTrue(replaced > 100, "corpora must replace some stored rows: $replaced")
         assertTrue(doubles > 10, "corpora must release double-posted legs: $doubles")
+        assertTrue(remarked > 10, "corpora must release legs whose other account was marked: $remarked")
+        assertTrue(waiting > 0, "corpora must keep a re-marked row without a replacement: $waiting")
     }
 
     @Test
@@ -192,7 +233,7 @@ class LedgerProjectorPropertyTest {
 
     private fun corpus(random: Random): Corpus {
         val accounts = listOf(account("1111"), account("2222"), account("3333"), account("4444", D360), account("55", D360))
-        val cards = listOf(CardReference(AJ, "7271"), CardReference(D360, "8080"))
+        val cards = listOf(CardReference(AJ, "7384"), CardReference(D360, "8080"))
         val statuses = listOf(OwnershipStatus.OWNED, OwnershipStatus.OWNED, OwnershipStatus.OWNED, OwnershipStatus.EXTERNAL, OwnershipStatus.UNKNOWN)
         val registry = OwnershipFacts(
             accounts = accounts.filter { random.nextInt(8) > 0 }.associateWith { statuses.random(random) },
@@ -215,10 +256,13 @@ class LedgerProjectorPropertyTest {
             val single = random.nextInt(3) == 0
             // A card purchase paying a top-up: the top-up names the card at an unknown bank (CardTopUpMatcher).
             val topUpCard = cards.random(random).takeIf { !single && random.nextInt(4) == 0 }
+            // One refund told in dollars and in riyals, most of the time with the same stated balance.
+            val refund = !single && topUpCard == null && random.nextInt(6) == 0
             val bank = if (random.nextInt(4) == 0) D360 else AJ
             (0 until listOf(1, 2, 2, 2, 3).random(random)).map { leg ->
                 val family = when {
                     single -> others.random(random)
+                    refund -> MessageFamily.REFUND
                     topUpCard != null -> listOf(MessageFamily.PURCHASE, MessageFamily.TRANSFER_IN).getOrElse(leg) {
                         listOf(MessageFamily.PURCHASE, MessageFamily.TRANSFER_IN).random(random)
                     }
@@ -238,19 +282,25 @@ class LedgerProjectorPropertyTest {
                             source
                         },
                         destination = destination,
-                        card = (topUpCard ?: cards.random(random)).takeIf { family == MessageFamily.PURCHASE },
-                        merchant = bank.id.removePrefix("BANK_").takeIf { topUpCard != null && random.nextInt(6) > 0 },
+                        card = (topUpCard ?: cards.first().takeIf { refund } ?: cards.random(random))
+                            .takeIf { family == MessageFamily.PURCHASE || refund },
+                        merchant = bank.id.removePrefix("BANK_").takeIf { refund || topUpCard != null && random.nextInt(6) > 0 },
                         network = network.takeIf { random.nextInt(5) > 0 } ?: networks.random(random),
                         status = if (random.nextInt(6) == 0) ParseStatus.REVIEW_REQUIRED else ParseStatus.SUCCESS,
                         occurredAt = legAt.minusSeconds(random.nextLong(0, 120)).takeIf { random.nextInt(5) == 0 },
-                    ),
+                    ).let { event ->
+                        if (refund && leg == 0) event.copy(amount = Money.of("25", Currency.USD))
+                        else event.copy(counterparty = "FIRST PERSON".takeIf { family.isTransfer() }) // One holder, so late legs may pair.
+                    },
                     // Some SMS arrive hours late; their bank-stated time stays near the movement.
                     receivedAt = legAt.plusSeconds(if (random.nextInt(6) == 0) random.nextLong(3_600, 10_800) else 0),
                     transactionReference = reference.takeIf { random.nextInt(4) > 0 } ?: listOf(null, "R3").random(random),
-                    occurredAtLocal = LocalDateTime.ofInstant(legAt, ZoneOffset.ofHours(3)).minusMinutes(random.nextLong(0, 3))
+                    occurredAtLocal = if (refund) LocalDateTime.ofInstant(at, ZoneOffset.ofHours(3))
+                    else LocalDateTime.ofInstant(legAt, ZoneOffset.ofHours(3)).minusMinutes(random.nextLong(0, 3))
                         .takeIf { random.nextBoolean() },
                     loanType = LoanType.PERSONAL.takeIf { family == MessageFamily.FINANCING_INSTALLMENT && random.nextInt(4) > 0 },
                     automationConfirmed = random.nextInt(8) == 0,
+                    availableBalance = sar(if (random.nextInt(6) == 0) "900" else "1000").takeIf { refund },
                 )
             }
         }.shuffled(random).mapIndexed { index, evidence ->
@@ -333,6 +383,32 @@ class LedgerProjectorPropertyTest {
             singles.any { other -> other != id && TransactionMatcher.hasPendingIntraBankCounterpart(eligible.getValue(id), listOf(eligible.getValue(other))) }
         }
     }
+
+    /**
+     * Rule (e) read from the inputs alone: each unprotected stored lone transfer whose own account is owned and whose
+     * other account now contradicts the stored type, with the type a lone leg takes.
+     */
+    private fun changedCounterparty(corpus: Corpus): Map<String, FinancialTransactionType> = corpus.stored.rows.mapNotNull { row ->
+        val id = row.rawSmsIds.singleOrNull() ?: return@mapNotNull null
+        val record = corpus.events.firstOrNull { it.event.rawSmsId == id } ?: return@mapNotNull null
+        val decided = corpus.decisions[id] ?: EffectiveUserDecisions.NONE
+        if (decided.outcome != null || id in corpus.stored.correctionClosedRawSmsIds || record.event.amount != row.transaction.amount ||
+            !TransactionAssembler.isAutomationEligible(record.event, record.automationConfirmed || decided.confirmsFinancial)) return@mapNotNull null
+        val source = corpus.registry.account(record.event.sourceAccountRef)
+        val destination = corpus.registry.account(record.event.destinationAccountRef)
+        val (own, other, external) = when (record.event.messageFamily) {
+            MessageFamily.TRANSFER_OUT -> Triple(source, destination, FinancialTransactionType.EXTERNAL_TRANSFER_OUT)
+            MessageFamily.TRANSFER_IN -> Triple(destination, source, FinancialTransactionType.EXTERNAL_TRANSFER_IN)
+            else -> return@mapNotNull null
+        }
+        val storedExternal = row.transaction.type in setOf(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, FinancialTransactionType.EXTERNAL_TRANSFER_IN)
+        when {
+            own != OwnershipStatus.OWNED -> null
+            storedExternal && other == OwnershipStatus.OWNED -> id to FinancialTransactionType.SELF_TRANSFER
+            row.isSingleLegSelf() && other == OwnershipStatus.EXTERNAL -> id to external
+            else -> null
+        }
+    }.toMap()
 
     /** A purchase and the top-up it paid, posted as one self-transfer (from the card or the purchase's account). */
     private fun LedgerRow.isCardTopUp(corpus: Corpus) = transaction.type == FinancialTransactionType.SELF_TRANSFER &&

@@ -1,12 +1,10 @@
 <resources>
-    <string name="pattern_edit_title">Edit pattern</string>
     <string name="pattern_delete_title">Delete pattern?</string>
     <string name="pattern_delete_help">All revisions will be deleted. Recorded transactions will stay.</string>
     <string name="pattern_delete_copy">Copy pattern name</string>
     <string name="pattern_delete_name">Pattern name</string>
     <string name="pattern_delete_confirmation">Paste name to confirm</string>
     <string name="pattern_message_fields">Message fields</string>
-    <string name="pattern_message_fields_help">Choose the amount, date and other values in the message</string>
     <string name="pattern_financial_settings">Financial approval</string>
     <string name="pattern_financial_settings_help">Transaction type, linked account and currency</string>
     <string name="pattern_history_help">View previous versions and restore a version</string>
@@ -16,8 +14,5 @@
     <string name="pattern_preview_done">Done</string>
     <string name="pattern_builtin_phrases">Recognition phrases</string>
     <string name="pattern_builtin_phrases_help">The app recognizes a message that contains any of these phrases. Line order does not matter.</string>
-    <string name="pattern_builtin_fields_help">Each value is read after the word before it in the message. If a message is not read, tap Edit to add a pattern for it.</string>
-    <string name="pattern_builtin_edit">Edit</string>
-    <string name="pattern_builtin_edit_help">Adds a new pattern from a real message. This pattern stays on for the other messages.</string>
-    <string name="pattern_copy">Copy as a new pattern</string>
+    <string name="pattern_builtin_fields_help">The app reads each value from the word before it in the message.</string>
 </resources>

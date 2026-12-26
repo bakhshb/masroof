@@ -1,7 +1,7 @@
 {
   "id": "transfer_out_intra_ar_002",
   "sender": "AlJazira",
-  "body": "حوالة صادرة الى حسابك الجاري\nمن: 3001\nمبلغ: SAR 100.00\nإلى: 3002\nفي: 2026-08-10 09:00",
+  "body": "حوالة صادرة الى حسابك الجاري\nمن: 3401\nمبلغ: SAR 100.00\nإلى: 3402\nفي: 2026-08-10 09:00",
   "expected": {
     "bank": "BANK_ALJAZIRA",
     "messageFamily": "TRANSFER_OUT",
@@ -9,10 +9,10 @@
     "amount": "100.00",
     "currency": "SAR",
     "bankNetworkType": "INTRA_BANK",
-    "sourceAccountLast4": "3001",
-    "destinationAccountLast4": "3002",
+    "sourceAccountLast4": "3401",
+    "destinationAccountLast4": "3402",
     "occurredAt": "2026-08-10T09:00:00",
     "parseStatus": "SUCCESS"
   },
-  "notes": "Own 3001→3002 parse-time only; not SELF_TRANSFER expected."
+  "notes": "Own 3401→3402 parse-time only; not SELF_TRANSFER expected."
 }

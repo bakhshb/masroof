@@ -606,7 +606,7 @@ class StatementReconciliationSmokeTest {
 
     private companion object {
         const val APP_PACKAGE: String = "com.baraa.masroof"
-        const val ACCOUNT: String = "3001"
+        const val ACCOUNT: String = "3401"
         const val CSV_NAME: String = "m19-anon-statement.csv"
         const val CSV_STEM: String = "m19-anon-statement"
         const val TIMEOUT_MS: Long = 20_000L
@@ -658,10 +658,10 @@ class StatementReconciliationSmokeTest {
             # periodStart=2026-04-01
             # periodEnd=2026-04-30
             bankId,accountMasked,bookedAt,direction,amount,currency,description,reference
-            BANK_ALJAZIRA,3001,2026-04-02,DEBIT,12.00,SAR,MATCHED ANON,REF-M
-            BANK_ALJAZIRA,3001,2026-04-10,DEBIT,5.00,SAR,AMBIGUOUS ANON A,
-            BANK_ALJAZIRA,3001,2026-04-10,DEBIT,5.00,SAR,AMBIGUOUS ANON B,
-            BANK_ALJAZIRA,3001,2026-04-11,DEBIT,4.00,SAR,STATEMENT ONLY ANON,REF-S
+            BANK_ALJAZIRA,3401,2026-04-02,DEBIT,12.00,SAR,MATCHED ANON,REF-M
+            BANK_ALJAZIRA,3401,2026-04-10,DEBIT,5.00,SAR,AMBIGUOUS ANON A,
+            BANK_ALJAZIRA,3401,2026-04-10,DEBIT,5.00,SAR,AMBIGUOUS ANON B,
+            BANK_ALJAZIRA,3401,2026-04-11,DEBIT,4.00,SAR,STATEMENT ONLY ANON,REF-S
         """.trimIndent() + "\n"
     }
 }

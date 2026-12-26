@@ -37,34 +37,34 @@ class RoomAccountRegistryRepositoryTest {
     }
 
     @Test fun knownExactRow_winsOverOwnedSuffixMatch() = runBlocking {
-        seed("3001", OwnershipStatus.EXTERNAL)
-        seed("SA001234563001", OwnershipStatus.OWNED)
-        assertEquals("3001", repository.get(ref("3001"))?.maskedNumber)
-        assertEquals(OwnershipStatus.EXTERNAL, repository.resolve(ref("3001")))
+        seed("3401", OwnershipStatus.EXTERNAL)
+        seed("SA001234563401", OwnershipStatus.OWNED)
+        assertEquals("3401", repository.get(ref("3401"))?.maskedNumber)
+        assertEquals(OwnershipStatus.EXTERNAL, repository.resolve(ref("3401")))
     }
 
     @Test fun unknownExactRow_yieldsToSingleOwnedSuffixMatch() = runBlocking {
-        seed("3001", OwnershipStatus.UNKNOWN)
-        seed("SA001234563001", OwnershipStatus.OWNED)
-        seed("SA009999993001", OwnershipStatus.EXTERNAL)
-        assertEquals(OwnershipStatus.OWNED, repository.resolve(ref("3001")))
+        seed("3401", OwnershipStatus.UNKNOWN)
+        seed("SA001234563401", OwnershipStatus.OWNED)
+        seed("SA009999993401", OwnershipStatus.EXTERNAL)
+        assertEquals(OwnershipStatus.OWNED, repository.resolve(ref("3401")))
     }
 
     @Test fun unknownExactRow_staysWhenOwnedSuffixMatchIsMissingOrAmbiguous() = runBlocking {
-        seed("3001", OwnershipStatus.UNKNOWN)
-        seed("SA009999993001", OwnershipStatus.EXTERNAL)
-        assertEquals("3001", repository.get(ref("3001"))?.maskedNumber)
-        seed("SA001234563001", OwnershipStatus.OWNED)
-        seed("SA005555553001", OwnershipStatus.OWNED)
-        assertEquals(OwnershipStatus.UNKNOWN, repository.resolve(ref("3001")))
+        seed("3401", OwnershipStatus.UNKNOWN)
+        seed("SA009999993401", OwnershipStatus.EXTERNAL)
+        assertEquals("3401", repository.get(ref("3401"))?.maskedNumber)
+        seed("SA001234563401", OwnershipStatus.OWNED)
+        seed("SA005555553401", OwnershipStatus.OWNED)
+        assertEquals(OwnershipStatus.UNKNOWN, repository.resolve(ref("3401")))
     }
 
     @Test fun missingExactRow_usesOnlyAUniqueSuffixMatch() = runBlocking {
-        seed("SA009999993001", OwnershipStatus.EXTERNAL)
-        repository.observe(AccountReference(Bank("D360"), "3001"), "sms-other-bank")
-        assertEquals(OwnershipStatus.EXTERNAL, repository.resolve(ref("3001")))
-        seed("SA001234563001", OwnershipStatus.UNKNOWN)
-        assertNull(repository.get(ref("3001")))
+        seed("SA009999993401", OwnershipStatus.EXTERNAL)
+        repository.observe(AccountReference(Bank("D360"), "3401"), "sms-other-bank")
+        assertEquals(OwnershipStatus.EXTERNAL, repository.resolve(ref("3401")))
+        seed("SA001234563401", OwnershipStatus.UNKNOWN)
+        assertNull(repository.get(ref("3401")))
     }
 
     @Test fun shortReference_usesExactRowOnly() = runBlocking {

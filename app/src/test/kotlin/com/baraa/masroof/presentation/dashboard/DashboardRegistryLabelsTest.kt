@@ -14,7 +14,7 @@ class DashboardRegistryLabelsTest {
 
     @Test
     fun accountFallbackUsesOnlyLastFourDigits() {
-        assertEquals("3001", DashboardRegistryLabels.accountLast4("  ****12343001  "))
-        assertEquals("3001", DashboardRegistryLabels.accountLast4("3001"))
+        assertEquals("3401", DashboardRegistryLabels.accountLast4("  ****12343401  "))
+        assertEquals("3401", DashboardRegistryLabels.accountLast4("3401"))
     }
 }

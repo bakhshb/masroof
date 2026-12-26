@@ -115,7 +115,7 @@ class HistoricalSmsBatchProcessorTest {
     @Test
     fun finish_runsDerivedWorkOnceForTheWholeBatch() = runBlocking {
         val batch = processor().startBatch()
-        val first = ingestParsed(batch, purchase("51.99"), "2026-08-01T10:00:00Z", "purchase-1")
+        val first = ingestParsed(batch, purchase("46.85"), "2026-08-01T10:00:00Z", "purchase-1")
         val second = ingestParsed(batch, purchase("12.50"), "2026-08-01T12:00:00Z", "purchase-2")
         val otp = sms(OTP_BODY, "2026-08-01T13:00:00Z", "otp-1")
         assertTrue(batch.ingest(otp) is SmsIngestionResult.NonFinancial)
@@ -169,7 +169,7 @@ class HistoricalSmsBatchProcessorTest {
     fun reconciliationFailure_marksFinancialRowsOnceAndStillEnriches() = runBlocking {
         parsedRepo.failScopedLoad = true
         val batch = processor().startBatch()
-        val purchase = ingestParsed(batch, purchase("51.99"), "2026-08-02T10:00:00Z", "purchase-fail")
+        val purchase = ingestParsed(batch, purchase("46.85"), "2026-08-02T10:00:00Z", "purchase-fail")
         val otp = sms(OTP_BODY, "2026-08-02T11:00:00Z", "otp-fail")
         assertTrue(batch.ingest(otp) is SmsIngestionResult.NonFinancial)
 
@@ -195,7 +195,7 @@ class HistoricalSmsBatchProcessorTest {
     fun nonthrowingConflict_isIncompleteAndKeepsTheHistoricalRetrySet() = runBlocking {
         transactions.conflictSaves = true
         val batch = processor().startBatch()
-        val purchase = ingestParsed(batch, purchase("51.99"), "2026-08-02T10:00:00Z", "purchase-conflict")
+        val purchase = ingestParsed(batch, purchase("46.85"), "2026-08-02T10:00:00Z", "purchase-conflict")
         val otp = sms(OTP_BODY, "2026-08-02T11:00:00Z", "otp-conflict")
         assertTrue(batch.ingest(otp) is SmsIngestionResult.NonFinancial)
 
@@ -241,7 +241,7 @@ class HistoricalSmsBatchProcessorTest {
     fun ownershipFailure_skipsReconciliationAndMarksFinancialRows() = runBlocking {
         cards.failObserve = true
         val batch = processor().startBatch()
-        val purchase = ingestParsed(batch, purchase("51.99"), "2026-08-04T10:00:00Z", "purchase-own")
+        val purchase = ingestParsed(batch, purchase("46.85"), "2026-08-04T10:00:00Z", "purchase-own")
         val otp = sms(OTP_BODY, "2026-08-04T11:00:00Z", "otp-own")
         assertTrue(batch.ingest(otp) is SmsIngestionResult.NonFinancial)
 
@@ -260,7 +260,7 @@ class HistoricalSmsBatchProcessorTest {
     fun enrichmentFailure_keepsTheDerivedSuccess() = runBlocking {
         transactions.failAwaiting = true
         val batch = processor().startBatch()
-        ingestParsed(batch, purchase("51.99"), "2026-08-05T10:00:00Z", "purchase-fx")
+        ingestParsed(batch, purchase("46.85"), "2026-08-05T10:00:00Z", "purchase-fx")
 
         val finished = batch.finish()
         assertTrue(finished is HistoricalBatchDerivedResult.Succeeded)
@@ -274,7 +274,7 @@ class HistoricalSmsBatchProcessorTest {
         parsedRepo.failScopedLoad = true
         retries.failMark = true
         val batch = processor().startBatch()
-        val first = ingestParsed(batch, purchase("51.99"), "2026-08-06T10:00:00Z", "purchase-mark-1")
+        val first = ingestParsed(batch, purchase("46.85"), "2026-08-06T10:00:00Z", "purchase-mark-1")
         val second = ingestParsed(batch, purchase("12.50"), "2026-08-06T12:00:00Z", "purchase-mark-2")
 
         val failure = runCatching { batch.finish() }.exceptionOrNull()
@@ -300,7 +300,7 @@ class HistoricalSmsBatchProcessorTest {
     @Test
     fun successfulFinish_clearsRetryMarkersForTheStoredBatch() = runBlocking {
         val batch = processor().startBatch()
-        val purchase = ingestParsed(batch, purchase("51.99"), "2026-08-07T10:00:00Z", "purchase-clear")
+        val purchase = ingestParsed(batch, purchase("46.85"), "2026-08-07T10:00:00Z", "purchase-clear")
         retries.markRequired(purchase, clock.now(), ProcessingRetryMode.HISTORICAL_BATCH)
         assertEquals(listOf(purchase), retries.listRetryableRawSmsIds())
 
@@ -314,7 +314,7 @@ class HistoricalSmsBatchProcessorTest {
         val parked = processor().startBatch()
         val older = ingestParsed(parked, purchase("9.00"), "2019-01-01T10:00:00Z", "old-purchase")
         val batch = processor().startBatch()
-        val fresh = ingestParsed(batch, purchase("51.99"), "2026-08-01T10:00:00Z", "new-purchase")
+        val fresh = ingestParsed(batch, purchase("46.85"), "2026-08-01T10:00:00Z", "new-purchase")
 
         val finished = batch.finish()
 
@@ -333,13 +333,13 @@ class HistoricalSmsBatchProcessorTest {
             RoomCardRegistryRepository.from(db),
             NoOpLoanRegistryRepository,
         )
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3002"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3402"))
         val parked = processor().startBatch()
         val older = ingestParsed(parked, purchase("9.00"), "2019-01-01T10:00:00Z", "old-beside-transfer")
-        val incoming = ingestParsed(parked, INCOMING_TRANSFER, "2026-08-27T04:36:00Z", "incoming")
+        val incoming = ingestParsed(parked, INCOMING_TRANSFER, "2026-08-27T04:51:00Z", "incoming")
         val batch = processor().startBatch()
-        val outgoing = ingestParsed(batch, OUTGOING_TRANSFER, "2026-08-27T04:38:00Z", "outgoing")
+        val outgoing = ingestParsed(batch, OUTGOING_TRANSFER, "2026-08-27T04:53:00Z", "outgoing")
 
         val finished = batch.finish()
 
@@ -433,10 +433,10 @@ class HistoricalSmsBatchProcessorTest {
 
     private fun purchase(amount: String) = """
         شراء عبر الانترنت
-        بطاقة: 7271
+        بطاقة: 7384
         لدى: Keeta
         بمبلغ: $amount SAR
-        في: 14:32 03-08-2026
+        في: 14:47 03-08-2026
     """.trimIndent()
 
     private class CountingParsedEvents(
@@ -540,20 +540,20 @@ class HistoricalSmsBatchProcessorTest {
     companion object {
         private val OUTGOING_TRANSFER = """
             حوالة صادرة الى حسابك الجاري
-            من: 3001
-            مبلغ: SAR 5,500.00
-            إلى: 3002
-            في: 2026-08-27 07:36
+            من: 3401
+            مبلغ: SAR 5,350.00
+            إلى: 3402
+            في: 2026-08-27 07:51
         """.trimIndent()
 
         private val INCOMING_TRANSFER = """
             حوالة واردة داخلية
-            مبلغ: SAR 5,500.00
-            إلى: 3002
-            اسم المرسل: براء بخش
-            رقم حساب المرسل: 3001
+            مبلغ: SAR 5,350.00
+            إلى: 3402
+            اسم المرسل: سامي نور
+            رقم حساب المرسل: 3401
             البنك المرسل: بنك الجزيرة
-            في: 2026-08-27 07:36
+            في: 2026-08-27 07:51
         """.trimIndent()
     }
 }

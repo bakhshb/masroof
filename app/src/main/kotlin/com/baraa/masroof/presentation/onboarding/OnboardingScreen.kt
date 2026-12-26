@@ -16,10 +16,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -42,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import com.baraa.masroof.R
@@ -372,11 +375,12 @@ private fun ImportDateStep(modifier: Modifier, state: OnboardingUiState,
 @Composable
 private fun DateOptionRow(selected: Boolean, title: String, onClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().heightIn(min = MasroofSpacing.minimumTouchTarget)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Start,
     ) {
-        RadioButton(selected = selected, onClick = onClick)
+        RadioButton(selected = selected, onClick = null)
         Icon(
             imageVector = MasroofIcons.calendar,
             contentDescription = null,
@@ -561,7 +565,7 @@ private fun OwnershipStep(
                 MasroofCard {
                     Text(settingsBankLabel(Bank(bank.bankId)), style = MaterialTheme.typography.titleMedium)
                     Text(bankSupportLabel(bank).first)
-                    Text(stringResource(R.string.onboarding_bank_teach_later), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.onboarding_bank_not_automatic), style = MaterialTheme.typography.bodySmall)
                 }
             }
             com.baraa.masroof.presentation.common.MasroofOutlinedButton(onAddManual, Modifier.fillMaxWidth(), enabled = !busy) {
@@ -670,7 +674,7 @@ private fun CompletionStep(modifier: Modifier, state: OnboardingUiState, onEnter
         Text(stringResource(R.string.onboarding_done_counts, state.ownedAccountsCount, state.ownedCardsCount, state.reviewRequiredCount))
         if (state.bankCatalog?.banks.orEmpty().any { it.bankId in state.selectedBankIds && it.currentPatterns.none { pattern -> pattern.canApply } }) {
             Spacer(Modifier.height(MasroofSpacing.sectionGap))
-            Text(stringResource(R.string.onboarding_bank_teach_later), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.onboarding_bank_not_automatic), style = MaterialTheme.typography.bodySmall)
         }
         Spacer(Modifier.height(MasroofSpacing.largeGap))
         IconTextButton(

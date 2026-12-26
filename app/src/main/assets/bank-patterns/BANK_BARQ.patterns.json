@@ -1619,6 +1619,82 @@
               ]
             }
           }
+        },
+        {
+          "id": "barq.marketplace-purchase",
+          "sender": "barq app",
+          "label": "PURCHASE",
+          "revision": 1,
+          "enabled": true,
+          "parts": [
+            {
+              "literal": "عملية شراء من خلال منصة التسوق\nلـ "
+            },
+            {
+              "field": "merchant",
+              "kind": "TEXT",
+              "width": 0,
+              "ignored": false
+            },
+            {
+              "literal": " .\nبمبلغ: "
+            },
+            {
+              "field": "amount",
+              "kind": "DECIMAL",
+              "width": 0,
+              "ignored": false
+            },
+            {
+              "literal": "\n"
+            },
+            {
+              "field": "occurred_at",
+              "kind": "DATE_YMD",
+              "width": 0,
+              "ignored": false
+            },
+            {
+              "literal": "\nرمز التفعيل:\n"
+            },
+            {
+              "field": "voucher_code",
+              "kind": "TEXT",
+              "width": 0,
+              "ignored": true
+            },
+            {
+              "literal": "\nSerial: "
+            },
+            {
+              "field": "serial",
+              "kind": "TEXT",
+              "width": 0,
+              "ignored": true
+            },
+            {
+              "literal": "\nExpiration Date: "
+            },
+            {
+              "field": "expiry",
+              "kind": "DATE_YMD_ONLY",
+              "width": 0,
+              "ignored": true
+            },
+            {
+              "literal": "."
+            }
+          ],
+          "factContract": {
+            "version": 1,
+            "family": "PURCHASE",
+            "direction": "OUTGOING",
+            "currency": "SAR",
+            "sourceAccountBank": null,
+            "destinationAccountBank": null,
+            "cardBank": null
+          },
+          "roleProfile": null
         }
       ]
     }

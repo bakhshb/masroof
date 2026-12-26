@@ -53,43 +53,43 @@ class OwnershipResolverAndScenariosTest {
 
     @Test
     fun exactOwnedReference_resolvesOwned() = runBlocking {
-        val ref = AccountReference(Bank.BANK_ALJAZIRA, "3001")
+        val ref = AccountReference(Bank.BANK_ALJAZIRA, "3401")
         confirmation.confirmAccountOwned(ref)
         assertEquals(OwnershipStatus.OWNED, resolver.resolveAccount(ref))
     }
 
     @Test
     fun parsedLast4_resolvesOwnedRegistryLongMasked() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "1234567890123001"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "1234567890123401"))
         assertEquals(
             OwnershipStatus.OWNED,
-            resolver.resolveAccount(AccountReference(Bank.BANK_ALJAZIRA, "3001")),
+            resolver.resolveAccount(AccountReference(Bank.BANK_ALJAZIRA, "3401")),
         )
     }
 
     @Test
     fun parsedLast4_unknownShortRow_prefersOwnedLongMask() = runBlocking {
-        accounts.observe(AccountReference(Bank.BANK_ALJAZIRA, "3001"), "sms-transfer-out")
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "1234567890123001"))
+        accounts.observe(AccountReference(Bank.BANK_ALJAZIRA, "3401"), "sms-transfer-out")
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "1234567890123401"))
         assertEquals(
             OwnershipStatus.OWNED,
-            resolver.resolveAccount(AccountReference(Bank.BANK_ALJAZIRA, "3001")),
+            resolver.resolveAccount(AccountReference(Bank.BANK_ALJAZIRA, "3401")),
         )
     }
 
     @Test
     fun parsedLast4_ambiguousSuffix_staysUnknown() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "1234567890123001"))
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "98765432123001"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "1234567890123401"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "98765432123401"))
         assertEquals(
             OwnershipStatus.UNKNOWN,
-            resolver.resolveAccount(AccountReference(Bank.BANK_ALJAZIRA, "3001")),
+            resolver.resolveAccount(AccountReference(Bank.BANK_ALJAZIRA, "3401")),
         )
     }
 
     @Test
     fun exactExternalReference_resolvesExternal() = runBlocking {
-        val ref = AccountReference(Bank.BANK_ALJAZIRA, "3001")
+        val ref = AccountReference(Bank.BANK_ALJAZIRA, "3401")
         confirmation.markAccountExternal(ref)
         assertEquals(OwnershipStatus.EXTERNAL, resolver.resolveAccount(ref))
     }
@@ -104,35 +104,35 @@ class OwnershipResolverAndScenariosTest {
 
     @Test
     fun ownedAljazira_doesNotResolveUnknownBankSameDigits() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
         assertEquals(
             OwnershipStatus.UNKNOWN,
-            resolver.resolveAccount(AccountReference(Bank.UNKNOWN, "3001")),
+            resolver.resolveAccount(AccountReference(Bank.UNKNOWN, "3401")),
         )
     }
 
     @Test
     fun ownedAljazira_doesNotResolveD360SameDigits() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
         assertEquals(
             OwnershipStatus.UNKNOWN,
-            resolver.resolveAccount(AccountReference(Bank("D360"), "3001")),
+            resolver.resolveAccount(AccountReference(Bank("D360"), "3401")),
         )
     }
 
     @Test
     fun ownedD360_doesNotMakeUnknownSameDigitsOwned() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank("D360"), "6810"))
+        confirmation.confirmAccountOwned(AccountReference(Bank("D360"), "6724"))
         assertEquals(
             OwnershipStatus.OWNED,
-            resolver.resolveAccount(AccountReference(Bank("D360"), "6810")),
+            resolver.resolveAccount(AccountReference(Bank("D360"), "6724")),
         )
         assertEquals(
             OwnershipStatus.UNKNOWN,
-            resolver.resolveAccount(AccountReference(Bank.UNKNOWN, "6810")),
+            resolver.resolveAccount(AccountReference(Bank.UNKNOWN, "6724")),
         )
         try {
-            confirmation.confirmAccountOwned(AccountReference(Bank.UNKNOWN, "6810"))
+            confirmation.confirmAccountOwned(AccountReference(Bank.UNKNOWN, "6724"))
             fail("expected IllegalArgumentException")
         } catch (_: IllegalArgumentException) {
             // expected
@@ -142,8 +142,8 @@ class OwnershipResolverAndScenariosTest {
 
     @Test
     fun scenarioA_ownAljaziraAccounts_ownedToOwned() = runBlocking {
-        val a = AccountReference(Bank.BANK_ALJAZIRA, "3001")
-        val b = AccountReference(Bank.BANK_ALJAZIRA, "3002")
+        val a = AccountReference(Bank.BANK_ALJAZIRA, "3401")
+        val b = AccountReference(Bank.BANK_ALJAZIRA, "3402")
         confirmation.confirmAccountOwned(a)
         confirmation.confirmAccountOwned(b)
         val source = resolver.resolveAccount(a)
@@ -160,7 +160,7 @@ class OwnershipResolverAndScenariosTest {
     @Test
     fun scenarioB_wifeIntraBank_externalToOwned_notSelfTransfer() = runBlocking {
         val wife = AccountReference(Bank.BANK_ALJAZIRA, "wife1")
-        val user = AccountReference(Bank.BANK_ALJAZIRA, "3001")
+        val user = AccountReference(Bank.BANK_ALJAZIRA, "3401")
         confirmation.markAccountExternal(wife)
         confirmation.confirmAccountOwned(user)
         val source = resolver.resolveAccount(wife)
@@ -179,10 +179,10 @@ class OwnershipResolverAndScenariosTest {
 
     @Test
     fun scenarioC_aljaziraToD360ViaUnknownDestination_staysUnknown() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-        confirmation.confirmAccountOwned(AccountReference(Bank("D360"), "6810"))
-        val source = resolver.resolveAccount(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-        val dest = resolver.resolveAccount(AccountReference(Bank.UNKNOWN, "6810"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+        confirmation.confirmAccountOwned(AccountReference(Bank("D360"), "6724"))
+        val source = resolver.resolveAccount(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+        val dest = resolver.resolveAccount(AccountReference(Bank.UNKNOWN, "6724"))
         assertEquals(OwnershipStatus.OWNED, source)
         assertEquals(OwnershipStatus.UNKNOWN, dest)
         assertEquals(
@@ -193,8 +193,8 @@ class OwnershipResolverAndScenariosTest {
 
     @Test
     fun scenarioD_externalRecipientStaysUnknownBank_unresolved() = runBlocking {
-        val sourceRef = AccountReference(Bank.BANK_ALJAZIRA, "3001")
-        val destRef = AccountReference(Bank.UNKNOWN, "0593")
+        val sourceRef = AccountReference(Bank.BANK_ALJAZIRA, "3401")
+        val destRef = AccountReference(Bank.UNKNOWN, "0684")
         confirmation.confirmAccountOwned(sourceRef)
         // Bank.UNKNOWN must not become a durable EXTERNAL/OWNED registry identity
         val source = resolver.resolveAccount(sourceRef)
@@ -210,14 +210,14 @@ class OwnershipResolverAndScenariosTest {
 
     @Test
     fun scenarioE_sameLast4DifferentBanks() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
         assertEquals(
             OwnershipStatus.OWNED,
-            resolver.resolveAccount(AccountReference(Bank.BANK_ALJAZIRA, "3001")),
+            resolver.resolveAccount(AccountReference(Bank.BANK_ALJAZIRA, "3401")),
         )
         assertEquals(
             OwnershipStatus.UNKNOWN,
-            resolver.resolveAccount(AccountReference(Bank("D360"), "3001")),
+            resolver.resolveAccount(AccountReference(Bank("D360"), "3401")),
         )
     }
 

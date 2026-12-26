@@ -12,7 +12,7 @@ import java.time.LocalDate
 /** Annotated synthetic development examples; no parser oracle or general accuracy claim. */
 class RoleBoundDetailsTest {
     private val at = "2026-10-17 13:00"
-    private val purchase = "Purchase\nAmount: USD 23.00\nCard: 1234\n$at"
+    private val purchase = "Purchase\nAmount: USD 24.00\nCard: 1234\n$at"
     private val cardPayment = "Card payment\nAmount: SAR 100\nCard: 5678\nFrom account: 1234\n$at"
     private val bill = "Bill payment\nAmount: SAR 50\nFrom account: 1234\nBiller: Synthetic Utilities\nBiller code: 001\n$at"
     private val loan = "Loan repayment\nAmount: SAR 500\nFrom account: 1234\nCounterparty: Synthetic Finance\n$at"
@@ -20,31 +20,31 @@ class RoleBoundDetailsTest {
     private fun parse(body: String, schema: BankRuleSchema = RuleLibrary.current()) = RuleInterpreter(schema).interpretRouted(input(body), BankId("SYNTHETIC"))
 
     @Test fun configuredBareSarFeesAreRoleBoundAndNeverBorrowPrincipalCurrency() {
-        val bare="$purchase\nرسوم العمليات الدولية: 1.40"
+        val bare="$purchase\nرسوم العمليات الدولية: 1.44"
         val r=parse(bare)
         assertEquals(ParseStatus.SUCCESS,r.status)
         assertEquals("SAR",r.facts.internationalFee!!.currency.name)
         assertEquals("USD",r.facts.amount!!.currency.name)
-        assertEquals("1.40",r.facts.internationalFee.amount.toPlainString())
+        assertEquals("1.44",r.facts.internationalFee.amount.toPlainString())
         val noDefault=RuleLibrary.current().let {it.copy(rules=it.rules.map {rule ->rule.copy(observations=rule.observations-"fee.sar_unlabeled")})}
         assertEquals(ParseStatus.REVIEW_REQUIRED,parse(bare,noDefault).status)
-        for(value in listOf("-1.40","1.4001","1.40 USD SAR","1.40 junk")) assertEquals(ParseStatus.REVIEW_REQUIRED,parse("$purchase\nرسوم العمليات الدولية: $value").status)
-        assertEquals(ParseStatus.REVIEW_REQUIRED,parse("$purchase\nInternational fee: 1.40").status)
+        for(value in listOf("-1.44","1.4401","1.44 USD SAR","1.44 junk")) assertEquals(ParseStatus.REVIEW_REQUIRED,parse("$purchase\nرسوم العمليات الدولية: $value").status)
+        assertEquals(ParseStatus.REVIEW_REQUIRED,parse("$purchase\nInternational fee: 1.44").status)
         assertEquals(ParseStatus.REVIEW_REQUIRED,parse("$bare\nرسوم العمليات الدولية: 2.00").status)
     }
 
     @Test fun secondaryCurrenciesAndExplicitRateNeverConvertOrReplacePrincipal() {
-        val body = "$purchase\nDue amount: SAR 900\nForeign amount: USD 23\nInternational fee: SAR 1.99\nExchange rate: 3.756957"
+        val body = "$purchase\nDue amount: SAR 900\nForeign amount: USD 24\nInternational fee: SAR 2.07\nExchange rate: 3.761428"
         val r = parse(body)
         assertEquals(ParseStatus.SUCCESS, r.status)
-        assertEquals("23.00", r.facts.amount!!.amount.toPlainString())
+        assertEquals("24.00", r.facts.amount!!.amount.toPlainString())
         assertEquals("USD", r.facts.amount.currency.name)
         assertEquals("SAR", r.facts.outstandingBalance!!.currency.name)
         assertEquals("900.00", r.facts.outstandingBalance.amount.toPlainString())
         assertEquals("USD", r.facts.labeledForeignAmount!!.currency.name)
         assertEquals("SAR", r.facts.internationalFee!!.currency.name)
-        assertEquals("1.99", r.facts.internationalFee.amount.toPlainString())
-        assertEquals(BigDecimal("3.756957"), r.facts.exchangeRate)
+        assertEquals("2.07", r.facts.internationalFee.amount.toPlainString())
+        assertEquals(BigDecimal("3.761428"), r.facts.exchangeRate)
         listOf("dueAmount", "foreignAmount", "internationalFee", "exchangeRate").forEach { field ->
             val span = r.evidence.single { it.field == field }
             assertTrue(span.end <= body.length); assertFalse(span.slice(input(body)).isBlank())
@@ -57,7 +57,7 @@ class RoleBoundDetailsTest {
         assertEquals(0, r.facts.outstandingBalance!!.amount.signum())
         assertEquals(0, r.facts.internationalFee!!.amount.signum())
         assertEquals(ParseStatus.REVIEW_REQUIRED, parse("$purchase\nExchange rate: 0").status)
-        assertEquals(ParseStatus.REVIEW_REQUIRED, parse(purchase.replace("23.00", "0.00")).status)
+        assertEquals(ParseStatus.REVIEW_REQUIRED, parse(purchase.replace("24.00", "0.00")).status)
         assertNull(parse(purchase).facts.exchangeRate)
         assertNull(parse(purchase).facts.internationalFee)
     }
@@ -99,13 +99,13 @@ class RoleBoundDetailsTest {
     }
 
     @Test fun conflictingOrMalformedSecondaryProofNeverBecomesSuccessfulMoney() {
-        listOf("Due amount: SAR 50\nDue amount: USD 50", "Foreign amount: SAR 23",
-            "Foreign amount: USD 24", "International fee: SAR 1.99\nFee amount: SAR 2.00",
+        listOf("Due amount: SAR 50\nDue amount: USD 50", "Foreign amount: SAR 24",
+            "Foreign amount: USD 25", "International fee: SAR 2.07\nFee amount: SAR 2.00",
             "International fee: JPY 20", "International fee: SAR -1", "International fee: SAR 1-",
-            "International fee: SAR 1.999", "Due amount: SAR 1,23", "Foreign amount: USD 23 plus tax",
+            "International fee: SAR 2.079", "Due amount: SAR 1,23", "Foreign amount: USD 24 plus tax",
             "Exchange rate: -3.75", "Exchange rate: NaN", "Exchange rate: 3e2",
             "Exchange rate: 1.12345678901", "Exchange rate: 3.75\nExchange rate: 3.76",
-            "Due amount:", "Biller code: 1e+2", "Exchange rate=0", "Foreign amount=USD 23",
+            "Due amount:", "Biller code: 1e+2", "Exchange rate=0", "Foreign amount=USD 24",
             "Due amount", "International fee=NaN").forEach { detail ->
             val r = parse("$purchase\n$detail")
             assertEquals(ParseStatus.REVIEW_REQUIRED, r.status, detail)
@@ -114,14 +114,14 @@ class RoleBoundDetailsTest {
     }
 
     @Test fun roleLinesAndSecondaryReservationPreventPrincipalInjection() {
-        val noPrincipal = purchase.replace("Amount: USD 23.00", "")
-        listOf("Foreign amount: USD 23", "Due amount: SAR 23", "Fee amount: SAR 23",
-            "Merchant: Amount: USD 23", "Transaction reference: Amount: USD 23").forEach { detail ->
+        val noPrincipal = purchase.replace("Amount: USD 24.00", "")
+        listOf("Foreign amount: USD 24", "Due amount: SAR 24", "Fee amount: SAR 24",
+            "Merchant: Amount: USD 24", "Transaction reference: Amount: USD 24").forEach { detail ->
             val r = parse("$noPrincipal\n$detail")
             assertEquals(ParseStatus.REVIEW_REQUIRED, r.status, detail)
             assertNull(r.facts.amount)
         }
-        assertEquals(ParseStatus.REVIEW_REQUIRED, parse("$noPrincipal\nForeign amount: USD 23", RuleLibrary.initial()).status)
+        assertEquals(ParseStatus.REVIEW_REQUIRED, parse("$noPrincipal\nForeign amount: USD 24", RuleLibrary.initial()).status)
         val r = parse("$purchase\nMerchant: Due amount: SAR 999")
         assertEquals(ParseStatus.SUCCESS, r.status)
         assertNull(r.facts.outstandingBalance)
@@ -166,7 +166,7 @@ class RoleBoundDetailsTest {
         val current = RuleLibrary.current()
         val aliased = current.copy(rules = current.rules.map { it.copy(detailLabels = it.detailLabels + mapOf(
             "dueAmount" to listOf("secondary"), "foreignAmount" to listOf("secondary"))) })
-        val r = parse("$purchase\nSecondary: USD 23", aliased)
+        val r = parse("$purchase\nSecondary: USD 24", aliased)
         assertEquals(ParseStatus.REVIEW_REQUIRED, r.status)
         assertTrue(Blocker.CONFLICTING_FACTS in r.blockers)
         val financialRole = current.copy(rules = current.rules.map { it.copy(detailLabels = it.detailLabels +

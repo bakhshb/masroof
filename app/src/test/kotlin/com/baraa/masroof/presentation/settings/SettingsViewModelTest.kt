@@ -63,10 +63,10 @@ class SettingsViewModelTest {
     fun manualAccountRemainsVisibleWhenReconciliationFailsAfterSavingTheDecision() = runTest {
         val accounts = FakeAccountRegistry()
         val vm = viewModel(accounts = accounts, onReconcileOwnership = { error("retry required") })
-        vm.addManualAccount("BANK_ALJAZIRA", "3001", "My account") {}
+        vm.addManualAccount("BANK_ALJAZIRA", "3401", "My account") {}
         advanceUntilIdle()
         assertEquals(SettingsError.UPDATE_FAILED, vm.uiState.value.error)
-        assertEquals("3001", vm.uiState.value.followedAccounts.single().maskedNumber)
+        assertEquals("3401", vm.uiState.value.followedAccounts.single().maskedNumber)
         assertFalse(vm.uiState.value.updating)
     }
     @Test fun confirmingNewCardOpensSetupAfterOwnershipReconciliation() = runTest {
@@ -85,7 +85,7 @@ class SettingsViewModelTest {
         val cards = FakeCardRegistry(CardRegistryEntry.forTest(Bank.BANK_ALJAZIRA, "1234",
             cardType = com.baraa.masroof.domain.model.CardType.DEBIT,
             cardNetwork = com.baraa.masroof.domain.model.CardNetwork.MADA,
-            linkedAccountBankId = Bank.BANK_ALJAZIRA.id, linkedAccountMaskedNumber = "3001"))
+            linkedAccountBankId = Bank.BANK_ALJAZIRA.id, linkedAccountMaskedNumber = "3401"))
         var reconciles = 0
         val vm = viewModel(cards = cards, onReconcileOwnership = { reconciles++ })
         vm.refresh(); advanceUntilIdle()
@@ -118,7 +118,7 @@ class SettingsViewModelTest {
     @Test
     fun renamingOwnedEntitiesOnlyUpdatesTheirLabels() = runTest {
         val cards = FakeCardRegistry(CardRegistryEntry.forTest(Bank.BANK_ALJAZIRA, "1234"))
-        val accounts = FakeAccountRegistry(AccountRegistryEntry.forTest(Bank.BANK_ALJAZIRA, "3001"))
+        val accounts = FakeAccountRegistry(AccountRegistryEntry.forTest(Bank.BANK_ALJAZIRA, "3401"))
         val vm = viewModel(cards = cards, accounts = accounts, onReconcileOwnership = { error("no financial pass expected") })
         vm.refresh()
         advanceUntilIdle()
@@ -180,7 +180,7 @@ class SettingsViewModelTest {
         val cards = FakeCardRegistry(
             CardRegistryEntry.forTest(
                 Bank.BANK_ALJAZIRA,
-                "7271",
+                "7384",
                 OwnershipStatus.OWNED,
                 firstSeenRawSmsId = "1",
                 lastSeenRawSmsId = "1",
@@ -204,7 +204,7 @@ class SettingsViewModelTest {
         vm.refresh()
         advanceUntilIdle()
 
-        assertEquals("7271", vm.uiState.value.followedCards.single().last4)
+        assertEquals("7384", vm.uiState.value.followedCards.single().last4)
         assertEquals("5123", vm.uiState.value.unregisteredCards.single().last4)
         assertEquals("9999", vm.uiState.value.stoppedCards.single().last4)
         assertEquals(SettingsViewModelTestFixtures.APP_VERSION, vm.uiState.value.appVersion)
@@ -230,21 +230,21 @@ class SettingsViewModelTest {
         val accounts = FakeAccountRegistry(
             AccountRegistryEntry.forTest(
                 Bank.BANK_ALJAZIRA,
-                "3001",
+                "3401",
                 OwnershipStatus.OWNED,
                 firstSeenRawSmsId = "1",
                 lastSeenRawSmsId = "1",
             ),
             AccountRegistryEntry.forTest(
                 Bank.BANK_ALJAZIRA,
-                "3002",
+                "3402",
                 OwnershipStatus.UNKNOWN,
                 firstSeenRawSmsId = "2",
                 lastSeenRawSmsId = "2",
             ),
             AccountRegistryEntry.forTest(
                 Bank.BANK_ALJAZIRA,
-                "3003",
+                "3403",
                 OwnershipStatus.EXTERNAL,
                 firstSeenRawSmsId = "3",
                 lastSeenRawSmsId = "3",
@@ -254,9 +254,9 @@ class SettingsViewModelTest {
         vm.refresh()
         advanceUntilIdle()
 
-        assertEquals("3001", vm.uiState.value.followedAccounts.single().maskedNumber)
-        assertEquals("3002", vm.uiState.value.unregisteredAccounts.single().maskedNumber)
-        assertEquals("3003", vm.uiState.value.stoppedAccounts.single().maskedNumber)
+        assertEquals("3401", vm.uiState.value.followedAccounts.single().maskedNumber)
+        assertEquals("3402", vm.uiState.value.unregisteredAccounts.single().maskedNumber)
+        assertEquals("3403", vm.uiState.value.stoppedAccounts.single().maskedNumber)
     }
 
     @Test
@@ -307,7 +307,7 @@ class SettingsViewModelTest {
         val accounts = FakeAccountRegistry(
             AccountRegistryEntry.forTest(
                 Bank.BANK_ALJAZIRA,
-                "3003",
+                "3403",
                 OwnershipStatus.EXTERNAL,
                 firstSeenRawSmsId = "3",
                 lastSeenRawSmsId = "3",
@@ -320,23 +320,23 @@ class SettingsViewModelTest {
             ManagedAccountUi(
                 id = com.baraa.masroof.domain.ids.RegistryEntityIdFactory.stableAccountId(
                     Bank.BANK_ALJAZIRA.id,
-                    "3003",
+                    "3403",
                 ),
                 bank = Bank.BANK_ALJAZIRA,
-                maskedNumber = "3003",
+                maskedNumber = "3403",
                 ownership = OwnershipStatus.EXTERNAL,
             ),
         )
         advanceUntilIdle()
 
         assertEquals(OwnershipStatus.OWNED, accounts.entries.single().ownership)
-        assertTrue(vm.uiState.value.followedAccounts.any { it.maskedNumber == "3003" })
+        assertTrue(vm.uiState.value.followedAccounts.any { it.maskedNumber == "3403" })
     }
 
     @Test
     fun setAccountType_reconcilesOnlyThatAccount() = runTest {
         val accounts = FakeAccountRegistry(
-            AccountRegistryEntry.forTest(Bank.BANK_ALJAZIRA, "3003", OwnershipStatus.OWNED, firstSeenRawSmsId = "3", lastSeenRawSmsId = "3"),
+            AccountRegistryEntry.forTest(Bank.BANK_ALJAZIRA, "3403", OwnershipStatus.OWNED, firstSeenRawSmsId = "3", lastSeenRawSmsId = "3"),
         )
         val ownershipChanges = mutableListOf<com.baraa.masroof.application.review.ReviewWorkflowService.OwnershipChange>()
         val vm = viewModel(
@@ -348,9 +348,9 @@ class SettingsViewModelTest {
 
         vm.setAccountType(
             ManagedAccountUi(
-                id = com.baraa.masroof.domain.ids.RegistryEntityIdFactory.stableAccountId(Bank.BANK_ALJAZIRA.id, "3003"),
+                id = com.baraa.masroof.domain.ids.RegistryEntityIdFactory.stableAccountId(Bank.BANK_ALJAZIRA.id, "3403"),
                 bank = Bank.BANK_ALJAZIRA,
-                maskedNumber = "3003",
+                maskedNumber = "3403",
                 ownership = OwnershipStatus.OWNED,
             ),
             com.baraa.masroof.domain.model.AccountType.SAVINGS,
@@ -358,7 +358,7 @@ class SettingsViewModelTest {
         advanceUntilIdle()
 
         assertEquals(
-            listOf(com.baraa.masroof.application.review.ReviewWorkflowService.OwnershipChange.Account(AccountReference(Bank.BANK_ALJAZIRA, "3003"))),
+            listOf(com.baraa.masroof.application.review.ReviewWorkflowService.OwnershipChange.Account(AccountReference(Bank.BANK_ALJAZIRA, "3403"))),
             ownershipChanges,
         )
     }
@@ -368,7 +368,7 @@ class SettingsViewModelTest {
         val cards = FakeCardRegistry(
             CardRegistryEntry.forTest(
                 Bank.BANK_ALJAZIRA,
-                "7271",
+                "7384",
                 OwnershipStatus.OWNED,
                 firstSeenRawSmsId = "1",
                 lastSeenRawSmsId = "1",
@@ -384,12 +384,12 @@ class SettingsViewModelTest {
 
         assertEquals(OwnershipStatus.EXTERNAL, cards.entries.single().ownership)
         assertNull(vm.uiState.value.stopConfirmCardTarget)
-        assertTrue(vm.uiState.value.stoppedCards.any { it.last4 == "7271" })
+        assertTrue(vm.uiState.value.stoppedCards.any { it.last4 == "7384" })
     }
 
     @Test
     fun deleteUnusedAccount_needsConfirmationThenRemovesIt() = runTest {
-        val accounts = FakeAccountRegistry(AccountRegistryEntry.forTest(Bank.BANK_ALJAZIRA, "3001", OwnershipStatus.OWNED,
+        val accounts = FakeAccountRegistry(AccountRegistryEntry.forTest(Bank.BANK_ALJAZIRA, "3401", OwnershipStatus.OWNED,
             firstSeenRawSmsId = null, lastSeenRawSmsId = null))
         val vm = viewModel(accounts = accounts, transactions = SettingsViewModelTestSupport.emptyFinancialTransactionRepository())
         vm.refresh()
@@ -408,11 +408,11 @@ class SettingsViewModelTest {
 
     @Test
     fun deleteLinkedAccount_isBlockedListsTransactionsAndOffersStopTracking() = runTest {
-        val accounts = FakeAccountRegistry(AccountRegistryEntry.forTest(Bank.BANK_ALJAZIRA, "3001", OwnershipStatus.OWNED,
+        val accounts = FakeAccountRegistry(AccountRegistryEntry.forTest(Bank.BANK_ALJAZIRA, "3401", OwnershipStatus.OWNED,
             firstSeenRawSmsId = null, lastSeenRawSmsId = null))
         val posted = com.baraa.masroof.domain.model.FinancialTransaction(id = "tx-1",
             type = com.baraa.masroof.domain.model.FinancialTransactionType.EXPENSE, amount = Money.of("25.00", Currency.SAR),
-            occurredAt = Instant.parse("2026-09-10T10:00:00Z"), sourceContainerId = "account:BANK_ALJAZIRA:3001",
+            occurredAt = Instant.parse("2026-09-10T10:00:00Z"), sourceContainerId = "account:BANK_ALJAZIRA:3401",
             destinationContainerId = null, merchant = "TEST SHOP", counterparty = null, categoryId = null,
             linkedParsedEventIds = emptyList(), occurredAtZone = "Asia/Riyadh")
         val ledger = object : com.baraa.masroof.domain.repository.FinancialTransactionRepository by
@@ -436,7 +436,7 @@ class SettingsViewModelTest {
 
         vm.stopTrackingInsteadOfDelete()
         assertNull(vm.uiState.value.deleteRequest)
-        assertEquals("3001", vm.uiState.value.stopConfirmAccountTarget?.maskedNumber)
+        assertEquals("3401", vm.uiState.value.stopConfirmAccountTarget?.maskedNumber)
     }
 
     @Test
@@ -444,7 +444,7 @@ class SettingsViewModelTest {
         val accounts = FakeAccountRegistry(
             AccountRegistryEntry.forTest(
                 Bank.BANK_ALJAZIRA,
-                "3001",
+                "3401",
                 OwnershipStatus.OWNED,
                 firstSeenRawSmsId = "1",
                 lastSeenRawSmsId = "1",
@@ -460,13 +460,13 @@ class SettingsViewModelTest {
 
         assertEquals(OwnershipStatus.EXTERNAL, accounts.entries.single().ownership)
         assertNull(vm.uiState.value.stopConfirmAccountTarget)
-        assertTrue(vm.uiState.value.stoppedAccounts.any { it.maskedNumber == "3001" })
+        assertTrue(vm.uiState.value.stoppedAccounts.any { it.maskedNumber == "3401" })
     }
 
     @Test
     fun debitSetupClearsPriorCreditRole() = runTest {
         val cards = FakeCardRegistry(CardRegistryEntry.forTest(
-            Bank.BANK_ALJAZIRA, "7271", OwnershipStatus.OWNED,
+            Bank.BANK_ALJAZIRA, "7384", OwnershipStatus.OWNED,
             cardRole = com.baraa.masroof.domain.model.CardRole.PRIMARY,
         ))
         val vm = viewModel(cards = cards)
@@ -628,7 +628,7 @@ class SettingsViewModelTest {
         val cards = FakeCardRegistry(
             CardRegistryEntry.forTest(
                 Bank.BANK_ALJAZIRA,
-                "7271",
+                "7384",
                 OwnershipStatus.OWNED,
                 firstSeenRawSmsId = "1",
                 lastSeenRawSmsId = "1",
@@ -637,7 +637,7 @@ class SettingsViewModelTest {
         val accounts = FakeAccountRegistry(
             AccountRegistryEntry.forTest(
                 Bank.BANK_ALJAZIRA,
-                "3001",
+                "3401",
                 OwnershipStatus.UNKNOWN,
                 firstSeenRawSmsId = "2",
                 lastSeenRawSmsId = "2",
@@ -812,7 +812,7 @@ class SettingsViewModelTest {
         val vm = viewModel(accounts = accounts, onReconcileOwnership = { reconciles++ },
             reparse = { gate.await(); com.baraa.masroof.application.maintenance.ReparseAllStoredEventsResult(0, 0) })
         vm.reparseStoredMessages(); runCurrent()
-        vm.addManualAccount("BANK_ALJAZIRA", "3001", null) {}; runCurrent()
+        vm.addManualAccount("BANK_ALJAZIRA", "3401", null) {}; runCurrent()
         // The refusal says why; it is not reported as a failed write.
         assertEquals(SettingsError.REGISTRY_BUSY, vm.uiState.value.error)
         gate.complete(Unit); advanceUntilIdle()
@@ -826,7 +826,7 @@ class SettingsViewModelTest {
     @Test
     fun clearError_dropsAnEarlierFailureBeforeTheManualSheetOpens() = runTest {
         val vm = viewModel(onReconcileOwnership = { error("retry required") })
-        vm.addManualAccount("BANK_ALJAZIRA", "3001", null) {}; advanceUntilIdle()
+        vm.addManualAccount("BANK_ALJAZIRA", "3401", null) {}; advanceUntilIdle()
         assertEquals(SettingsError.UPDATE_FAILED, vm.uiState.value.error)
         vm.clearError()
         assertNull(vm.uiState.value.error)
@@ -911,7 +911,7 @@ class SettingsViewModelTest {
             appLocaleRepository = FakeAppLocaleRepository(),
             themePreferencesRepository = FakeThemePreferencesRepository(themeMode),
             databaseBackupService = FakeDatabaseBackupGateway(outcome = BackupImportOutcome.Failed),
-            reconcileOwnershipChange = { onReconcileOwnership(it) },
+            reconcileOwnershipChange = { onReconcileOwnership(it()) },
             reparseStoredEvents = reparse,
             permissionStateProvider = permissionStateProvider,
             appVersion = SettingsViewModelTestFixtures.APP_VERSION,

@@ -53,16 +53,16 @@ class CreditFacilityOverviewBuilderTest {
         val otherBank = Bank("OTHER_BANK")
         val overview = CreditCardsOverview(
             cards = listOf(
-                row("7271", "100.00", bank = Bank.BANK_ALJAZIRA, due = "80.00"),
-                row("7271", "250.00", bank = otherBank, due = "20.00"),
+                row("7384", "100.00", bank = Bank.BANK_ALJAZIRA, due = "80.00"),
+                row("7384", "250.00", bank = otherBank, due = "20.00"),
             ),
             aggregateStatementPeriodLabel = "Jul-Aug",
             salaryPeriodLabel = "Aug",
             currency = Currency.SAR,
         )
         val registry = listOf(
-            card("7271", CardRole.STANDALONE, bank = Bank.BANK_ALJAZIRA),
-            card("7271", CardRole.STANDALONE, bank = otherBank),
+            card("7384", CardRole.STANDALONE, bank = Bank.BANK_ALJAZIRA),
+            card("7384", CardRole.STANDALONE, bank = otherBank),
         )
 
         val facilities = CreditFacilityOverviewBuilder.build(overview, registry)
@@ -158,7 +158,7 @@ class CreditFacilityOverviewBuilderTest {
             salaryPeriodLabel = "Aug",
             currency = Currency.SAR,
         )
-        val body = "شراء من نقاط البيع\nبطاقة مدى: 9999\nخصمت من حساب: 3001"
+        val body = "شراء من نقاط البيع\nبطاقة مدى: 9999\nخصمت من حساب: 3401"
         val parsedRecords = listOf(
             ParsedEventRecord(
                 event = com.baraa.masroof.domain.model.ParsedEvent(
@@ -174,20 +174,20 @@ class CreditFacilityOverviewBuilderTest {
                     destinationAccountRef = null,
                     merchant = null,
                     counterparty = body,
-                    occurredAt = java.time.Instant.parse("2026-08-03T10:24:00Z"),
+                    occurredAt = java.time.Instant.parse("2026-08-03T10:39:00Z"),
                     bankNetworkType = null,
                     confidence = com.baraa.masroof.domain.model.Confidence(1.0),
                     parseStatus = com.baraa.masroof.domain.model.ParseStatus.SUCCESS,
                 ),
                 details = com.baraa.masroof.parsing.model.ParsedEventDetails(
-                    debitSourceAccountLast4 = "3001",
+                    debitSourceAccountLast4 = "3401",
                 ),
             ),
         )
         val registryAccounts = listOf(
             com.baraa.masroof.domain.model.AccountRegistryEntry.forTest(
                 bank = Bank.BANK_ALJAZIRA,
-                maskedNumber = "12345678903001",
+                maskedNumber = "12345678903401",
                 ownership = OwnershipStatus.OWNED,
                 displayName = "Current",
                 firstSeenRawSmsId = "sms",
@@ -213,7 +213,7 @@ class CreditFacilityOverviewBuilderTest {
         )
 
         assertEquals("Current", facilities.debitCards.single().linkedAccountLabel)
-        assertEquals("3001", facilities.debitCards.single().linkedAccountMaskedNumber)
+        assertEquals("3401", facilities.debitCards.single().linkedAccountMaskedNumber)
     }
 
     @Test
@@ -225,23 +225,23 @@ class CreditFacilityOverviewBuilderTest {
         val overview = CreditCardsOverview(
             cards = listOf(
                 // The primary's snapshot was updated last, but by a statement; its available reading is older.
-                withAvailable("7271", "16491.13", at = "2026-10-30T08:00:00Z", updatedAt = "2026-11-04T08:00:00Z"),
-                withAvailable("3478", "15895.04", at = "2026-11-03T08:00:00Z", updatedAt = "2026-11-03T08:00:00Z"),
-                withAvailable("5555", "18077.68", at = "2026-10-20T08:00:00Z", updatedAt = "2026-10-20T08:00:00Z"),
+                withAvailable("7384", "16027.59", at = "2026-10-30T08:00:00Z", updatedAt = "2026-11-04T08:00:00Z"),
+                withAvailable("3592", "15436.28", at = "2026-11-03T08:00:00Z", updatedAt = "2026-11-03T08:00:00Z"),
+                withAvailable("5555", "17632.45", at = "2026-10-20T08:00:00Z", updatedAt = "2026-10-20T08:00:00Z"),
             ),
             aggregateStatementPeriodLabel = null,
             salaryPeriodLabel = null,
             currency = Currency.SAR,
         )
         val registry = listOf(
-            card("7271", CardRole.PRIMARY),
-            card("3478", CardRole.SUPPLEMENTARY, parent = "7271"),
-            card("5555", CardRole.SUPPLEMENTARY, parent = "7271"),
+            card("7384", CardRole.PRIMARY),
+            card("3592", CardRole.SUPPLEMENTARY, parent = "7384"),
+            card("5555", CardRole.SUPPLEMENTARY, parent = "7384"),
         )
 
         val facility = CreditFacilityOverviewBuilder.build(overview, registry).facilities.single()
 
-        assertEquals(Money.of("15895.04", Currency.SAR), facility.latestAvailableBalance)
+        assertEquals(Money.of("15436.28", Currency.SAR), facility.latestAvailableBalance)
         assertEquals(Instant.parse("2026-11-03T08:00:00Z"), facility.latestAvailableBalanceAt)
     }
 
