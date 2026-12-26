@@ -42,7 +42,7 @@ class PatternFactInterpreterTest {
 
     @Test fun shortReferencesUseOnlyExplicitBankAndRoleQualifiedBindings() {
         val body = "Incoming\nAmount:10SAR\nAccount:321"
-        val p = SavedMessagePattern.fromChoices("bound", "BANK_STC", "STC Bank", "TRANSFER_IN", body,
+        val p = taughtPattern("bound", "BANK_STC", "STC Bank", "TRANSFER_IN", body,
             listOf(FieldChoice("amount", 16, 21), FieldChoice("account_reference", 30, 33)))
         val binding = PatternAccountBinding(PatternAccountRole.DESTINATION, BankId("BANK_STC"), "4321", "account_reference", "321")
         val approved = p.copy(factContract = PatternFactContract(MessageFamily.TRANSFER_IN, MoneyDirection.INCOMING,
@@ -66,7 +66,7 @@ class PatternFactInterpreterTest {
     private val body = "Internal incoming transfer\nAmount:١٢٫٥٠SR\nAcc:٣٢١\nAt:15/10/26 12:30"
     private val input = MessageInput("sms", "STC Bank", body, Instant.parse("2026-10-15T10:00:00Z"), true)
     private val contract = PatternFactContract(MessageFamily.TRANSFER_IN, MoneyDirection.INCOMING)
-    private fun pattern() = SavedMessagePattern.fromChoices("in", bank.value, input.sender, "PURCHASE", body,
+    private fun pattern() = taughtPattern("in", bank.value, input.sender, "PURCHASE", body,
         listOf("amount" to "١٢٫٥٠SR", "account_reference" to "٣٢١", "occurred_at" to "15/10/26 12:30").map { (field, value) ->
             val start = body.indexOf(value)
             FieldChoice(field, start, start + value.length)
@@ -126,7 +126,7 @@ class PatternFactInterpreterTest {
     @Test fun arabicCurrencyWordsTeachAndInterpretAsSar() {
         listOf("10 ريال", "10 ر.س", "10 ريال سعودي").forEach { amount ->
             val text = "Payment\nAmount:$amount\nShop:MARKET"
-            val p = SavedMessagePattern.fromChoices("payment", bank.value, input.sender, "PURCHASE", text,
+            val p = taughtPattern("payment", bank.value, input.sender, "PURCHASE", text,
                 listOf(FieldChoice("amount", 15, 15 + amount.length)))
                 .copy(factContract = PatternFactContract(MessageFamily.PURCHASE, MoneyDirection.OUTGOING))
             assertEquals(FieldKind.MONEY, p.parts.filterIsInstance<FieldSlot>().single().kind)
@@ -140,7 +140,7 @@ class PatternFactInterpreterTest {
 
     @Test fun bareAmountsNeedAnExplicitCurrencyAndCannotBorrowAnAccountNumber() {
         val text = "Payment\nAmount:10\nAccount:1234"
-        val p = SavedMessagePattern.fromChoices("payment", bank.value, input.sender, "PURCHASE", text,
+        val p = taughtPattern("payment", bank.value, input.sender, "PURCHASE", text,
             listOf(FieldChoice("amount", 15, 17), FieldChoice("reference", 26, 30)))
             .copy(factContract = PatternFactContract(MessageFamily.PURCHASE, MoneyDirection.OUTGOING))
         val message = input.copy(body = text)
@@ -164,7 +164,7 @@ class PatternFactInterpreterTest {
 
     @Test fun securityAndNonExecutionGatesCannotBeTaughtAwayInVariableText() {
         val text = "Payment\nAmount:10SAR\nMerchant:Shop"
-        val p = SavedMessagePattern.fromChoices("payment", bank.value, input.sender, "PURCHASE", text,
+        val p = taughtPattern("payment", bank.value, input.sender, "PURCHASE", text,
             listOf(FieldChoice("amount", 15, 20), FieldChoice("merchant", 30, 34)))
             .copy(factContract = PatternFactContract(MessageFamily.PURCHASE, MoneyDirection.OUTGOING))
         val interpreter = PatternFactInterpreter(configuration(p))
@@ -179,7 +179,7 @@ class PatternFactInterpreterTest {
     @Test fun aTaughtFactThatCannotBeReadBlocksInsteadOfPostingWithoutIt() {
         val payer = listOf(PatternAccountBinding(PatternAccountRole.CARD, bank, "4321"))
         fun read(text: String, vararg fields: String, durable: Boolean = true, links: List<PatternAccountBinding> = payer): Interpretation {
-            val p = SavedMessagePattern.fromChoices("taught", bank.value, input.sender, "PURCHASE", text,
+            val p = taughtPattern("taught", bank.value, input.sender, "PURCHASE", text,
                 fields.map { pair -> pair.split("=", limit = 2).let { (field, value) ->
                     FieldChoice(field, text.indexOf(value), text.indexOf(value) + value.length) } })
                 .copy(factContract = PatternFactContract(MessageFamily.PURCHASE, MoneyDirection.OUTGOING, version = 2, accountBindings = links))
@@ -220,7 +220,7 @@ class PatternFactInterpreterTest {
 
     @Test fun transactionCurrencyDoesNotLeakIntoBalancesAndAccountBanksAreExplicit() {
         val text = "Purchase\nAmount:10USD\nBalance:100SAR\nAccount:1234"
-        val p = SavedMessagePattern.fromChoices("purchase", bank.value, input.sender, "PURCHASE", text,
+        val p = taughtPattern("purchase", bank.value, input.sender, "PURCHASE", text,
             listOf("amount" to "10USD", "available_balance" to "100SAR", "source_account" to "1234").map { (field, value) ->
                 FieldChoice(field, text.indexOf(value), text.indexOf(value) + value.length)
             }).copy(factContract = PatternFactContract(MessageFamily.PURCHASE, MoneyDirection.OUTGOING,

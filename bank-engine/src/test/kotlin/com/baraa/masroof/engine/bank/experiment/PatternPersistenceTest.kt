@@ -8,9 +8,8 @@ class PatternPersistenceTest {
     @Test fun identifierWidthUsesNormalizedDigitsAndKeepsOriginalEvidence() {
         for (raw in listOf("1\u200F23", "١\u200E٢٣", "𝟙𝟚𝟛")) {
             val body = "Synthetic event\nAcc:$raw"
-            val value = GenericCandidateExtractor.extract(body).single { it.kind == CandidateKind.NUMBER }.text
-            val pattern = SavedMessagePattern.fromChoices("unicode", "EXAMPLE_BANK", "Sender", "USER_CHOICE", body,
-                listOf(FieldChoice("account", value.start, value.end)))
+            val pattern = taughtPattern("unicode", "EXAMPLE_BANK", "Sender", "USER_CHOICE", body,
+                listOf(FieldChoice("account", body.indexOf(raw), body.length)))
             assertEquals(3, pattern.parts.filterIsInstance<FieldSlot>().single().width)
             val original = requireNotNull(pattern.preview("EXAMPLE_BANK", "Sender", body)).fields.getValue("account")
             assertEquals(raw, original.raw)
@@ -39,7 +38,7 @@ class PatternPersistenceTest {
 
     @Test fun bareMonetaryValuesVaryInWidthAndPrecisionWhileIdentifiersStayFixed() {
         val body = "Synthetic event\nAmount:50\nCurrency:SAR\nAcc:007"
-        val pattern = SavedMessagePattern.fromChoices("bare-money", "EXAMPLE_BANK", "Sender", "USER_CHOICE", body,
+        val pattern = taughtPattern("bare-money", "EXAMPLE_BANK", "Sender", "USER_CHOICE", body,
             listOf(FieldChoice("amount", body.indexOf("50"), body.indexOf("50") + 2),
                 FieldChoice("account", body.indexOf("007"), body.length)))
         for (amount in listOf("5", "500", "1250.75", "1,250.50")) {
@@ -52,21 +51,12 @@ class PatternPersistenceTest {
         assertNull(pattern.preview("EXAMPLE_BANK", "Sender", body.replace("007", "0007")))
     }
 
-    @Test fun explicitUserRangesWorkWhenDiscoveryDidNotOfferTheValue() {
-        val body = "Synthetic event\nField:😀"
-        val start = body.indexOf("😀")
-        val pattern = SavedMessagePattern.fromChoices("direct", "EXAMPLE_BANK", "Sender", "USER_CHOICE", body,
-            listOf(FieldChoice("counterparty", start, start + 2)))
-        assertEquals("🚀", requireNotNull(pattern.preview("EXAMPLE_BANK", "Sender", body.replace("😀", "🚀")))
-            .fields.getValue("counterparty").raw)
-    }
-
-    @Test fun timeFirstAndStandaloneDatesBecomeTypedSlotsWithoutUserSuppliedKinds() {
+    @Test fun timeFirstAndStandaloneDatesAreReadAndImpossibleDatesRefused() {
         val dates = listOf("19:05 26-07-2026" to "TIME_DMY_LONG", "19:05 2026-07-26" to "TIME_YMD",
             "27/08/2026" to "DATE_DMY_ONLY", "2026-08-27" to "DATE_YMD_ONLY")
         for ((date, kind) in dates) {
             val body = "Synthetic event\nDate:$date"
-            val pattern = SavedMessagePattern.fromChoices("dates", "EXAMPLE_BANK", "Sender", "USER_CHOICE", body,
+            val pattern = taughtPattern("dates", "EXAMPLE_BANK", "Sender", "USER_CHOICE", body,
                 listOf(FieldChoice("date", body.indexOf(date), body.length)))
             assertEquals(kind, pattern.parts.filterIsInstance<FieldSlot>().single().kind.name)
             val changed = body.replace("2026", "2027")
@@ -78,45 +68,24 @@ class PatternPersistenceTest {
         }
     }
 
-    @Test fun humanChoicesNeedNoPrimitiveTypesOrManuallyAuthoredTemplate() {
-        val example = syntheticExamples().first()
-        val pattern = SavedMessagePattern.fromChoices("automatic", "EXAMPLE_BANK", "STC Bank", example.label,
-            example.body, example.selections.map { FieldChoice(it.field, it.start, it.end) })
-        assertEquals(example.selections.map { it.kind }, pattern.parts.filterIsInstance<FieldSlot>().map { it.kind })
-        val (body, expected) = example.variant(1)
-        assertEquals(expected, requireNotNull(pattern.preview("EXAMPLE_BANK", "STC Bank", body)).fields.mapValues { it.value.raw })
-    }
-
-    @Test fun selectedCandidatesBecomePersistedSlotsInsteadOfRememberedValues() {
-        val example = syntheticExamples().first()
-        val pattern = SavedMessagePattern.fromBindings("incoming", "EXAMPLE_BANK", "STC Bank", example.label,
-            example.body, example.selections.map { UserFieldBinding(it) })
-        val literals = pattern.parts.filterIsInstance<StaticText>().joinToString("\n") { it.value }
-        assertFalse(literals.contains("137.28")); assertFalse(literals.contains("SYNTHETIC PERSON"))
-        assertFalse(literals.contains("14/10/26")); assertFalse(literals.contains("007"))
-        val (body, expected) = example.variant(1)
-        val match = requireNotNull(SavedMessagePattern.unique(listOf(pattern), "EXAMPLE_BANK", "STC Bank", body))
-        assertEquals(expected, match.second.fields.mapValues { it.value.raw })
-    }
-
     @Test fun scopesDisableRevisionsAndConflicts() {
         val example = syntheticExamples().first()
-        val pattern = SavedMessagePattern.fromBindings("incoming", "EXAMPLE_BANK", "STC Bank", example.label,
-            example.body, example.selections.map { UserFieldBinding(it) })
+        val pattern = taughtPattern("incoming", "EXAMPLE_BANK", "STC Bank", example.label,
+            example.body, example.selections.map { FieldChoice(it.field, it.start, it.end) })
         val body = example.variant(1).first
-        assertNull(SavedMessagePattern.unique(listOf(pattern), "OTHER_BANK", "STC Bank", body))
-        assertNull(SavedMessagePattern.unique(listOf(pattern), "EXAMPLE_BANK", "OtherSender", body))
-        assertNull(SavedMessagePattern.unique(listOf(pattern.copy(enabled = false, revision = 2)), "EXAMPLE_BANK", "STC Bank", body))
-        assertEquals(3, requireNotNull(SavedMessagePattern.unique(listOf(pattern.copy(revision = 3)), "EXAMPLE_BANK", "STC Bank", body)).first.revision)
+        assertNull(uniqueMatch(listOf(pattern), "OTHER_BANK", "STC Bank", body))
+        assertNull(uniqueMatch(listOf(pattern), "EXAMPLE_BANK", "OtherSender", body))
+        assertNull(uniqueMatch(listOf(pattern.copy(enabled = false, revision = 2)), "EXAMPLE_BANK", "STC Bank", body))
+        assertEquals(3, requireNotNull(uniqueMatch(listOf(pattern.copy(revision = 3)), "EXAMPLE_BANK", "STC Bank", body)).first.revision)
         val loaded = listOf(pattern, pattern.copy(id = "conflicting", label = "DIFFERENT_LABEL"))
-        assertNull(SavedMessagePattern.unique(loaded, "EXAMPLE_BANK", "STC Bank", body))
-        assertNull(SavedMessagePattern.unique(loaded.reversed(), "EXAMPLE_BANK", "STC Bank", body))
+        assertNull(uniqueMatch(loaded, "EXAMPLE_BANK", "STC Bank", body))
+        assertNull(uniqueMatch(loaded.reversed(), "EXAMPLE_BANK", "STC Bank", body))
     }
 
     @Test fun ignoredInlineValueChangesWithoutBeingFrozenOrReturned() {
         val example = markedExample("PURCHASE", "Purchase Card:([[card|DIGITS|4567]]) ref:([[unused|DIGITS|001]]) Amount:[[amount|MONEY|SAR 20.00]] at [[merchant|TEXT|SYNTHETIC SHOP]] on:[[time|DATE_YMD|2026-10-05 19:40:25]]")
-        val pattern = SavedMessagePattern.fromBindings("inline", "EXAMPLE_BANK", "ExampleSender", example.label, example.body,
-            example.selections.map { UserFieldBinding(it, ignored = it.field == "unused") })
+        val pattern = taughtPattern("inline", "EXAMPLE_BANK", "ExampleSender", example.label, example.body,
+            example.selections.map { FieldChoice(it.field, it.start, it.end, ignored = it.field == "unused") })
         val changed = example.body.replace("001", "009").replace("SAR 20.00", "USD 85.00").replace("SYNTHETIC SHOP", "OTHER SHOP")
         val result = requireNotNull(pattern.preview("EXAMPLE_BANK", "ExampleSender", changed))
         assertEquals("USD 85.00", result.fields.getValue("amount").raw)

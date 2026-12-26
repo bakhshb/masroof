@@ -44,6 +44,8 @@ enum class FieldKind(internal val dateFormat: String? = null, private val dateOn
     }
 }
 internal data class Selection(val field: String, val kind: FieldKind, val start: Int, val end: Int, val allowEmpty: Boolean = false)
+/** Half-open UTF-16 offsets into the original message, with its original display spelling. */
+data class TextSpan(val raw: String, val start: Int, val end: Int)
 data class Preview(val label: String, val fields: Map<String, TextSpan>)
 
 internal class ExampleTemplate private constructor(
@@ -98,7 +100,7 @@ internal class ExampleTemplate private constructor(
                     val value = source.text.substring(start, end)
                     require('\n' !in value && value.length <= 160)
                     val fieldPattern = selection.kind.pattern(value)
-                    require(Regex(fieldPattern).matches(value) && selection.kind.accepts(value)) { "Invalid teaching field" }
+                    require(Regex(fieldPattern).matches(value) && selection.kind.accepts(value)) { "Invalid field value" }
                     val preceding = source.text.substring(cursor, start)
                     // Keep the label/newline anchors when an optional value and its preceding spaces are absent.
                     append(literal(if (selection.allowEmpty) preceding.trimEnd(' ') else preceding))

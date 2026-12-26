@@ -33,7 +33,7 @@ class PatternCatalogTest {
 
     @Test fun displayChoicesKeepRevisionsAndApprovalSeparateFromMatching() {
         val body = "Transfer:10SAR From:123 To:456"
-        val pattern = SavedMessagePattern.fromChoices("transfer", "BANK_TEST", "TEST", "TRANSFER_OUT", body,
+        val pattern = taughtPattern("transfer", "BANK_TEST", "TEST", "TRANSFER_OUT", body,
             listOf(FieldChoice("amount", 9, 14), FieldChoice("account_reference", 20, 23),
                 FieldChoice("destination_account", 27, 30)))
         val approved = pattern.copy(revision = 2,
@@ -60,7 +60,7 @@ class PatternCatalogTest {
     @Test fun previewKeepsTheFullTemplateAndHidesIgnoredSlots() {
         val prefix = "Transfer " + "context ".repeat(40)
         val body = "${prefix}10SAR ref 123 end"
-        val pattern = SavedMessagePattern.fromChoices("long", "BANK_TEST", "TEST", "TRANSFER_OUT", body,
+        val pattern = taughtPattern("long", "BANK_TEST", "TEST", "TRANSFER_OUT", body,
             listOf(FieldChoice("amount", prefix.length, prefix.length + 5),
                 FieldChoice("ignored_1", body.indexOf("123"), body.indexOf("123") + 3, ignored = true)))
         val view = MessagePatternConfiguration(1, listOf(BankMessagePatterns("BANK_TEST", listOf("TEST"), patterns = listOf(pattern))))

@@ -1,5 +1,6 @@
 package com.baraa.masroof.bank.patterns
 
+import com.baraa.masroof.engine.bank.patterns.taughtPattern
 import com.baraa.masroof.bank.InterpretationDraftMapper
 import com.baraa.masroof.data.patterns.MessagePatternConfigurationCodec
 import com.baraa.masroof.domain.model.Bank
@@ -13,7 +14,6 @@ import com.baraa.masroof.engine.bank.patterns.PatternAccountBinding
 import com.baraa.masroof.engine.bank.patterns.PatternAccountRole
 import com.baraa.masroof.engine.bank.patterns.PatternFactContract
 import com.baraa.masroof.engine.bank.patterns.PatternFactInterpreter
-import com.baraa.masroof.engine.bank.patterns.SavedMessagePattern
 import com.baraa.masroof.finance.value.BankId
 import com.baraa.masroof.finance.value.Currency
 import com.baraa.masroof.engine.bank.BankNetwork
@@ -44,7 +44,7 @@ class PatternTeachingAcrossBanksTest {
         contract: PatternFactContract = linkedContract(base, sample, family)): MessagePatternConfiguration {
         val bank = base.banks.single()
         val choices = sample.fields.map { (field, value) -> sample.body.indexOf(value).let { FieldChoice(field, it, it + value.length) } }
-        val pattern = SavedMessagePattern.fromChoices("user.taught", bank.bankId, bank.senders.first(), family.name, sample.body, choices)
+        val pattern = taughtPattern("user.taught", bank.bankId, bank.senders.first(), family.name, sample.body, choices)
         return base.copy(banks = listOf(bank.copy(patterns = bank.patterns + pattern.copy(factContract = contract))))
     }
 

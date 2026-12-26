@@ -46,7 +46,7 @@ class MessagePatternsJourneyTest {
             val ingestion = com.baraa.masroof.application.review.IngestionReviewService(reviews,
                 com.baraa.masroof.sms.time.InstantClock { java.time.Instant.parse("2026-08-01T00:00:00Z") })
             val body = "Payment\nAmount:10SAR"
-            val pattern = com.baraa.masroof.engine.bank.patterns.SavedMessagePattern.fromChoices("purchase", "STC", "STC Bank", "PURCHASE", body,
+            val pattern = com.baraa.masroof.engine.bank.patterns.taughtPattern("purchase", "STC", "STC Bank", "PURCHASE", body,
                 listOf(com.baraa.masroof.engine.bank.patterns.FieldChoice("amount", body.indexOf("10SAR"), body.length)))
             store.saveBank(0, BankMessagePatterns("STC", listOf("STC Bank"), "بنك التجربة", listOf(pattern)))
             for ((index, amount) in listOf("10", "250").withIndex()) {

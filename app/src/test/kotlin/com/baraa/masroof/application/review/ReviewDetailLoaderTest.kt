@@ -119,7 +119,7 @@ class ReviewDetailLoaderTest {
         run {
             val store = com.baraa.masroof.data.patterns.MessagePatternStore(db)
             val body = "Payment\nAmount:10SAR"
-            val pattern = com.baraa.masroof.engine.bank.patterns.SavedMessagePattern.fromChoices("purchase", "STC", "STC Bank", "PURCHASE", body,
+            val pattern = com.baraa.masroof.engine.bank.patterns.taughtPattern("purchase", "STC", "STC Bank", "PURCHASE", body,
                 listOf(com.baraa.masroof.engine.bank.patterns.FieldChoice("amount", body.indexOf("10SAR"), body.length)))
             val bank = com.baraa.masroof.engine.bank.patterns.BankMessagePatterns("STC", listOf("STC Bank"), patterns = listOf(pattern))
             store.saveBank(0, bank)

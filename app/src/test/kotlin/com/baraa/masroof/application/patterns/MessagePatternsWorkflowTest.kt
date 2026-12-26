@@ -114,7 +114,7 @@ class MessagePatternsWorkflowTest {
         withPatternDatabase { db ->
             val store = MessagePatternStore(db)
             val body = "Payment\nAmount:10SAR"
-            val seed = com.baraa.masroof.engine.bank.patterns.SavedMessagePattern.fromChoices("bundled", "BANK_TEST", "Sender",
+            val seed = com.baraa.masroof.engine.bank.patterns.taughtPattern("bundled", "BANK_TEST", "Sender",
                 "PURCHASE", body, listOf(com.baraa.masroof.engine.bank.patterns.FieldChoice("amount", 15, body.length)))
             val bank = BankMessagePatterns("BANK_TEST", listOf("Sender"), patterns = listOf(seed))
             fun workflow() = MessagePatternsWorkflow(store, DatabaseAccessGate(), bundledBanks = listOf(bank), appLogService = NoOpAppLog)

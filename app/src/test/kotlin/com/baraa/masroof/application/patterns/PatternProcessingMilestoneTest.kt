@@ -246,7 +246,7 @@ class PatternProcessingMilestoneTest {
             c.sms.processRawSmsUseCase.ingest(sms("barq-out-2", barqOut, sender = "barq app"))
             val bank = w.load().banks.single { it.bankId == "BANK_BARQ" }
             val choices = barqOutFields.map { (field, value) -> barqOut.indexOf(value).let { FieldChoice(field, it, it + value.length) } }
-            w.saveBank(w.load().generation, bank.copy(patterns = listOf(SavedMessagePattern.fromChoices("barq.transfer-out", "BANK_BARQ",
+            w.saveBank(w.load().generation, bank.copy(patterns = listOf(taughtPattern("barq.transfer-out", "BANK_BARQ",
                 "barq app", "TRANSFER_OUT", barqOut, choices).copy(revision = 2))))
             assertEquals(1, w.approvalExamples("BANK_BARQ", w.catalog().generation, "barq.transfer-out").size)
             assertEquals(1, w.applyPending("BANK_BARQ", approveBarqOut(w, "barq.transfer-out").generation).posted)
@@ -513,7 +513,7 @@ class PatternProcessingMilestoneTest {
         fixture { c ->
             val w = c.patterns.messagePatternsWorkflow
             val body = "Purchase\nAmount:10SAR\nAt:2026-10-15 12:30"
-            val p = SavedMessagePattern.fromChoices("owned-purchase", "OWNERSHIP_BANK", "Ownership Bank", "PURCHASE", body,
+            val p = taughtPattern("owned-purchase", "OWNERSHIP_BANK", "Ownership Bank", "PURCHASE", body,
                 listOf("amount" to "10SAR", "occurred_at" to "2026-10-15 12:30").map { (field, value) ->
                     FieldChoice(field, body.indexOf(value), body.indexOf(value) + value.length)
                 })
@@ -680,7 +680,7 @@ class PatternProcessingMilestoneTest {
         fixture { c ->
             val w = c.patterns.messagePatternsWorkflow
             val body = "Purchase\nAmount:10SAR\nMerchant:SHOP\nAt:2026-10-15 12:30"
-            val p = SavedMessagePattern.fromChoices("purchase", "NEW_BANK", "New Bank", "PURCHASE", body,
+            val p = taughtPattern("purchase", "NEW_BANK", "New Bank", "PURCHASE", body,
                 listOf("amount" to "10SAR", "merchant" to "SHOP", "occurred_at" to "2026-10-15 12:30").map { (field,value) ->
                     FieldChoice(field, body.indexOf(value), body.indexOf(value) + value.length)
                 })
