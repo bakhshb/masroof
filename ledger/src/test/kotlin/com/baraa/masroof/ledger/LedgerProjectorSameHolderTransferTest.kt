@@ -26,9 +26,9 @@ class LedgerProjectorSameHolderTransferTest {
             network = BankNetworkType.INTER_BANK).copy(counterparty = name),
         T0, transactionReference = "2BTMS00000000001", occurredAtLocal = local,
     )
-    private fun inn(id: String = "i") = evidence(
+    private fun inn(id: String = "i", minutes: Long = 1) = evidence(
         event(id, MessageFamily.TRANSFER_IN, bank = stc, destination = wallet).copy(counterparty = "FIRST PERSON"),
-        T0.plusSeconds(40), transactionReference = "*AB1C", occurredAtLocal = local.plusMinutes(1),
+        T0.plusSeconds(60 * minutes - 20), transactionReference = "*AB1C", occurredAtLocal = local.plusMinutes(minutes),
     )
 
     @Test
@@ -46,9 +46,11 @@ class LedgerProjectorSameHolderTransferTest {
             storedRow("o", type = FinancialTransactionType.EXTERNAL_TRANSFER_OUT, source = "account:BANK_ALJAZIRA:3001"),
             storedRow("i", type = FinancialTransactionType.EXTERNAL_TRANSFER_IN),
         ))
-        val row = project(listOf(out(), inn()), registry = owned, stored = stored).rows.single()
-        assertEquals(TransactionIdFactory.fromRawSmsIds(listOf("i", "o")), row.transaction.id)
-        assertEquals(FinancialTransactionType.SELF_TRANSFER, row.transaction.type)
+        for (minutes in listOf(1L, 14L)) {
+            val row = project(listOf(out(), inn(minutes = minutes)), registry = owned, stored = stored).rows.single()
+            assertEquals(TransactionIdFactory.fromRawSmsIds(listOf("i", "o")), row.transaction.id)
+            assertEquals(FinancialTransactionType.SELF_TRANSFER, row.transaction.type)
+        }
     }
 
     @Test

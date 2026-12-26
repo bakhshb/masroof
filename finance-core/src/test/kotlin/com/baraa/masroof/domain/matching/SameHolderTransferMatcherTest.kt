@@ -65,8 +65,7 @@ class SameHolderTransferMatcherTest {
     @Test
     fun outsideTheWindowAnotherAmountOrAnUnownedSideStaysApart() {
         val out = outgoing("FIRST PERS**")
-        assertTrue(TransactionMatcher.compatiblePair(out, incoming("FIRST PERSON", localTime = T.plusMinutes(10))))
-        assertFalse(TransactionMatcher.compatiblePair(out, incoming("FIRST PERSON", localTime = T.plusMinutes(14))))
+        assertFalse(TransactionMatcher.compatiblePair(out, incoming("FIRST PERSON", localTime = T.plusMinutes(31))))
         assertFalse(TransactionMatcher.compatiblePair(out, incoming("FIRST PERSON", amount = Money.of("101.00", com.baraa.masroof.core.money.Currency.SAR))))
         assertFalse(TransactionMatcher.compatiblePair(out.copy(sourceOwnership = OwnershipStatus.UNKNOWN), incoming("FIRST PERSON")))
         assertFalse(TransactionMatcher.compatiblePair(out, incoming("FIRST PERSON").copy(destinationOwnership = OwnershipStatus.EXTERNAL)))
@@ -106,6 +105,34 @@ class SameHolderTransferMatcherTest {
             destination = AccountReference(Bank("D360"), "2002"))
         val named = incoming("FIRST PERSON", id = "in-named")
         assertEquals(listOf(TransferMatchPair(out, suffix)), TransactionMatcher.findMutuallyUniquePairs(listOf(out, suffix, named)))
+    }
+
+    /** The second bank's message came 14 minutes later (owner, 2026-12-26): the holder or the exact account still proves the pair. */
+    @Test
+    fun aLateSecondMessagePairsUpToHalfAnHourOnlyOnTheStrongestEvidence() {
+        val out = outgoing("FIRST PERS**")
+        val toAccount = outgoing(null, reference = null, destination = AccountReference(Bank.UNKNOWN, "2002"))
+        val d360 = AccountReference(Bank("D360"), "2002")
+        fun atAccount(minutes: Long) = incoming(null, localTime = T.plusMinutes(minutes), reference = null, bank = Bank("D360"), destination = d360)
+        for (minutes in listOf(14L, 30L)) {
+            val named = incoming("FIRST PERSON", localTime = T.plusMinutes(minutes))
+            assertEquals(listOf(TransferMatchPair(out, named)), TransactionMatcher.findMutuallyUniquePairs(listOf(out, named)))
+            assertTrue(TransactionMatcher.compatiblePair(toAccount, atAccount(minutes)))
+        }
+        assertFalse(TransactionMatcher.compatiblePair(toAccount, atAccount(31)))
+        // Money never arrives before it left, and a shared reference alone keeps the short window.
+        assertFalse(TransactionMatcher.compatiblePair(toAccount, atAccount(-14)))
+        assertFalse(TransactionMatcher.compatiblePair(outgoing(null, reference = "R1"),
+            incoming(null, reference = "R1", localTime = T.plusMinutes(14))))
+        // Inside one bank the short window stays, whatever the account says.
+        assertFalse(TransactionMatcher.compatiblePair(toAccount,
+            atAccount(14).let { it.copy(event = it.event.copy(bank = Bank.BANK_ALJAZIRA)) }))
+        // Two late messages that both fit prove nothing; one inside the short window wins over a late one.
+        val late = incoming("FIRST PERSON", id = "in-late", localTime = T.plusMinutes(14))
+        assertTrue(TransactionMatcher.findMutuallyUniquePairs(
+            listOf(out, late, incoming("FIRST PERSON", id = "in-later", localTime = T.plusMinutes(20)))).isEmpty())
+        val near = incoming("FIRST PERSON", id = "in-near", localTime = T.plusMinutes(2))
+        assertEquals(listOf(TransferMatchPair(out, near)), TransactionMatcher.findMutuallyUniquePairs(listOf(out, late, near)))
     }
 
     private fun outgoing(

@@ -249,6 +249,32 @@ class ScopedReconciliationTest {
         )
     }
 
+    /** The first message posted alone; the second bank's message 14 minutes later makes both one own transfer. */
+    @Test
+    fun lateSecondMessageOfAnOwnTransfer_healsThePostedOutsideTransfer() = runBlocking {
+        val wallet = AccountReference(Bank("BANK_STC"), "5555")
+        val source = AccountReference(Bank.BANK_ALJAZIRA, "3001")
+        confirmation.confirmAccountOwned(source)
+        confirmation.confirmAccountOwned(wallet)
+        val at = Instant.parse("2026-08-06T04:36:00Z")
+        val amount = Money.of("80.00", Currency.SAR)
+        persist("sms-out", event("pe-out", "sms-out", MessageFamily.TRANSFER_OUT, amount, source = source,
+            destination = AccountReference(Bank.UNKNOWN, "9999"), network = BankNetworkType.INTER_BANK, counterparty = "FIRST PERS**"), at)
+        reconciliation.reconcileAffectedRawSmsIds(listOf("sms-out"))
+        assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, ftDelegate.findByRawSmsId("sms-out")?.type)
+
+        persist("sms-in", event("pe-in", "sms-in", MessageFamily.TRANSFER_IN, amount, bank = wallet.bank,
+            destination = wallet, counterparty = "FIRST PERSON"), at.plus(Duration.ofMinutes(14)))
+        parsed.reset()
+        transactions.reset()
+        reconciliation.reconcileAffectedRawSmsIds(listOf("sms-in"))
+
+        val row = ftDelegate.listAll().single()
+        assertEquals(FinancialTransactionType.SELF_TRANSFER, row.type)
+        assertEquals(setOf("sms-in", "sms-out"), ftDelegate.listRawSmsIds(row.id).toSet())
+        assertNoGlobalScan()
+    }
+
     @Test
     fun competingLegInsideTwoMatcherWindows_staysUnpaired() = runBlocking {
         confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))

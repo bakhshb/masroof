@@ -308,7 +308,7 @@ class TransactionMatcherTest {
             destination = AccountReference(Bank.UNKNOWN, "6810"),
             network = null,
         )
-        val incoming = d360Incoming(localTime = defaultLocalTime.plusMinutes(30))
+        val incoming = d360Incoming(localTime = defaultLocalTime.plusMinutes(31))
 
         assertTrue(TransactionMatcher.findMutuallyUniquePairs(listOf(outgoing, incoming)).isEmpty())
     }
