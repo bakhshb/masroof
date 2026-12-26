@@ -65,6 +65,29 @@ class OwnedAccountsFlowSummaryTest {
     assertEquals(fleet.totalRemaining, fleet.accounts.map { it.summary.cashPosition().remaining }.reduce { acc, position -> acc.plus(position) })
   }
 
+  /** A top-up is his own money in both cases: a card has no account leg to cancel the wallet's incoming one. */
+  @Test
+  fun fleetRemaining_isShownInflowMinusShownOutflow_whetherACardOrAnAccountFundedTheWallet() {
+    val account = "account:bank_aljazira:3001"
+    val wallet = "account:bank_barq:4001"
+    for (source in listOf("card:bank_aljazira:7001", account)) {
+      val transactions = listOf(
+        tx("salary", FinancialTransactionType.EXTERNAL_TRANSFER_IN, "1000", dest = account),
+        tx("bill", FinancialTransactionType.BILL_PAYMENT, "200", source = account),
+        tx("top-up", FinancialTransactionType.SELF_TRANSFER, "300", source = source, dest = wallet),
+      )
+      val fleet = AccountsSummary(listOf(
+        OwnedAccountPeriodSummary(Bank.BANK_ALJAZIRA, "3001", summarizeAccount(account, transactions)),
+        OwnedAccountPeriodSummary(Bank("BANK_BARQ"), "4001", summarizeAccount(wallet, transactions)),
+      ))
+
+      assertEquals(Money.of("1000.00", Currency.SAR), fleet.totalInflow)
+      assertEquals(Money.of("200.00", Currency.SAR), fleet.totalOutflow)
+      assertEquals(SignedMoneyAmount.of(Money.of("800.00", Currency.SAR)), fleet.totalRemaining, source)
+      assertEquals(SignedMoneyAmount.of(Money.of("300.00", Currency.SAR)), fleet.accounts.last().summary.cashPosition().remaining)
+    }
+  }
+
   @Test
   fun totalIncome_doesNotCountTransferToAnotherOwnedAccount() {
     val account1 = "account:bank_aljazira:3001"

@@ -99,6 +99,12 @@ class OnboardingBanksJourneyTest {
             assertEquals(0, queries.get())
             compose.runOnIdle { permission = true; vm.onPermissionResult(true); settings.refreshSmsPermissionState() }
             compose.waitUntil(10_000) { vm.uiState.value.step == OnboardingStep.IMPORT_DATE }
+            // The words of a period choose it, and the row is the one radio TalkBack reads.
+            click(R.string.onboarding_date_last_30)
+            assertEquals(ImportDateOption.LAST_30_DAYS, vm.uiState.value.selectedDateOption)
+            compose.onNode(hasText(compose.ar(R.string.onboarding_date_last_30)) and
+                SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton))
+                .assertIsSelected().assertHasClickAction()
             compose.onNodeWithTag("import-from").performScrollTo().performClick()
             compose.onNodeWithTag("bank-import-date-picker").assertExists()
             compose.onNodeWithTag("sheet-cancel").performClick()

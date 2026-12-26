@@ -14,6 +14,7 @@ import com.baraa.masroof.domain.model.CardType
 import com.baraa.masroof.domain.model.Confidence
 import com.baraa.masroof.domain.model.MessageFamily
 import com.baraa.masroof.domain.model.MoneyDirection
+import com.baraa.masroof.domain.model.OwnershipStatus
 import com.baraa.masroof.domain.model.ParseStatus
 import com.baraa.masroof.domain.model.ParsedEvent
 import com.baraa.masroof.domain.model.RawSms
@@ -378,6 +379,90 @@ class DashboardSpendingTrendsTest {
         assertEquals(credit, figures(untyped, listOf(silent, creditMessage)))
         assertEquals(credit, figures(untyped.copy(cardType = CardType.CREDIT), listOf(silent)))
     }
+
+    @Test
+    fun aCardMarkedNotHisLeavesEveryExpenseTotalWithItsDetails_andComesBackWhenItIsHis() {
+        val account = FinancialContainerIdFactory.accountId(bank, "1111")
+        val card = FinancialContainerIdFactory.cardId(bank, "4321")
+        fun row(id: String, amount: String, type: FinancialTransactionType = FinancialTransactionType.EXPENSE, source: String? = null,
+            destination: String? = null) = transaction(id, amount, source).copy(type = type, destinationContainerId = destination,
+            linkedParsedEventIds = listOf("evt-$id"))
+        fun shop(row: FinancialTransaction) = row.copy(merchant = "Shop")
+        val refund = FinancialTransactionType.REFUND
+        val rows = listOf(
+            shop(row("his", "50", source = account)),
+            shop(row("other-bank", "7", source = FinancialContainerIdFactory.cardId(otherBank, "4321"))),
+            // Paying that card from an unnamed account is his money going out, not a charge on the card.
+            row("paid-to-card", "30", destination = card),
+            shop(row("purchase", "100", source = card)),
+            shop(row("second", "40", source = card)),
+            shop(row("card-refund", "10", refund, destination = card)),
+            row("fee", "5", FinancialTransactionType.FEE),
+            row("withdrawal", "20", FinancialTransactionType.CASH_WITHDRAWAL),
+            // A credit charge is the card's debt even when its message also names his account.
+            row("names-account", "15", source = account),
+        )
+        val records = rows.mapNotNull { tx ->
+            val record = debitRecord("evt-${tx.id}", when (tx.id) {
+                "paid-to-card" -> MessageFamily.CARD_PAYMENT
+                "withdrawal" -> MessageFamily.WITHDRAWAL
+                "fee" -> MessageFamily.FEE
+                else -> MessageFamily.PURCHASE
+            })
+            record.takeUnless { tx.id == "his" || tx.id == "other-bank" }?.copy(
+                event = record.event.copy(cardRef = CardReference(bank, "4321"),
+                    sourceAccountRef = AccountReference(bank, "1111").takeIf { tx.id == "names-account" }),
+                details = ParsedEventDetails(cardSmsChannel = CardSmsChannel.CREDIT))
+        }
+
+        /** Total, purchases, the merchant's total, and the rows behind each. */
+        fun figures(ownership: OwnershipStatus): List<Any?> {
+            val registry = listOf(CardRegistryEntry.forTest(bank, "4321", ownership = ownership, cardType = CardType.CREDIT))
+            val accounts = listOf(AccountRegistryEntry.forTest(bank, "1111"))
+            val input = context(accounts, rows).copy(evidence = DashboardEvidence(records, emptyMap()), cardRegistry = registry,
+                debitCardScope = DebitCardScopeFactory.fromRegistry(registry, records, accounts))
+            val result = DashboardSpendingTrendsBuilder.build(input, AccountsDashboardProjection.build(input), noCards(rows, records))
+            assertPartitions(result)
+            val analysis = AnalysisDashboardProjection.build(input)
+            assertEquals(rows.size, analysis.summary.transactionCount)
+            val merchant = analysis.merchantSpending.merchants.single()
+            return listOf(result.overall.totalSpending.amount.toPlainString(), result.overall.transactionIdsByDate[date],
+                result.purchases.totalSpending.amount.toPlainString(), result.purchaseScopeTransactionIds,
+                merchant.totalSpent.amount.toPlainString(), merchant.transactionIds)
+        }
+        val everything = listOf("257.00", rows.map { it.id }.toSet(), "20.00", setOf("withdrawal"),
+            "187.00", setOf("his", "other-bank", "purchase", "second", "card-refund"))
+        assertEquals(everything, figures(OwnershipStatus.OWNED))
+        assertEquals(everything, figures(OwnershipStatus.UNKNOWN))
+        assertEquals(listOf("87.00", setOf("his", "other-bank", "paid-to-card"), "0.00", emptySet<String>(),
+            "57.00", setOf("his", "other-bank")), figures(OwnershipStatus.EXTERNAL))
+    }
+
+    @Test
+    fun aDebitCardMarkedNotHisStaysCountedOnlyWhenItSpendsFromHisAccount() {
+        val account = FinancialContainerIdFactory.accountId(bank, "1111")
+        val accounts = listOf(AccountRegistryEntry.forTest(bank, "1111"))
+        val onCard = transaction("on-card", "100", FinancialContainerIdFactory.cardId(bank, "2210"))
+        val onAccount = transaction("on-account", "40", account).copy(linkedParsedEventIds = listOf("evt"))
+        val card = CardRegistryEntry.forTest(bank, "2210", ownership = OwnershipStatus.EXTERNAL, cardType = CardType.DEBIT)
+        val linked = card.copy(linkedAccountBankId = bank.id, linkedAccountMaskedNumber = "1111")
+        val message = debitRecord("evt", MessageFamily.PURCHASE)
+        val namesAccount = message.copy(event = message.event.copy(sourceAccountRef = AccountReference(bank, "1111")))
+
+        fun counted(card: CardRegistryEntry, accounts: List<AccountRegistryEntry>): Set<String> {
+            val rows = listOf(onCard, onAccount)
+            val input = context(accounts, rows).copy(evidence = DashboardEvidence(listOf(namesAccount), emptyMap()),
+                debitCardScope = DebitCardScopeFactory.fromRegistry(listOf(card), listOf(namesAccount), accounts))
+            return DashboardSpendingTrendsBuilder.build(input, AccountsDashboardProjection.build(input), noCards(rows, listOf(namesAccount)))
+                .overall.transactionIdsByDate[date].orEmpty()
+        }
+        assertEquals(setOf("on-card", "on-account"), counted(linked, accounts))
+        assertEquals(setOf("on-account"), counted(linked.copy(linkedAccountMaskedNumber = "9999"), accounts))
+        assertEquals(emptySet<String>(), counted(card, emptyList()))
+    }
+
+    private fun noCards(rows: List<FinancialTransaction>, records: List<ParsedEventRecord>) = CardsDashboardSection(
+        CreditFacilitiesOverview(emptyList(), emptyList(), Currency.SAR), CardTransactionInvolvementResolver.buildIndex(rows, records), emptyMap())
 
     private fun mada(last4: String) = DebitCardOverview(bank, last4, "Mada", "Account", "1111", null,
         SignedMoneyAmount.zero(Currency.SAR), null)
