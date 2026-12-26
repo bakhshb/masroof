@@ -22,6 +22,16 @@ class PatternCatalogTest {
         assertFalse(patterns.getValue("barq.notice").canApprove)
     }
 
+    @Test fun aBankTheCatalogDoesNotReadIsNamedFromTheTransferAliases() {
+        val names = bundledPatterns("BANK_ALINMA").toCatalog().bankNames
+        assertEquals("مصرف الإنماء", names["BANK_ALINMA"]) // its own display name, not its first alias
+        assertEquals("بنك دال ثلاثمائة وستون", names["BANK_D360"])
+        assertEquals("بنك الرياض", names["BANK_RIYAD"])
+        assertEquals("البنك العربي الوطني", names["BANK_ANB"]) // the English alias comes first
+        assertEquals("الراجحي", names["BANK_ALRAJHI"])
+        assertNull(names["BANK_TEST"])
+    }
+
     @Test fun displayChoicesKeepRevisionsAndApprovalSeparateFromMatching() {
         val body = "Transfer:10SAR From:123 To:456"
         val pattern = SavedMessagePattern.fromChoices("transfer", "BANK_TEST", "TEST", "TRANSFER_OUT", body,

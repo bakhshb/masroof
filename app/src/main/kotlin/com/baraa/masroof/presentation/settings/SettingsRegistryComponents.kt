@@ -142,7 +142,6 @@ fun settingsBankLabel(bank: Bank): String =
 /** Gives [content] the catalog's display names, so it never shows raw bank ids. */
 @Composable
 internal fun ProvideSettingsBankNames(catalog: com.baraa.masroof.application.patterns.PatternCatalog?, content: @Composable () -> Unit) =
-    androidx.compose.runtime.CompositionLocalProvider(LocalSettingsBankNames provides
-        catalog?.banks.orEmpty().mapNotNull { bank -> bank.displayName?.let { bank.bankId to it } }.toMap(), content = content)
+    androidx.compose.runtime.CompositionLocalProvider(LocalSettingsBankNames provides catalog?.bankNames.orEmpty(), content = content)
 
 internal val LocalSettingsBankNames = androidx.compose.runtime.staticCompositionLocalOf<Map<String, String>> { emptyMap() }

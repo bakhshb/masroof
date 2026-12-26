@@ -8,7 +8,9 @@ import com.baraa.masroof.engine.bank.patterns.StaticText
 import com.baraa.masroof.core.money.Currency
 
 /** Display values only. Approval and posting are rechecked against durable definitions. */
-data class PatternCatalog(val generation: Long, val banks: List<PatternBankView>)
+data class PatternCatalog(val generation: Long, val banks: List<PatternBankView>,
+    /** A name for every bank the patterns know, by id: read banks, and banks only transfer messages name. */
+    val bankNames: Map<String, String> = emptyMap())
 data class PatternBankView(val bankId: String, val displayName: String?, val senders: List<String>,
     val currentPatterns: List<PatternDefinitionView>) {
     /** Same rule as detection, so a message routed to this bank can be taught for it under its configured sender. */
@@ -66,4 +68,11 @@ internal fun MessagePatternConfiguration.toCatalog() = PatternCatalog(generation
             fieldLabels = pattern.roleProfile?.rules?.single()?.labels.orEmpty()
                 .filterValues { it.isNotEmpty() }.mapKeys { (field, _) -> field.name.lowercase(java.util.Locale.ROOT) })
     })
-})
+}, bankNames())
+
+/** A read bank's own name, else its first alias with Arabic letters in the transfer patterns, else its first alias. */
+private fun MessagePatternConfiguration.bankNames(): Map<String, String> = banks.asSequence()
+    .flatMap { it.currentPatterns }.flatMap { it.roleProfile?.network?.bankAliases.orEmpty().entries }
+    .groupBy({ it.key }, { it.value }).mapValues { (_, aliases) ->
+        aliases.flatten().let { all -> all.firstOrNull { alias -> alias.any { it in '\u0600'..'\u06FF' } } ?: all.first() }
+    } + banks.mapNotNull { bank -> bank.displayName?.let { bank.bankId to it } }
