@@ -1,6 +1,8 @@
 package com.baraa.masroof.application.review
 
+import com.baraa.masroof.application.transaction.AutomaticWrite
 import com.baraa.masroof.application.transaction.LedgerInputLoader
+import com.baraa.masroof.application.transaction.accepts
 import com.baraa.masroof.domain.model.AccountReference
 import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.domain.model.FinancialTransactionType
@@ -13,13 +15,14 @@ import com.baraa.masroof.ledger.LedgerProjector
 class CounterpartyAccountWorkflow(
     private val transactions: FinancialTransactionRepository,
     private val ledgerInputs: LedgerInputLoader,
+    private val automaticWrite: AutomaticWrite,
     private val confirmation: OwnershipConfirmationService,
     private val reconcile: suspend (suspend () -> ReviewWorkflowService.OwnershipChange) -> Unit,
 ) {
     /**
      * The other account of a stored external transfer, when marking it the user's own would change that transfer: a
      * known bank and last four digits, not yet his, whose answer decides the row ([LedgerProjector.decidingAccount]),
-     * and the ledger can post the message again with it marked his. Null otherwise.
+     * and the ledger can post the message again with it marked his, which its write guard accepts. Null otherwise.
      */
     suspend fun candidate(transactionId: String): AccountReference? {
         val rawSmsId = transactions.listRawSmsIds(transactionId).singleOrNull() ?: return null
@@ -32,8 +35,8 @@ class CounterpartyAccountWorkflow(
         if (other.bank == Bank.UNKNOWN || other.maskedNumber?.takeLast(4)?.matches(LAST_FOUR) != true) return null
         if (registry.account(other) == OwnershipStatus.OWNED) return null
         val marked = inputs.copy(registry = registry.copy(accounts = registry.accounts + (other to OwnershipStatus.OWNED)))
-        val row = marked.project().rows.firstOrNull { rawSmsId in it.rawSmsIds }
-        return other.takeIf { row?.transaction?.type == FinancialTransactionType.SELF_TRANSFER }
+        val row = marked.project().rows.firstOrNull { rawSmsId in it.rawSmsIds } ?: return null
+        return other.takeIf { row.transaction.type == FinancialTransactionType.SELF_TRANSFER && automaticWrite.accepts(listOf(row), inputs.records) }
     }
 
     /**

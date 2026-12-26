@@ -84,7 +84,10 @@ class PatternProcessingMilestoneTest {
             val bank = Bank("BANK_STC")
             val invalid = CardConfiguration(CardNetwork.MADA, CardType.DEBIT,
                 linkedAccount = AccountReference(bank, "9999"))
-            assertTrue(runCatching { c.dashboard.settingsRegistryWorkflow.addCard(bank.id, "8219", null, invalid) }.isFailure)
+            assertTrue(runCatching { c.review.reviewWorkflowService.reconcileOwnershipChange {
+                com.baraa.masroof.application.review.ReviewWorkflowService.OwnershipChange.Card(
+                    c.dashboard.settingsRegistryWorkflow.addCard(bank.id, "8219", null, invalid))
+            } }.isFailure)
             assertNull(c.storage.cardRegistryRepository.get(CardReference(bank, "8219")))
             val account = c.dashboard.settingsRegistryWorkflow.addAccount(bank.id, "٣٠٠١", "My account")
             c.dashboard.settingsRegistryWorkflow.addCard(bank.id, "8219", "My card", invalid.copy(linkedAccount = account))

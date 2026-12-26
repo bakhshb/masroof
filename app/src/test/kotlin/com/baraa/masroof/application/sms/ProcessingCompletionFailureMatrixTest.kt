@@ -484,10 +484,51 @@ class ProcessingCompletionFailureMatrixTest {
         assertEquals("a finished pass clears what it added", emptyList<String>(), owed())
         assertEquals(1, schedules.get())
 
-        // A row that waited before the change belongs to the pass that recorded it.
+        // A row that waited before the change stays for the recovery pass.
         harness.processingRetryRepo.markRequired(raw.id, Instant.parse("2026-08-15T12:00:00Z"), ProcessingRetryMode.LIVE)
         assertTrue(confirm().isSuccess)
-        assertEquals(listOf(raw.id), harness.processingRetryRepo.listRetryableRawSmsIds(ProcessingRetryMode.LIVE))
+        assertEquals(listOf(raw.id), owed())
+        assertEquals(2, schedules.get())
+    }
+
+    /** A pass clears only the marks it started with, so a change saved while it runs keeps its own. */
+    @Test
+    fun anOlderPass_keepsTheRetryOfANewerOwnershipChange() = runBlocking {
+        val raw = LiveSmsProcessingHarness.liveSms(at = "2026-08-15T10:00:00Z")
+        val captured = harness.capture.capture(raw) as BankSmsCaptureResult.Captured
+        assertTrue(harness.processStored().parseAndStore(captured.rawSms, captured.route) is SmsIngestionResult.Parsed)
+        val cards = RoomCardRegistryRepository.from(harness.db)
+        val confirmation = OwnershipConfirmationService(RoomAccountRegistryRepository.from(harness.db), cards, NoOpLoanRegistryRepository)
+        val card = CardReference(Bank.BANK_ALJAZIRA, "7271")
+        val schedules = AtomicInteger(0)
+        val change = com.baraa.masroof.application.review.ReviewWorkflowService.OwnershipChange.Card(card)
+        suspend fun owed() = harness.processingRetryRepo.listRetryableRawSmsIds(ProcessingRetryMode.HISTORICAL_BATCH)
+        // Saved, then stopped before its pass.
+        suspend fun newerChangeThatStops() {
+            val stopped = runCatching {
+                reviewWorkflow(confirmation, schedules, onReconcileRead = { throw kotlinx.coroutines.CancellationException("killed") })
+                    .reconcileOwnershipChange { confirmation.confirmCardOwned(card); change }
+            }
+            assertTrue(stopped.isFailure)
+        }
+
+        harness.processingRetryRepo.clear(listOf(raw.id))
+        var newer = true
+        reviewWorkflow(confirmation, schedules, onReconcileRead = { if (newer) { newer = false; newerChangeThatStops() } })
+            .reconcileOwnershipChange { confirmation.markCardExternal(card); change }
+        assertEquals("the older change's pass", listOf(raw.id), owed())
+
+        var during = true
+        val parsed = object : com.baraa.masroof.parsing.repository.ParsedEventRepository by harness.parsedRepo {
+            override suspend fun listByRawSmsIds(rawSmsIds: Collection<String>) = harness.parsedRepo.listByRawSmsIds(rawSmsIds)
+                .also { if (during) { during = false; newerChangeThatStops() } }
+        }
+        // It ends as incomplete, so its worker runs it again for the newer change.
+        assertTrue(runCatching { harness.derivedRecovery(parsedEvents = parsed).recoverPending() }.isFailure)
+        assertEquals("the recovery pass", listOf(raw.id), owed())
+        harness.derivedRecovery().recoverPending()
+        assertEquals(emptyList<String>(), owed())
+        assertTrue(harness.ftRepo.isRawSmsLinked(raw.id))
     }
 
     private fun worker(

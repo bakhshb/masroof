@@ -132,6 +132,40 @@ class OwnAccountAtUnreadBankJourneyTest {
         }
     }
 
+    /** The writer refuses a row whose pattern is off, so marking the account could not move it. */
+    @Test fun aTransferWhosePatternIsSwitchedOffOffersNothing() = runBlocking {
+        withAppContainer(uniqueStorageContext("unread-bank-pattern-off")) { c ->
+            c.review.onboardingOwnershipWorkflow.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+            ingest(c, "out", outgoing("64.00", "2026-10-06 09:00"), "2026-10-06T06:00:10Z")
+            assertEquals(unread, candidate(c, "out"))
+            val reasons = c.storage.parsedEventRepository.findByRawSmsId("out")!!.event.confidence.reasons
+            val patternId = com.baraa.masroof.parsing.model.PatternInterpretationStamp.decode(reasons)!!.patternId
+            val patterns = c.patterns.messagePatternsWorkflow
+
+            patterns.setEnabled(patterns.load().generation, "BANK_ALJAZIRA", patternId, false)
+            assertNull(candidate(c, "out"))
+            assertEquals("offering it changed nothing", listOf(FinancialTransactionType.EXTERNAL_TRANSFER_OUT), types(c, "out"))
+
+            patterns.setEnabled(patterns.load().generation, "BANK_ALJAZIRA", patternId, true)
+            assertEquals(unread, candidate(c, "out"))
+        }
+    }
+
+    /** The pattern approval page confirms an account too, and its stored transfers move as from Settings. */
+    @Test fun confirmingAnAccountForAPatternMovesItsStoredTransfers() = runBlocking {
+        withAppContainer(uniqueStorageContext("pattern-account")) { c ->
+            c.review.onboardingOwnershipWorkflow.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+            ingest(c, "out", outgoing("70.00", "2026-10-09 09:00", account = "3002", bank = "بنك الجزيرة"), "2026-10-09T06:00:10Z")
+            assertEquals(listOf(FinancialTransactionType.EXTERNAL_TRANSFER_OUT), types(c, "out"))
+
+            val account = c.patterns.messagePatternsWorkflow.confirmPatternAccount("BANK_ALJAZIRA", "3002")
+
+            assertEquals("3002", account.last4)
+            assertEquals(listOf(FinancialTransactionType.SELF_TRANSFER), types(c, "out"))
+            assertEquals(emptyList<String>(), c.storage.processingRetryRepository.listRetryableRawSmsIds())
+        }
+    }
+
     private suspend fun transactionId(c: AppContainer, id: String) =
         c.storage.financialTransactionRepository.findByRawSmsId(id)!!.id
 

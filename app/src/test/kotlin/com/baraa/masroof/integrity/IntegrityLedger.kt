@@ -201,12 +201,12 @@ internal class IntegrityLedger(val world: DashboardLedgerWorld) {
     }
 
     private val retryWrites = object : ProcessingRetryRepository by retries {
-        override suspend fun clear(rawSmsIds: List<String>) {
+        override suspend fun clear(marks: Map<String, Instant>) {
             if (faults.clearBeforeFailures > 0) {
                 faults.clearBeforeFailures -= 1
                 throw IOException("before clearing recovery state")
             }
-            retries.clear(rawSmsIds)
+            retries.clear(marks)
         }
     }
 

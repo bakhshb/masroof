@@ -2,6 +2,7 @@ package com.baraa.masroof.data.repository
 
 import com.baraa.masroof.data.room.DatabaseAccessGate
 import com.baraa.masroof.data.room.dao.ProcessingRetryDao
+import com.baraa.masroof.data.room.dao.RoomBatch
 import com.baraa.masroof.data.room.entity.ProcessingRetryEntity
 import com.baraa.masroof.domain.model.ProcessingRetryMode
 import com.baraa.masroof.domain.repository.ProcessingRetryRepository
@@ -31,6 +32,15 @@ class RoomProcessingRetryRepository(
             1 -> dao.delete(rawSmsIds.single())
             else -> dao.deleteAllAtomic(rawSmsIds)
         }
+    }
+
+    override suspend fun marks(rawSmsIds: List<String>): Map<String, Instant> = accessGate.withAccess {
+        rawSmsIds.distinct().chunked(RoomBatch.MAX_BIND_ARGS).flatMap { dao.listByRawSmsIds(it) }
+            .associate { it.rawSmsId to Instant.ofEpochMilli(it.createdAtEpochMillis) }
+    }
+
+    override suspend fun clear(marks: Map<String, Instant>): Unit = accessGate.withAccess<Unit> {
+        if (marks.isNotEmpty()) dao.deleteMarksAtomic(marks.mapValues { it.value.toEpochMilli() })
     }
 
     override suspend fun listRetryableRawSmsIds(): List<String> = accessGate.withAccess {

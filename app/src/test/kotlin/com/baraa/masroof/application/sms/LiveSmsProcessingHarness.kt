@@ -325,9 +325,12 @@ internal class LiveSmsProcessingHarness(context: Context) : AutoCloseable {
     }
 
     /** One batch derived pass over historical retry rows. Does not reparse SMS text. */
-    fun derivedRecovery(reconciliationFails: Boolean = false): HistoricalDerivedRecovery {
+    fun derivedRecovery(
+        reconciliationFails: Boolean = false,
+        parsedEvents: com.baraa.masroof.parsing.repository.ParsedEventRepository = parsedRepo,
+    ): HistoricalDerivedRecovery {
         return HistoricalDerivedRecovery(
-            parsedEventRepository = parsedRepo,
+            parsedEventRepository = parsedEvents,
             processingRetryRepository = processingRetryRepo,
             reconciliation = batchReconciliation(reconciliationFails),
             reviewQueueUpdater = ReviewQueueUpdater(reviewRepo, ftRepo, clock),

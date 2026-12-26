@@ -8,6 +8,8 @@ import com.baraa.masroof.domain.repository.ProcessingRetryRepository
 import com.baraa.masroof.domain.repository.ReviewRepository
 import com.baraa.masroof.domain.repository.UserDecisionRepository
 import com.baraa.masroof.sms.time.InstantClock
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 
 /**
  * Records a pass that did not finish in `processing_retry`, the raw SMS ids still to project.
@@ -57,13 +59,16 @@ class ProcessingRecovery(
     }
 
     /**
-     * The `HISTORICAL_BATCH` rows alone, for a write transaction whose own caller runs the pass. Returns the ids it
-     * added, the ones that caller may [clear]: an id that already waits belongs to the pass that recorded it.
+     * The `HISTORICAL_BATCH` rows alone, for a write transaction whose own caller runs the pass. Every row gets a
+     * time no earlier mark had, so a pass already running does not [clear] it. Returns the marks of the ids that did
+     * not wait before: that caller clears them; an id that did wait is left to the recovery pass.
      */
-    suspend fun markPending(rawSmsIds: List<String>): List<String> {
-        val added = rawSmsIds.distinct() - processingRetryRepository.listRetryableRawSmsIds().toSet()
-        processingRetryRepository.markRequired(added, clock.now(), ProcessingRetryMode.HISTORICAL_BATCH)
-        return added
+    suspend fun markPending(rawSmsIds: List<String>): Map<String, Instant> {
+        val waiting = processingRetryRepository.marks(rawSmsIds)
+        val now = clock.now().truncatedTo(ChronoUnit.MILLIS)
+        val markedAt = waiting.values.maxOrNull()?.plusMillis(1)?.coerceAtLeast(now) ?: now
+        processingRetryRepository.markRequired(rawSmsIds, markedAt, ProcessingRetryMode.HISTORICAL_BATCH)
+        return (rawSmsIds - waiting.keys).associateWith { markedAt }
     }
 
     /**
@@ -78,6 +83,13 @@ class ProcessingRecovery(
         }
     }
 
+    /** The marks a pass over [rawSmsIds] starts with, to [clear] when it ends. */
+    suspend fun marks(rawSmsIds: List<String>): Map<String, Instant> = processingRetryRepository.marks(rawSmsIds)
+
+    /** Ends a finished pass: a row marked again while it ran stays for the newer change. */
+    suspend fun clear(marks: Map<String, Instant>) = processingRetryRepository.clear(marks)
+
+    /** Drops the rows of messages that no pass has to project any more. */
     suspend fun clear(rawSmsIds: List<String>) {
         processingRetryRepository.clear(rawSmsIds)
     }

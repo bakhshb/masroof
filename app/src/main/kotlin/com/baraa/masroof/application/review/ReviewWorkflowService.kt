@@ -111,6 +111,7 @@ class ReviewWorkflowService(
     suspend fun reconcileOwnershipChange(write: suspend () -> OwnershipChange): Unit = withContext(ioDispatcher) {
         var rawSmsIds = emptyList<String>()
         var pending = emptyList<String>()
+        var marks = emptyMap<String, Instant>()
         inTransaction {
             rawSmsIds = when (val change = write()) {
                 is OwnershipChange.Account ->
@@ -121,13 +122,15 @@ class ReviewWorkflowService(
                     parsedEventRepository.listRawSmsIdsReferencingLoan(change.loan)
             }
             val decisions = userDecisionRepository.effectiveFor(rawSmsIds)
-            pending = processingRecovery.markPending(rawSmsIds.filterNot { decisions.getValue(it).isNonFinancial })
+            pending = rawSmsIds.filterNot { decisions.getValue(it).isNonFinancial }
+            marks = processingRecovery.markPending(pending)
         }
         var finished = false
         val incomplete = try {
             reconcileAffectedAndUpdateReviews(rawSmsIds)
-                .also { if (it == null) processingRecovery.clear(pending) }
-                .also { finished = true }
+                .also { if (it == null) processingRecovery.clear(marks) }
+                // A message that already waited for another pass stays for recovery.
+                .also { finished = it != null || marks.size == pending.size }
         } finally {
             if (!finished) processingRecovery.scheduleBatchRecovery()
         }

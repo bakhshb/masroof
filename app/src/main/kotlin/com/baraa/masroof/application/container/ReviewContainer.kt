@@ -151,6 +151,7 @@ class ReviewContainer(
         CounterpartyAccountWorkflow(
             transactions = storage.financialTransactionRepository,
             ledgerInputs = ledgerInputLoader,
+            automaticWrite = { expected, write -> automaticInterpretationWriteGuard.write(expected, write) },
             confirmation = ownershipConfirmationService,
             reconcile = reviewWorkflowService::reconcileOwnershipChange,
         )

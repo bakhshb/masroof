@@ -1,5 +1,7 @@
 package com.baraa.masroof.application.patterns
 
+import com.baraa.masroof.application.review.ReviewWorkflowService
+import com.baraa.masroof.application.transaction.ReconciliationIncompleteException
 import com.baraa.masroof.bank.InterpretationDraftMapper
 import com.baraa.masroof.core.money.Money
 import com.baraa.masroof.data.patterns.MessagePatternStore
@@ -31,7 +33,8 @@ class PatternFinancialPreview internal constructor(internal val generation: Long
 /** Explicit approval writes configuration only. Account identity and ownership stay in the existing registry. */
 class PatternApprovalWorkflow(private val store: MessagePatternStore, private val gate: DatabaseAccessGate,
     private val accounts: AccountRegistryRepository, private val ownership: OwnershipConfirmationService,
-    private val cards: CardRegistryRepository) {
+    private val cards: CardRegistryRepository,
+    private val reconcileOwnershipChange: suspend (suspend () -> ReviewWorkflowService.OwnershipChange) -> Unit) {
 
     suspend fun accounts(bankId: String): List<PatternAccountOption> = withContext(Dispatchers.IO) {
         gate.withAccess { ownedAccounts(bankId).map { PatternAccountOption(it.id, it.displayName, it.maskedNumber) } }
@@ -48,10 +51,18 @@ class PatternApprovalWorkflow(private val store: MessagePatternStore, private va
     }
 
     suspend fun confirmAccount(bankId: String, last4: String): PatternAccountOption = withContext(Dispatchers.IO) {
+        val canonical = com.baraa.masroof.application.settings.canonicalLast4(last4)
+        gate.withAccess { require(store.load().banks.any { it.bankId == bankId }) }
+        val reference = AccountReference(Bank(bankId), canonical)
+        try {
+            reconcileOwnershipChange {
+                ownership.confirmAccountOwned(reference)
+                ReviewWorkflowService.OwnershipChange.Account(reference)
+            }
+        } catch (_: ReconciliationIncompleteException) {
+            // The account is his and its messages wait for recovery; neither stops the approval.
+        }
         gate.withAccess {
-            require(store.load().banks.any { it.bankId == bankId })
-            val canonical = com.baraa.masroof.application.settings.canonicalLast4(last4)
-            ownership.confirmAccountOwned(AccountReference(Bank(bankId), canonical))
             val account = ownedAccounts(bankId).single { it.maskedNumber == canonical }
             PatternAccountOption(account.id, account.displayName, account.maskedNumber)
         }
