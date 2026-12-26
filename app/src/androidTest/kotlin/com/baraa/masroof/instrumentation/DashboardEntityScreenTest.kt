@@ -40,6 +40,39 @@ class DashboardEntityScreenTest {
     @get:Rule val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     @Test
+    fun callingATransfersOtherAccountHis_isOfferedOnlyWithOne_andAsksFirst() {
+        val bank = Bank("BANK_D360")
+        val offered = mutableStateOf(false)
+        val name = "بنك تجريبي"
+        var confirmed = 0
+        val type = com.baraa.masroof.domain.model.FinancialTransactionType.EXTERNAL_TRANSFER_OUT
+        val amount = Money.of("64.00", Currency.SAR)
+        val transfer = TransactionPreviewUi("t", null, amount, LocalDate.of(2026, 10, 6), "", "", type, type,
+            TransactionDirectionUi.OUTWARD, null, searchText = "")
+        compose.setContent {
+            val localized = AppLocaleContext.wrap(LocalContext.current, "ar")
+            CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides localized.resources.configuration,
+                com.baraa.masroof.presentation.settings.LocalSettingsBankNames provides mapOf(bank.id to name)) {
+                MasroofTheme(darkTheme = false) {
+                    TransactionDetailScreen(transfer, emptyList(), false, false, false, false, onBack = {}, onReclassify = {}, onIgnore = {},
+                        ownAccountCandidate = com.baraa.masroof.domain.model.AccountReference(bank, "5001").takeIf { offered.value },
+                        onConfirmOwnAccount = { confirmed++ })
+                }
+            }
+        }
+        compose.onNodeWithText(ar(R.string.transaction_detail_own_account)).assertDoesNotExist()
+        compose.runOnIdle { offered.value = true }
+        compose.onNodeWithText(ar(R.string.transaction_detail_own_account)).performScrollTo().performClick()
+        compose.onNodeWithText(name, substring = true).assertIsDisplayed()
+        compose.onNodeWithText("5001", substring = true).assertIsDisplayed()
+        compose.onNodeWithText(bank.id, substring = true).assertDoesNotExist()
+        capture("own-account-confirm")
+        compose.runOnIdle { assertTrue("nothing is saved before the answer", confirmed == 0) }
+        compose.onNodeWithText(ar(R.string.transaction_detail_own_account_confirm_action)).performClick()
+        compose.runOnIdle { assertTrue(confirmed == 1) }
+    }
+
+    @Test
     fun creditSummaryAndDetail_matchBothThemes_andChartChangesSelectedDay() {
         val dark = mutableStateOf(false)
         val selected = mutableStateOf<CreditCardDashboardRow?>(null)

@@ -209,7 +209,8 @@ private fun MasroofContent(
 
     // While a write for the open transaction runs, the detail stays open; a pending alert waits until it closes.
     fun closeTransactionDetailUnlessBusy() {
-        if (!dashboardState.reclassifying && !dashboardState.ignoring && !dashboardState.markingCommitment) {
+        if (!dashboardState.reclassifying && !dashboardState.ignoring && !dashboardState.markingCommitment &&
+            !dashboardState.savingOwnAccount) {
             dashboardViewModel.closeTransactionDetail()
         }
     }
@@ -273,6 +274,8 @@ private fun MasroofContent(
         val labAnalysisVisible by AnalyticsNavigation.analysisVisible.collectAsState()
         val labOverlayDetail = top.destination == HomeDestination.Dashboard && labAnalysisVisible && detailOnTop
         LaunchedEffect(labOverlayDetail) { AnalyticsNavigation.setCovered(labOverlayDetail) }
+        // Bank display names come from the pattern catalog, so home screens and the detail never show raw ids (BANK_STC).
+        LaunchedEffect(Unit) { settingsViewModel.loadBankCatalog() }
         if (detailOnTop && top.destination != HomeDestination.AllTransactions && !labOverlayDetail) {
             if (showTransactionDetail(
                     dashboardState = dashboardState,
@@ -280,14 +283,14 @@ private fun MasroofContent(
                     onReclassify = dashboardViewModel::reclassifySelectedTransaction,
                     onIgnore = dashboardViewModel::ignoreSelectedTransaction,
                     onMarkAsCommitment = dashboardViewModel::markSelectedTransactionAsCommitment,
+                    onConfirmOwnAccount = dashboardViewModel::confirmSelectedTransactionAccountOwned,
+                    bankCatalog = settingsState.bankCatalog,
                 )
             ) {
                 return
             }
         }
 
-        // Bank display names come from the pattern catalog, so home screens never show raw ids (BANK_STC).
-        LaunchedEffect(Unit) { settingsViewModel.loadBankCatalog() }
         com.baraa.masroof.presentation.settings.ProvideSettingsBankNames(settingsState.bankCatalog) {
         destinationStateHolder.SaveableStateProvider(top.id) {
         when (top.destination) {
@@ -322,7 +325,8 @@ private fun MasroofContent(
                     BackHandler(onBack = closeTransactionDetail)
                     showTransactionDetail(dashboardState, closeTransactionDetail,
                         dashboardViewModel::reclassifySelectedTransaction, dashboardViewModel::ignoreSelectedTransaction,
-                        dashboardViewModel::markSelectedTransactionAsCommitment, overlayOnList = true)
+                        dashboardViewModel::markSelectedTransactionAsCommitment,
+                        dashboardViewModel::confirmSelectedTransactionAccountOwned, settingsState.bankCatalog, overlayOnList = true)
                 }
             }
             HomeDestination.AccountsSummary -> AccountsSummaryRoute(
@@ -411,6 +415,8 @@ private fun MasroofContent(
                         onReclassify = dashboardViewModel::reclassifySelectedTransaction,
                         onIgnore = dashboardViewModel::ignoreSelectedTransaction,
                         onMarkAsCommitment = dashboardViewModel::markSelectedTransactionAsCommitment,
+                        onConfirmOwnAccount = dashboardViewModel::confirmSelectedTransactionAccountOwned,
+                        bankCatalog = settingsState.bankCatalog,
                         overlayOnList = true,
                     )
                 }
@@ -466,6 +472,8 @@ private fun showTransactionDetail(
     onReclassify: (FinancialTransactionType) -> Unit,
     onIgnore: () -> Unit,
     onMarkAsCommitment: () -> Unit,
+    onConfirmOwnAccount: () -> Unit,
+    bankCatalog: com.baraa.masroof.application.patterns.PatternCatalog?,
     overlayOnList: Boolean = false,
 ): Boolean {
     val selectedId = dashboardState.selectedTransactionId ?: return false
@@ -474,6 +482,7 @@ private fun showTransactionDetail(
         ?: dashboardState.labSelectedTransaction
     if (selected != null) {
         val detailContent: @Composable () -> Unit = {
+            com.baraa.masroof.presentation.settings.ProvideSettingsBankNames(bankCatalog) {
             TransactionDetailScreen(
                 transaction = selected,
                 smsEvidence = dashboardState.selectedTransactionSms,
@@ -492,7 +501,13 @@ private fun showTransactionDetail(
                 onIgnore = onIgnore,
                 onMarkAsCommitment = onMarkAsCommitment,
                 ownedCards = dashboardState.ownedCards,
+                ownAccountCandidate = dashboardState.ownAccountCandidate,
+                savingOwnAccount = dashboardState.savingOwnAccount,
+                ownAccountFailed = dashboardState.ownAccountFailed,
+                ownAccountSaved = dashboardState.ownAccountSaved,
+                onConfirmOwnAccount = onConfirmOwnAccount,
             )
+            }
         }
         if (overlayOnList) {
             MasroofScreenBackground(modifier = Modifier.fillMaxSize(), content = detailContent)

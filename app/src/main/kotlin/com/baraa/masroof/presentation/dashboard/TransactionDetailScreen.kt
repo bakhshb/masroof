@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.baraa.masroof.R
 import com.baraa.masroof.application.commitment.CommitmentFromTransactionService
+import com.baraa.masroof.domain.model.AccountReference
 import com.baraa.masroof.domain.model.FinancialTransactionType
 import com.baraa.masroof.presentation.common.IconLabelRow
 import com.baraa.masroof.presentation.common.IconTextButtonOutlined
@@ -43,6 +44,7 @@ import com.baraa.masroof.presentation.common.ShareActionIcon
 import com.baraa.masroof.presentation.locale.formatLocalizedMoney
 import com.baraa.masroof.presentation.locale.formatLocalizedTransactionDate
 import com.baraa.masroof.presentation.review.ReviewReasonLabels
+import com.baraa.masroof.presentation.settings.settingsBankLabel
 import com.baraa.masroof.ui.theme.MasroofIconSizes
 import com.baraa.masroof.ui.theme.MasroofSpacing
 import com.baraa.masroof.ui.theme.MasroofThemeExtras
@@ -67,14 +69,20 @@ fun TransactionDetailScreen(
     onIgnore: () -> Unit,
     onMarkAsCommitment: () -> Unit = {},
     ownedCards: List<OwnedCardUi> = emptyList(),
+    ownAccountCandidate: AccountReference? = null,
+    savingOwnAccount: Boolean = false,
+    ownAccountFailed: Boolean = false,
+    ownAccountSaved: Boolean = false,
+    onConfirmOwnAccount: () -> Unit = {},
 ) {
     var showReclassifySheet by rememberSaveable { mutableStateOf(false) }
     var pendingType by rememberSaveable { mutableStateOf<String?>(null) }
     var showConfirmDialog by rememberSaveable { mutableStateOf(false) }
     var showIgnoreConfirmDialog by rememberSaveable { mutableStateOf(false) }
     var showMarkCommitmentConfirmDialog by rememberSaveable { mutableStateOf(false) }
+    var showOwnAccountConfirmDialog by rememberSaveable { mutableStateOf(false) }
 
-    val actionInProgress = reclassifying || ignoring || markingCommitment
+    val actionInProgress = reclassifying || ignoring || markingCommitment || savingOwnAccount
 
     val pendingTypeEnum = pendingType?.let { name ->
         runCatching { FinancialTransactionType.valueOf(name) }.getOrNull()
@@ -103,6 +111,23 @@ fun TransactionDetailScreen(
             busy = actionInProgress,
             onConfirm = onMarkAsCommitment,
             onDismiss = { showMarkCommitmentConfirmDialog = false },
+        )
+    }
+
+    if (showOwnAccountConfirmDialog && ownAccountCandidate != null) {
+        ConfirmActionDialog(
+            icon = MasroofIcons.selfTransfer,
+            title = stringResource(R.string.transaction_detail_own_account_confirm_title),
+            subject = stringResource(R.string.transaction_detail_own_account_subject,
+                settingsBankLabel(ownAccountCandidate.bank), ownAccountCandidate.maskedNumber.orEmpty().takeLast(4)),
+            body = stringResource(R.string.transaction_detail_own_account_confirm_body),
+            confirmLabel = stringResource(R.string.transaction_detail_own_account_confirm_action),
+            busy = actionInProgress,
+            onConfirm = {
+                onConfirmOwnAccount()
+                showOwnAccountConfirmDialog = false
+            },
+            onDismiss = { showOwnAccountConfirmDialog = false },
         )
     }
 
@@ -324,6 +349,16 @@ fun TransactionDetailScreen(
                 Text(stringResource(R.string.transaction_detail_edit_category))
             }
 
+            if (ownAccountCandidate != null) {
+                IconTextButtonOutlined(
+                    onClick = { showOwnAccountConfirmDialog = true },
+                    enabled = !actionInProgress,
+                    icon = MasroofIcons.selfTransfer,
+                    text = stringResource(R.string.transaction_detail_own_account),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
             if (!isCommitted && CommitmentFromTransactionService.canMarkAsCommitment(transaction.type)) {
                 IconTextButtonOutlined(
                     onClick = { showMarkCommitmentConfirmDialog = true },
@@ -358,6 +393,18 @@ fun TransactionDetailScreen(
                 Text(
                     stringResource(R.string.transaction_detail_mark_commitment_success),
                     color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            if (ownAccountSaved) {
+                Text(
+                    stringResource(R.string.transaction_detail_own_account_success),
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            if (ownAccountFailed) {
+                Text(
+                    stringResource(R.string.transaction_detail_own_account_failed),
+                    color = MaterialTheme.colorScheme.error,
                 )
             }
             (reclassifyError ?: ignoreError ?: markCommitmentError)?.let { reason ->

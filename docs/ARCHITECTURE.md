@@ -133,6 +133,17 @@ Returning reloads review facts without reconciliation. Type correction remains a
 type-only draft applied on Save; recorded transactions retain their existing
 reclassification path and preselected current type.
 
+An external transfer's detail offers «هذا حسابي» for its other account when that account is at a bank
+the app does not read, or was never confirmed (`CounterpartyAccountWorkflow.candidate`): one message, no
+decision of the user's on it, his own account on this side, and a known bank and last four digits, not
+yet his, on the other. After a confirmation naming the bank and the four digits it marks the account
+OWNED and runs `ReviewWorkflowService.reconcileOwnershipChange`, the path Settings uses, so his stored
+and later transfers with it become self-transfers ("Re-marked other account" below) and his decided
+rows stay. Stopping to follow the account in Settings turns them back; a pair of two messages stays
+one. A failure keeps the button for a retry. Bank names on every screen come from
+`PatternCatalog.bankNames`: a read bank's display name, else its first alias with Arabic letters in the
+transfer patterns, else its first alias.
+
 A waiting message whose values were misread is corrected from its review detail
 (`ReviewCorrectionSheet`): the amount in the message's own currency (riyals when none was
 read) and the merchant, which a transfer does not have. The sheet is a draft; Save sends only

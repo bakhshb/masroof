@@ -342,6 +342,13 @@
     <string name="dashboard_commitments_status_paid">مدفوع</string>
     <string name="dashboard_commitments_status_unpaid">غير مدفوع</string>
     <string name="dashboard_customize_section_commitments">الالتزامات</string>
+    <string name="transaction_detail_own_account">هذا حسابي</string>
+    <string name="transaction_detail_own_account_confirm_title">هل هذا حسابك؟</string>
+    <string name="transaction_detail_own_account_subject">%1$s ••%2$s</string>
+    <string name="transaction_detail_own_account_confirm_body">كل التحويلات منه وإليه، القديمة والجديدة، ستحسب تحويلات بين حساباتك ولن تدخل في المصاريف. أي حركة حددت نوعها بنفسك تبقى كما هي. يمكنك التراجع من الإعدادات بإيقاف متابعة الحساب.</string>
+    <string name="transaction_detail_own_account_confirm_action">نعم، حسابي</string>
+    <string name="transaction_detail_own_account_success">أضيف الحساب إلى حساباتك</string>
+    <string name="transaction_detail_own_account_failed">تعذر حفظ الحساب. حاول مرة أخرى.</string>
     <string name="transaction_detail_mark_commitment">تعيين كالتزام</string>
     <string name="transaction_detail_mark_commitment_confirm_title">تعيين كالتزام؟</string>
     <string name="transaction_detail_mark_commitment_confirm_body">سيتم إنشاء التزام من هذه الحركة باستخدام اسم المتجر والمبلغ والتاريخ.</string>

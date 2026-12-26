@@ -336,6 +336,13 @@
     <string name="dashboard_commitments_status_paid">Paid</string>
     <string name="dashboard_commitments_status_unpaid">Unpaid</string>
     <string name="dashboard_customize_section_commitments">Commitments</string>
+    <string name="transaction_detail_own_account">This is my account</string>
+    <string name="transaction_detail_own_account_confirm_title">Is this your account?</string>
+    <string name="transaction_detail_own_account_subject">%1$s ••%2$s</string>
+    <string name="transaction_detail_own_account_confirm_body">Every transfer to or from it, old and new, will count as a transfer between your accounts and leave your spending. A transaction whose type you set yourself stays as it is. You can undo this in Settings by stopping following the account.</string>
+    <string name="transaction_detail_own_account_confirm_action">Yes, it is mine</string>
+    <string name="transaction_detail_own_account_success">Added to your accounts</string>
+    <string name="transaction_detail_own_account_failed">Could not save the account. Try again.</string>
     <string name="transaction_detail_mark_commitment">Mark as commitment</string>
     <string name="transaction_detail_mark_commitment_confirm_title">Mark as commitment?</string>
     <string name="transaction_detail_mark_commitment_confirm_body">Masroof will create a commitment using the merchant, amount, and date from this transaction.</string>

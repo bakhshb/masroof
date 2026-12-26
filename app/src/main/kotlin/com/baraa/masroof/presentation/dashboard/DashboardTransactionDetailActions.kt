@@ -10,6 +10,7 @@ import com.baraa.masroof.application.transaction.IgnoreResult
 import com.baraa.masroof.application.transaction.ReclassificationResult
 import com.baraa.masroof.application.transaction.TransactionIgnoreService
 import com.baraa.masroof.application.transaction.TransactionReclassificationService
+import com.baraa.masroof.domain.model.AccountReference
 import com.baraa.masroof.domain.model.FinancialTransaction
 import com.baraa.masroof.domain.model.FinancialTransactionType
 import com.baraa.masroof.presentation.common.launchLogged
@@ -27,6 +28,8 @@ internal class DashboardTransactionDetailActions(
     private val ignoreService: TransactionIgnoreService,
     private val dashboardCommitmentsWorkflow: DashboardCommitmentsWorkflow,
     private val smsEvidenceLoader: TransactionSmsEvidenceLoader,
+    private val ownAccountCandidate: suspend (String) -> AccountReference?,
+    private val confirmOwnAccount: suspend (String, AccountReference) -> Boolean,
     private val analytics: com.baraa.masroof.application.analytics.AnalyticsWorkflow?,
     private val appLogService: AppLogService?,
     private val toPreview: (FinancialTransaction, DashboardTransactionFacts?) -> TransactionPreviewUi,
@@ -46,7 +49,7 @@ internal class DashboardTransactionDetailActions(
                 markingCommitment = false,
                 markCommitmentError = null,
                 markCommitmentSuccess = false,
-            )
+            ).withOwnAccount(null)
         }
         loadSelectedTransactionSms(transactionId)
     }
@@ -66,7 +69,7 @@ internal class DashboardTransactionDetailActions(
                 markingCommitment = false,
                 markCommitmentError = null,
                 markCommitmentSuccess = false,
-            )
+            ).withOwnAccount(null)
         }
     }
 
@@ -85,6 +88,14 @@ internal class DashboardTransactionDetailActions(
             } catch (caught: Exception) { appLogService?.failure(com.baraa.masroof.application.logging.AppLogCategories.DASHBOARD, "Dashboard loadSelectedTransactionSms", caught);
                 emptyList()
             }
+            val otherAccount = try {
+                ownAccountCandidate(transactionId)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (caught: Exception) {
+                appLogService?.failure(AppLogCategories.DASHBOARD, "Dashboard ownAccountCandidate", caught)
+                null
+            }
             state.update { current ->
                 if (current.selectedTransactionId != transactionId) {
                     current
@@ -93,6 +104,8 @@ internal class DashboardTransactionDetailActions(
                         selectedTransactionSms = evidence,
                         labSelectedTransaction = labRow,
                         selectedTransactionSmsLoading = false,
+                        // A failed save already marked the account, so its retry must outlive a refresh.
+                        ownAccountCandidate = if (current.savingOwnAccount || current.ownAccountFailed) current.ownAccountCandidate else otherAccount,
                     )
                 }
             }
@@ -177,6 +190,28 @@ internal class DashboardTransactionDetailActions(
             }
         }
     }
+
+    /** Marks the open transfer's other account the user's own; every transfer naming it follows. */
+    fun confirmSelectedTransactionAccountOwned() {
+        val transactionId = state.value.selectedTransactionId ?: return
+        val account = state.value.ownAccountCandidate ?: return
+        if (state.value.savingOwnAccount) return
+        fun finish(change: DashboardUiState.() -> DashboardUiState) =
+            state.update { if (it.selectedTransactionId == transactionId) it.change() else it }
+        state.update { it.withOwnAccount(account).copy(savingOwnAccount = true, reclassifyError = null, ignoreError = null, markCommitmentError = null) }
+        scope.launchLogged(appLogService, AppLogCategories.DASHBOARD, "Dashboard confirmSelectedTransactionAccountOwned", onError = {
+            finish { copy(savingOwnAccount = false, ownAccountFailed = true) }
+        }) {
+            val stillThere = confirmOwnAccount(transactionId, account)
+            if (!stillThere && state.value.selectedTransactionId == transactionId) closeTransactionDetail()
+            refresh()
+            finish { withOwnAccount(null).copy(ownAccountSaved = true) }
+        }
+    }
+
+    /** A fresh «this account is mine» state offering [candidate]. */
+    private fun DashboardUiState.withOwnAccount(candidate: AccountReference?) =
+        copy(ownAccountCandidate = candidate, savingOwnAccount = false, ownAccountFailed = false, ownAccountSaved = false)
 
     fun ignoreSelectedTransaction() {
         val transactionId = state.value.selectedTransactionId ?: return

@@ -36,6 +36,8 @@ fun dashboardViewModelFactory(
                 rawSmsRepository = storage.rawSmsRepository,
                 provenance = patterns.interpretationProvenanceWorkflow::load,
             ),
+            ownAccountCandidate = review.counterpartyAccountWorkflow::candidate,
+            confirmOwnAccount = review.counterpartyAccountWorkflow::confirmOwned,
             permissionStateProvider = permissionStateProvider,
             appContext = storage.appContext,
             appLocaleRepository = storage.appLocaleRepository,

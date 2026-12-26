@@ -5,6 +5,7 @@ import com.baraa.masroof.application.review.ReviewWorkflowService
 import com.baraa.masroof.domain.model.AccountReference
 import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.domain.model.FinancialTransactionType
+import com.baraa.masroof.domain.model.OwnershipStatus
 import com.baraa.masroof.domain.model.RawSms
 import com.baraa.masroof.domain.period.FinancialPeriod
 import com.baraa.masroof.sms.hash.SmsBodyHasher
@@ -53,7 +54,10 @@ class OwnAccountAtUnreadBankJourneyTest {
             ingest(c, "later", outgoing("12.00", "2026-10-10 09:00"), "2026-10-10T06:00:10Z")
             assertEquals(listOf(FinancialTransactionType.SELF_TRANSFER), types(c, "later"))
 
-            c.review.ownershipConfirmationService.markAccountExternal(unread)
+            // The undo in Settings, which lists the account of a bank outside the catalog too.
+            assertEquals(OwnershipStatus.OWNED, c.dashboard.settingsRegistryWorkflow.loadSnapshot().accounts
+                .single { it.bank == unread.bank && it.maskedNumber == unread.maskedNumber }.ownership)
+            c.dashboard.settingsRegistryWorkflow.markAccountExternal(unread)
             c.review.reviewWorkflowService.reconcileOwnershipChange(ReviewWorkflowService.OwnershipChange.Account(unread))
             assertEquals(external + FinancialTransactionType.EXTERNAL_TRANSFER_OUT, types(c, "out", "in", "later"))
         }

@@ -32,6 +32,7 @@ import com.baraa.masroof.application.transaction.TransactionIgnoreService
 import com.baraa.masroof.application.transaction.TransactionReclassificationService
 import com.baraa.masroof.core.money.Currency
 import com.baraa.masroof.core.money.Money
+import com.baraa.masroof.domain.model.AccountReference
 import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.domain.model.CardRegistryEntry
 import com.baraa.masroof.domain.model.FinancialTransaction
@@ -221,6 +222,63 @@ class DashboardViewModelTest {
         assertNull(vm.uiState.value.selectedTransactionId)
         gate.complete(Unit);advanceUntilIdle()
         assertNull(vm.uiState.value.selectedTransactionId)
+    }
+
+    @Test
+    fun callingTheOtherAccountHis_canBeRetriedAfterAFailure_thenReloadsTheTotals() = runTest {
+        val loader = FakeLoader()
+        val row = foreignTransaction()
+        loader.put(currentPeriod, overview(currentPeriod, spending = "100.00").copy(transactions = listOf(row)))
+        val account = AccountReference(Bank("BANK_D360"), "5001")
+        var owned = false
+        val gate = CompletableDeferred<Unit>()
+        val attempts = mutableListOf<AccountReference>()
+        val vm = viewModel(loader, ownAccountCandidate = { account.takeUnless { owned } }, confirmOwnAccount = { id, asked ->
+            assertEquals(row.id, id)
+            attempts += asked
+            owned = true // Marked, then the reconcile fails on the first try.
+            if (attempts.size == 1) error("reconcile failed")
+            gate.await()
+            true
+        })
+        vm.refresh(); advanceUntilIdle()
+        vm.openTransactionDetail(row.id); advanceUntilIdle()
+        assertEquals(account, vm.uiState.value.ownAccountCandidate)
+
+        vm.confirmSelectedTransactionAccountOwned(); advanceUntilIdle()
+        assertTrue(vm.uiState.value.ownAccountFailed)
+        assertFalse(vm.uiState.value.savingOwnAccount)
+        vm.refresh(); advanceUntilIdle()
+        assertEquals("a refresh keeps the retry", account, vm.uiState.value.ownAccountCandidate)
+
+        loader.put(currentPeriod, overview(currentPeriod, spending = "0.00").copy(transactions = listOf(row)))
+        vm.confirmSelectedTransactionAccountOwned(); advanceUntilIdle()
+        assertTrue(vm.uiState.value.savingOwnAccount)
+        assertFalse(vm.uiState.value.ownAccountFailed)
+        vm.confirmSelectedTransactionAccountOwned(); advanceUntilIdle()
+        gate.complete(Unit); advanceUntilIdle()
+        assertEquals("a second tap while saving does nothing", listOf(account, account), attempts)
+        val done = vm.uiState.value
+        assertTrue(done.ownAccountSaved)
+        assertFalse(done.savingOwnAccount)
+        assertNull(done.ownAccountCandidate)
+        assertShownSpending("0.00", done)
+        assertEquals(row.id, done.selectedTransactionId)
+        vm.closeTransactionDetail()
+        assertFalse(vm.uiState.value.ownAccountSaved)
+    }
+
+    @Test
+    fun callingTheOtherAccountHis_closesTheDetailWhenTheTransactionJoinedAnother() = runTest {
+        val loader = FakeLoader()
+        val row = foreignTransaction()
+        loader.put(currentPeriod, overview(currentPeriod, spending = "100.00").copy(transactions = listOf(row)))
+        val vm = viewModel(loader, ownAccountCandidate = { AccountReference(Bank("BANK_D360"), "5001") }, confirmOwnAccount = { _, _ -> false })
+        vm.refresh(); advanceUntilIdle()
+        vm.openTransactionDetail(row.id); advanceUntilIdle()
+        vm.confirmSelectedTransactionAccountOwned(); advanceUntilIdle()
+        assertNull(vm.uiState.value.selectedTransactionId)
+        assertFalse(vm.uiState.value.savingOwnAccount)
     }
 
     @Test
@@ -816,6 +874,8 @@ class DashboardViewModelTest {
             rawSmsRepository = SettingsViewModelTestSupport.emptyRawSmsRepository(),
             provenance = { null },
         ),
+        ownAccountCandidate: suspend (String) -> AccountReference? = { null },
+        confirmOwnAccount: suspend (String, AccountReference) -> Boolean = { _, _ -> true },
     ): DashboardViewModel =
         DashboardViewModel(
             overviewLoader = loader,
@@ -826,6 +886,8 @@ class DashboardViewModelTest {
             ),
             layoutPreferencesRepository = layoutPreferencesRepository,
             smsEvidenceLoader = smsEvidenceLoader,
+            ownAccountCandidate = ownAccountCandidate,
+            confirmOwnAccount = confirmOwnAccount,
             permissionStateProvider = permissionStateProvider,
             reclassificationService = TransactionReclassificationService(
                 financialTransactionRepository = SettingsViewModelTestSupport.emptyFinancialTransactionRepository(),
