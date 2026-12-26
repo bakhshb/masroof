@@ -625,8 +625,8 @@
     <string name="tour_period_body">Use the arrows to move between salary periods, and Customize to choose what Home shows.</string>
     <string name="tour_transactions_title">All transactions</string>
     <string name="tour_transactions_body">Every transaction Masroof recorded from your bank messages, with search and filters.</string>
-    <string name="tour_review_title">Review and teaching</string>
-    <string name="tour_review_body">Messages Masroof did not understand wait here. Open one and choose “Teach Masroof this message”; once you approve the pattern, similar messages are understood automatically.</string>
+    <string name="tour_review_title">Review</string>
+    <string name="tour_review_body">Messages Masroof did not understand wait here. Open one to correct its amount or type, link your account when it asks, or mark it as not financial.</string>
     <string name="tour_settings_title">Settings</string>
     <string name="tour_settings_body">Banks, cards and backup. You can replay this tour from About.</string>
     <string name="tour_next">Next</string>

@@ -54,7 +54,7 @@ Keep the existing modules. Organize by responsibility; a filename containing
 | `bank-engine: engine.bank.patterns` | Immutable definitions, compilation, matching, extracted facts and provenance |
 | `bank-engine: engine.bank.interpretation` | Shared role, text, money, date and safety primitives |
 | `app: bank` | Bank routing/detection and mapping engine output into validated parser drafts |
-| `app: application.patterns` | Teaching, revisions, financial approval, pending preview/application and display models |
+| `app: application.patterns` | Pattern catalog, revisions, financial approval, pending preview/application and display models |
 | `app: application.interpretation` | Configured adapter snapshots, family assistance and automatic-write eligibility |
 | `app: application.ingestion` | Durable processing, protected evidence and retry/resume orchestration |
 | `app: data.patterns` | Strict JSON codecs, immutable revision persistence in the `pattern_configuration` row |
@@ -83,7 +83,7 @@ dates, other text slots and numeric account slots remain required.
 Settings groups bank operations under **Banks**. Configured banks remain visible
 before any account is discovered. Names and senders come from the existing pattern
 catalog; edits preserve bank-qualified identities and immutable pattern revisions.
-A bank page owns accounts, cards, loans, teaching, SMS import and CSV comparison.
+A bank page owns accounts, cards, loans, message patterns, SMS import and CSV comparison.
 Backup/restore and stored-data maintenance remain separate; correction insights
 remain app-wide. Legacy navigation keys remain readable.
 
@@ -92,7 +92,7 @@ picker, manual registry sheets and card setup as Settings. It requires an explic
 bank selection and calls the same `BankSmsImportWorkflow`; onboarding does not run a
 second discovery/reconciliation pass after the batch. Ownership review is scoped
 to selected banks, and owned cards need a configured type before setup completes.
-Unconfigured bank patterns remain visible and can be taught/approved after setup.
+Unconfigured bank patterns remain visible and can be approved after setup.
 The optional `bank_setup_draft` preference preserves bank identities and both dates
 across restarts and backup/restore rollback. Existing preference names and completed
 setups remain compatible; they add nothing to the financial schema.
@@ -119,19 +119,19 @@ and card payments). A link fills only a role the message leaves empty, never rep
 the message names, and never funds a purchase, refund or card-named movement from an account.
 A built-in template that ships its purchase contract and names no card (Barq's marketplace purchase) is
 paid by the wallet itself: it takes the wallet's one confirmed account like the other wallet built-ins.
-Editing a built-in teaches a new pattern and turns the built-in off once the replacement is approved. The financial schema and the existing
+The financial schema and the existing
 ingestion, validation and posting guards are unchanged.
 
 The bank catalog groups definitions by operation and opens each bank-qualified
-pattern separately. Teaching collects the
-message type, explicit field selections and a reviewed preview; saving that preview
-does not post a transaction. Explanations use the shared contextual guidance control.
-From review, the original sender/body remain read-only and the review id stays in
-memory. Explicit **Apply to this message** scopes the existing pending workflow to
-that review, retaining its bank, correction, ownership and posted-evidence guards.
-Returning reloads review facts without reconciliation. Type correction remains a
-type-only draft applied on Save; recorded transactions retain their existing
-reclassification path and preselected current type.
+pattern separately. A user cannot teach, copy or edit a pattern: a new message format is
+added to the bundled patterns. Patterns taught in earlier versions stay in the stored
+configuration and in backups, and keep reading messages; they can be approved, switched on
+or off, restored to an earlier revision and deleted. Switching on or restoring an approved one
+is refused while another active approved pattern of the bank reads the same message
+(`MessagePatternsWorkflow.revise`). A message no pattern reads stays in
+review, where the user corrects its values or type or marks it as not financial.
+Type correction is a type-only draft applied on Save; recorded transactions retain their
+existing reclassification path and preselected current type.
 
 An external transfer's detail offers «هذا حسابي» for its other account when that account is at a bank
 the app does not read, or was never confirmed (`CounterpartyAccountWorkflow.candidate`): one message, no
@@ -152,31 +152,25 @@ gate, a merchant alone does not, and the notice says whether the message posted 
 The sheet is not offered for ignored, informational or never parsed messages, nor for posted
 transactions.
 
+A transfer is offered as external only when `ReviewWorkflowService.resolveTransferAsExternal` would record it:
+the detail and the write share one check of the owned side, and the write checks again. A message that one of the
+bank's patterns would read once the user approves it with an account or card offers that approval page instead
+(`PendingPatternsWorkflow.reviewState`); Back returns to the message and reloads it. A message two active patterns
+of the bank read says so instead of being called unknown.
+
 A match is never posting authority. The mapper/finalizer validates facts;
 application guards check the current fingerprint, revision, ownership and human
 decisions inside the financial transaction before existing financial policies run.
 Protected evidence resumes without parsing again. Approval and pending application
 are separate actions and reuse existing ownership/intake/reconciliation services.
 
-Financial pattern editing reuses teaching with the same bank-qualified pattern id
-and a new immutable revision. Matching example spans prefill the editor, including
-ignored variable slots. Unselected money, date and number candidates become ignored
-slots automatically when the template compiler accepts them; otherwise the preview
-lists them as fixed text. Financial approval switches the pattern on. Saving an edit clears financial approval and retains the enabled
-state; leaving the editor discards the draft. Supported teaching operation types
-use this editor; other built-in families retain their existing enable/revision controls.
-
-Teaching keeps one short question and one primary answer/action fixed while the
-message content scrolls. The app-bar Back action returns to the previous field,
-retaining draft selections; optional fields have a secondary skip action. A
-read-only preview shortcut stays in the app bar once the amount is bound. Wide
-layouts use a bounded form with message and value columns; geometry lives in
-`MasroofTeachingTokens`. Example testing and revision history use separate pages.
+Pattern details show one page at a time; example testing is part of financial approval, and
+revision history uses its own page.
 Pattern details separate message fields from financial approval using the shared
 settings navigation cards. The full message template is always expanded and uses
 localized field labels; the catalog eye action opens the same read-only template
 in `MasroofBottomSheet` without editing or writing a revision. Returning from a
-review-sourced pattern uses the app-bar Back action, including after approval or
+pattern opened from review uses the app-bar Back action, including after approval or
 application. Deletion has its own full-width bordered button; the enabled-state
 and exact-name confirmation guards remain enforced. Account-creation drafts cancel
 without changing the prior selection.

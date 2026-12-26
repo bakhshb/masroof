@@ -116,7 +116,7 @@ class OnboardingBanksJourneyTest {
             click(R.string.onboarding_start_import)
             compose.waitUntil(10_000) { vm.uiState.value.step == OnboardingStep.OWNERSHIP && !settings.uiState.value.loading }
             assertEquals(1, queries.get())
-            compose.onNodeWithText(compose.ar(R.string.onboarding_bank_teach_later)).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(compose.ar(R.string.onboarding_bank_not_automatic)).performScrollTo().assertIsDisplayed()
             capture("bank-needs-teaching")
 
             click(R.string.onboarding_add_manual)

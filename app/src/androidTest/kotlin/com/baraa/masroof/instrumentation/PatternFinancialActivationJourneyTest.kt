@@ -185,4 +185,44 @@ class PatternFinancialActivationJourneyTest {
             assertEquals(3, c.storage.financialTransactionRepository.listAll().size)
         } finally { c.close(); context.getDatabasePath("masroof.db").parentFile?.deleteRecursively() }
     }
+
+    @Test fun aBuiltInPatternOpenedFromReview_countsAndOffersItsWaitingMessages_andBackReturnsToTheReview() = runBlocking {
+        val context = TestStorageContext(compose.activity, "link-pattern-${java.util.UUID.randomUUID()}")
+        val c = AppContainer(context)
+        try {
+            val w = c.patterns.messagePatternsWorkflow
+            w.confirmPatternAccount("BANK_BARQ", "4321")
+            val incoming = "حوالة واردة داخلية\n100.00 SAR\nحساب المرسل: **5555\n2026-10-02 22:01"
+            for ((id, text) in listOf("barq-first" to incoming, "barq-second" to incoming.replace("100.00", "40.00"))) {
+                c.sms.processRawSmsUseCase.ingest(RawSms(id, "barq app", text, Instant.parse("2026-10-15T10:00:00Z"), id, SmsBodyHasher.sha256Hex(text)))
+            }
+            var returned = false
+            compose.setContent {
+                val localized = AppLocaleContext.wrap(LocalContext.current, "ar")
+                CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides localized.resources.configuration,
+                    androidx.activity.compose.LocalActivityResultRegistryOwner provides compose.activity) {
+                    MasroofTheme { Surface { MessagePatternsScreen(w, "BANK_BARQ", approvalPatternId = "barq.transfer-in", onBack = { returned = true }) } }
+                }
+            }
+            val waiting = com.baraa.masroof.application.locale.AppDigits.display(AppLocaleContext.wrap(compose.activity, "ar")
+                .getString(R.string.pattern_approval_matching_preview, 2))
+            compose.waitUntil(10_000) { compose.onAllNodesWithText(waiting).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(10_000) { compose.onAllNodesWithText(compose.ar(R.string.pattern_approval_imported_message)).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(hasText("4321", substring = true) and hasClickAction()).performScrollTo().performClick()
+            compose.waitUntil(10_000) { runCatching { compose.onNodeWithTag("pattern-financial-save").assertIsEnabled() }.isSuccess }
+            assertTrue(c.storage.financialTransactionRepository.listAll().isEmpty())
+            compose.onNodeWithTag("pattern-financial-save").performScrollTo().performClick()
+            compose.waitUntil(10_000) { compose.onAllNodesWithTag("pattern-apply-matching").fetchSemanticsNodes().isNotEmpty() }
+            assertTrue(c.storage.financialTransactionRepository.listAll().isEmpty())
+            compose.waitUntil(10_000) { runCatching { compose.onNodeWithTag("pattern-apply-matching").assertIsEnabled() }.isSuccess }
+            compose.onNodeWithTag("pattern-apply-matching").performScrollTo().performClick()
+            compose.waitUntil(15_000) { compose.onAllNodesWithTag("pattern-apply-result").fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(2, c.storage.financialTransactionRepository.listAll().size)
+            // Back is ignored while the screen is still busy, so retry until it lands.
+            compose.waitUntil(10_000) {
+                if (!returned) compose.onNodeWithContentDescription(compose.ar(R.string.teaching_return_review)).performClick()
+                returned
+            }
+        } finally { c.close(); context.getDatabasePath("masroof.db").parentFile?.deleteRecursively() }
+    }
 }

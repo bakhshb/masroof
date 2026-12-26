@@ -138,36 +138,7 @@ class PatternApprovalWorkflow(private val store: MessagePatternStore, private va
         }
     }
 
-    /** Re-runs approval with a prior contract's settings on an edited pattern; null when any check fails. */
-    internal suspend fun reapprove(generation: Long, pattern: SavedMessagePattern, prior: PatternFactContract,
-        body: String): MessagePatternConfiguration? {
-        val operation = PatternOperation.entries.firstOrNull { it.name == prior.family.name }
-        if (operation?.name != pattern.label) return null
-        val bankId = pattern.bankId
-        val binding = prior.accountBindings.singleOrNull { it.role != PatternAccountRole.CARD }
-        val cardLink = prior.accountBindings.singleOrNull { it.role == PatternAccountRole.CARD }
-        val (accountId, cardIds) = withContext(Dispatchers.IO) { gate.withAccess {
-            binding?.let { b -> ownedAccounts(bankId).singleOrNull { it.maskedNumber == b.last4 }?.id } to when {
-                cardLink != null -> listOfNotNull(ownedCards(bankId).singleOrNull { it.last4 == cardLink.last4 }?.id)
-                prior.cardBank == null -> listOf(null)
-                else -> ownedCards(bankId).map { it.id }
-            }
-        } }
-        if (binding != null && accountId == null) return null
-        for (cardId in cardIds) {
-            val preview = try {
-                preview(generation, bankId, pattern.id, operation, accountId, body, binding?.field,
-                    prior.contextReferences, prior.currency, cardId)
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { continue }
-            // The edit message must carry the same account key the user approved, or another account's money moves here.
-            if (preview.pattern.factContract?.accountBindings?.singleOrNull { it.role != PatternAccountRole.CARD }?.observedValue != binding?.observedValue) return null
-            return try { save(preview, enable = pattern.enabled) }
-            catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
-        }
-        return null
-    }
-
-    suspend fun save(preview: PatternFinancialPreview, enable: Boolean = true) = withContext(Dispatchers.IO) {
+    suspend fun save(preview: PatternFinancialPreview) = withContext(Dispatchers.IO) {
         gate.withExclusiveAccess {
             val current = store.load()
             check(current.generation == preview.generation && PatternFactInterpreter(current).fingerprint == preview.priorFingerprint) { "Preview expired" }
@@ -183,7 +154,7 @@ class PatternApprovalWorkflow(private val store: MessagePatternStore, private va
             }
             val bank = current.banks.single { it.bankId == preview.pattern.bankId }
             // Approval is the last human gate; an approved pattern that still had to be switched on was a third gate without extra safety.
-            store.saveBank(current.generation, bank.copy(patterns = listOf(preview.pattern.copy(enabled = enable || preview.pattern.enabled))))
+            store.saveBank(current.generation, bank.copy(patterns = listOf(preview.pattern.copy(enabled = true))))
         }
     }
 
@@ -243,29 +214,6 @@ class PatternApprovalWorkflow(private val store: MessagePatternStore, private va
             contextReferences = fields.filter { it in PATTERN_REFERENCE_FIELDS }.toSet())
     }
 
-    /** shortcut: one synthetic sample per pattern; a layout differing only in a field's width can be missed. */
-    private fun overlaps(builtIn: SavedMessagePattern, mine: SavedMessagePattern, bankId: String): Boolean {
-        val body = sampleBody(mine)?.takeIf { mine.copy(enabled = true).preview(bankId, mine.sender, it) != null } ?: return false
-        return builtIn.copy(enabled = true).preview(bankId, builtIn.sender, body) != null
-    }
-
-    private fun sampleBody(pattern: SavedMessagePattern): String? = pattern.parts.joinToString("") { part -> when (part) {
-        is StaticText -> part.value
-        is FieldSlot -> when (part.kind) {
-            FieldKind.MONEY -> "100.00 SAR"
-            FieldKind.DECIMAL -> "100.00"
-            FieldKind.DIGITS -> "5".repeat(part.width.takeIf { it > 0 } ?: 4)
-            FieldKind.TEXT -> if (part.field in PATTERN_REFERENCE_FIELDS || part.field.endsWith("_account")) "**5555" else "TEST PERSON"
-            FieldKind.DATE_DMY_SHORT -> "02/10/26 22:01"
-            FieldKind.DATE_DMY_LONG -> "02-10-2026 22:01"
-            FieldKind.DATE_YMD -> "2026-10-02 22:01"
-            FieldKind.TIME_DMY_LONG -> "22:01 02-10-2026"
-            FieldKind.TIME_YMD -> "22:01 2026-10-02"
-            FieldKind.DATE_DMY_ONLY -> "02/10/2026"
-            FieldKind.DATE_YMD_ONLY -> "2026-10-02"
-        }
-    } }.takeIf { pattern.parts.isNotEmpty() }
-
     private companion object {
         val WALLET_BANKS = setOf("BANK_STC", "BANK_BARQ")
         val OWN_ACCOUNT_FIELDS = setOf("source_account", "destination_account", "account_reference")
@@ -273,3 +221,26 @@ class PatternApprovalWorkflow(private val store: MessagePatternStore, private va
             MessageFamily.BILL_PAYMENT, MessageFamily.FEE, MessageFamily.FINANCING_INSTALLMENT)
     }
 }
+
+/** shortcut: one synthetic sample per pattern; a layout differing only in a field's width can be missed. */
+internal fun overlaps(builtIn: SavedMessagePattern, mine: SavedMessagePattern, bankId: String): Boolean {
+    val body = sampleBody(mine)?.takeIf { mine.copy(enabled = true).preview(bankId, mine.sender, it) != null } ?: return false
+    return builtIn.copy(enabled = true).preview(bankId, builtIn.sender, body) != null
+}
+
+private fun sampleBody(pattern: SavedMessagePattern): String? = pattern.parts.joinToString("") { part -> when (part) {
+    is StaticText -> part.value
+    is FieldSlot -> when (part.kind) {
+        FieldKind.MONEY -> "100.00 SAR"
+        FieldKind.DECIMAL -> "100.00"
+        FieldKind.DIGITS -> "5".repeat(part.width.takeIf { it > 0 } ?: 4)
+        FieldKind.TEXT -> if (part.field in PATTERN_REFERENCE_FIELDS || part.field.endsWith("_account")) "**5555" else "TEST PERSON"
+        FieldKind.DATE_DMY_SHORT -> "02/10/26 22:01"
+        FieldKind.DATE_DMY_LONG -> "02-10-2026 22:01"
+        FieldKind.DATE_YMD -> "2026-10-02 22:01"
+        FieldKind.TIME_DMY_LONG -> "22:01 02-10-2026"
+        FieldKind.TIME_YMD -> "22:01 2026-10-02"
+        FieldKind.DATE_DMY_ONLY -> "02/10/2026"
+        FieldKind.DATE_YMD_ONLY -> "2026-10-02"
+    }
+} }.takeIf { pattern.parts.isNotEmpty() }

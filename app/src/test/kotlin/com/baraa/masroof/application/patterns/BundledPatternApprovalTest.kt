@@ -1,9 +1,10 @@
 package com.baraa.masroof.application.patterns
 
+import com.baraa.masroof.presentation.review.ReviewReasonLabels
 import com.baraa.masroof.testsupport.ingest
+import com.baraa.masroof.testsupport.storeTaughtPattern
 import com.baraa.masroof.testsupport.uniqueStorageContext
 import com.baraa.masroof.testsupport.withAppContainer
-import android.content.Context
 import com.baraa.masroof.application.AppContainer
 import com.baraa.masroof.domain.model.*
 import com.baraa.masroof.engine.bank.patterns.PatternAccountRole
@@ -23,6 +24,7 @@ import java.time.Instant
 class BundledPatternApprovalTest {
     private val incoming = "حوالة واردة داخلية\n100.00 SAR\nحساب المرسل: **5555\n2026-10-02 22:01"
     private val purchase = "شراء\nمبلغ 25 SAR\nلدى TEST\n2026-09-15 12:30"
+    private val unusual = "صياغة قديمة\nالقيمة: 250.00 SAR\nالاسم: TEST PERSON\n2026-09-26 16:29"
     private val cardConfig = CardConfiguration(CardNetwork.VISA, CardType.CREDIT, CardRole.STANDALONE)
 
     @Test fun linkedIncomingTransferPostsPendingAndNewMessagesToTheChosenAccount() = runBlocking {
@@ -37,7 +39,6 @@ class BundledPatternApprovalTest {
             val view = w.catalog().banks.single { it.bankId == BARQ }.currentPatterns.single { it.id == "barq.transfer-in" }
             assertEquals(PatternApprovalStatus.BUNDLED, view.status)
             assertEquals("1234", view.approval?.accountLast4)
-            assertFalse(view.canEdit)
             assertEquals(1, w.applyPending(BARQ, w.catalog().generation).posted)
             c.sms.processRawSmsUseCase.ingest(sms("live", incoming.replace("100.00", "40.00")))
             val legs = c.storage.parsedEventRepository.findByRawSmsId("live")!!.event
@@ -133,6 +134,112 @@ class BundledPatternApprovalTest {
             assertEquals(AccountReference(Bank(BARQ), "1111"),
                 c.storage.parsedEventRepository.findByRawSmsId("after-link")!!.event.destinationAccountRef)
         }
+    }
+
+    @Test fun aTransferThatOnlyLacksItsAccountLinkOffersTheLinkInPlaceOfAnActionThatWouldFail() = runBlocking {
+        fixture { c ->
+            val w = c.patterns.messagePatternsWorkflow
+            c.sms.processRawSmsUseCase.ingest(sms("in", incoming))
+            c.sms.processRawSmsUseCase.ingest(sms("no-amount", incoming.replace("100.00 SAR\n", "")))
+            val reviewId = c.storage.reviewRepository.findByRawSmsId("in")!!.id
+            val refused = c.review.reviewWorkflowService.resolveTransferAsExternal(reviewId,
+                com.baraa.masroof.application.review.ExternalTransferDirection.INCOMING)
+            assertEquals(com.baraa.masroof.application.review.ReviewWorkflowResult.Rejected("missing_destination"), refused)
+            detail(c, "in").let {
+                assertFalse(it.showExternalTransferAction)
+                assertEquals("barq.transfer-in", it.approvalPatternId)
+            }
+            // A message that is incomplete for another reason is not one the link would complete.
+            assertNull(detail(c, "no-amount").approvalPatternId)
+            val account = w.confirmPatternAccount(BARQ, "1234")
+            w.saveFinancial(w.previewFinancial(w.catalog().generation, BARQ, "barq.transfer-in", PatternOperation.TRANSFER_IN,
+                account.id, incoming, null, emptySet()))
+            assertNull(detail(c, "in").approvalPatternId)
+        }
+    }
+
+    @Test fun messagesThatOnlyLackTheLinkAreCountedAndOfferedAsExamplesButPostOnlyAfterApproval() = runBlocking {
+        fixture { c ->
+            val w = c.patterns.messagePatternsWorkflow
+            c.sms.processRawSmsUseCase.ingest(sms("first", incoming))
+            c.sms.processRawSmsUseCase.ingest(sms("second", incoming.replace("100.00", "40.00")))
+            c.sms.processRawSmsUseCase.ingest(sms("no-amount", incoming.replace("100.00 SAR\n", "")))
+            val generation = w.catalog().generation
+            assertEquals(2, w.previewPending(BARQ, generation).approvableCount("barq.transfer-in"))
+            val examples = w.approvalExamples(BARQ, generation, "barq.transfer-in")
+            assertEquals(setOf(incoming, incoming.replace("100.00", "40.00")), examples.map { it.body }.toSet())
+
+            assertEquals(0, w.applyPending(BARQ, generation).processed)
+            assertTrue(c.storage.financialTransactionRepository.listAll().isEmpty())
+
+            val account = w.confirmPatternAccount(BARQ, "1234")
+            w.saveFinancial(w.previewFinancial(generation, BARQ, "barq.transfer-in", PatternOperation.TRANSFER_IN,
+                account.id, examples.first().body, null, emptySet()))
+            assertTrue(c.storage.financialTransactionRepository.listAll().isEmpty())
+            val approved = w.catalog().generation
+            assertEquals(2, w.previewPending(BARQ, approved).matchingCount("barq.transfer-in"))
+            assertEquals(2, w.applyPending(BARQ, approved, patternId = "barq.transfer-in").posted)
+        }
+    }
+
+    @Test fun aTaughtPatternThatOverlapsAnActiveOneIsNotSwitchedOnOrRestored() = runBlocking {
+        fixture { c ->
+            val w = c.patterns.messagePatternsWorkflow
+            val (first, second) = approvedTwins(w)
+            val refused = suspend { step: suspend (Long) -> Unit ->
+                val before = w.load()
+                val problem = runCatching { step(before.generation) }.exceptionOrNull() as? PatternApprovalException
+                assertEquals(PatternApprovalProblem.PATTERN_CONFLICT, problem?.problem)
+                assertEquals(before, w.load())
+            }
+            w.setEnabled(w.load().generation, BARQ, first, true)
+            refused { w.setEnabled(it, BARQ, second, true) }
+            // Revision 2 is the approved one that was on.
+            refused { w.restoreRevision(it, BARQ, second, 2) }
+            // Off or without approval it cannot stop a message, and once the other is off nothing overlaps.
+            w.restoreRevision(w.load().generation, BARQ, second, 3)
+            w.setEnabled(w.load().generation, BARQ, first, false)
+            w.setEnabled(w.load().generation, BARQ, second, true)
+            assertEquals(listOf(second), w.load().banks.single { it.bankId == BARQ }.currentPatterns
+                .filter { it.id in listOf(first, second) && it.enabled }.map { it.id })
+        }
+    }
+
+    @Test fun aReviewStoppedByTwoOverlappingPatternsSaysSo() = runBlocking {
+        fixture { c ->
+            val w = c.patterns.messagePatternsWorkflow
+            val twins = approvedTwins(w)
+            // An earlier version could leave both on.
+            val bank = w.load().banks.single { it.bankId == BARQ }
+            w.saveBank(w.load().generation, bank.copy(patterns = bank.currentPatterns.filter { it.id in twins.toList() }
+                .map { it.copy(revision = it.revision + 1, enabled = true) }))
+            c.sms.processRawSmsUseCase.ingest(sms("stopped", unusual))
+            val stopped = detail(c, "stopped")
+            assertEquals(ReviewReasonLabels.PATTERN_CONFLICT, stopped.reasonLabels.first())
+            assertNull(stopped.approvalPatternId)
+            c.sms.processRawSmsUseCase.ingest(sms("unknown", "رسالة بصياغة جديدة\n100.00 SAR"))
+            assertFalse(ReviewReasonLabels.PATTERN_CONFLICT in detail(c, "unknown").reasonLabels)
+        }
+    }
+
+    /** Two patterns taught before for the same wording, both approved and off. */
+    private suspend fun approvedTwins(w: MessagePatternsWorkflow): Pair<String, String> {
+        val account = w.confirmPatternAccount(BARQ, "1234")
+        val ids = listOf("twin-first", "twin-second").onEach { id ->
+            w.storeTaughtPattern(BARQ, "barq app", PatternOperation.TRANSFER_OUT, unusual,
+                listOf("amount" to "250.00 SAR", "counterparty" to "TEST PERSON", "occurred_at" to "2026-09-26 16:29"), id)
+            w.saveFinancial(w.previewFinancial(w.catalog().generation, BARQ, id, PatternOperation.TRANSFER_OUT, account.id, unusual, null, emptySet()))
+            w.setEnabled(w.catalog().generation, BARQ, id, false)
+        }
+        return ids[0] to ids[1]
+    }
+
+    private suspend fun detail(c: AppContainer, rawSmsId: String): com.baraa.masroof.presentation.review.ReviewDetailUi {
+        val loader = com.baraa.masroof.application.review.ReviewDetailLoader(c.review.reviewWorkflowService, c.storage.rawSmsRepository,
+            c.review.effectiveParsedEventProvider, c.storage.userDecisionRepository, provenance = { null })
+        return com.baraa.masroof.presentation.review.ReviewPresentationMapper(c.review.reviewWorkflowService, c.review.reviewOwnershipWorkflow,
+            emptyList(), c.storage.appLocaleRepository, java.time.ZoneOffset.UTC, c.patterns.messagePatternsWorkflow::reviewPatternState)
+            .toDetailUi(requireNotNull(loader.loadDetail(c.storage.reviewRepository.findByRawSmsId(rawSmsId)!!.id)), emptyList())
     }
 
     private lateinit var context: com.baraa.masroof.testsupport.TestStorageContext

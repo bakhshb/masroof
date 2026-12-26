@@ -565,7 +565,7 @@ private fun OwnershipStep(
                 MasroofCard {
                     Text(settingsBankLabel(Bank(bank.bankId)), style = MaterialTheme.typography.titleMedium)
                     Text(bankSupportLabel(bank).first)
-                    Text(stringResource(R.string.onboarding_bank_teach_later), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.onboarding_bank_not_automatic), style = MaterialTheme.typography.bodySmall)
                 }
             }
             com.baraa.masroof.presentation.common.MasroofOutlinedButton(onAddManual, Modifier.fillMaxWidth(), enabled = !busy) {
@@ -674,7 +674,7 @@ private fun CompletionStep(modifier: Modifier, state: OnboardingUiState, onEnter
         Text(stringResource(R.string.onboarding_done_counts, state.ownedAccountsCount, state.ownedCardsCount, state.reviewRequiredCount))
         if (state.bankCatalog?.banks.orEmpty().any { it.bankId in state.selectedBankIds && it.currentPatterns.none { pattern -> pattern.canApply } }) {
             Spacer(Modifier.height(MasroofSpacing.sectionGap))
-            Text(stringResource(R.string.onboarding_bank_teach_later), style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.onboarding_bank_not_automatic), style = MaterialTheme.typography.bodySmall)
         }
         Spacer(Modifier.height(MasroofSpacing.largeGap))
         IconTextButton(

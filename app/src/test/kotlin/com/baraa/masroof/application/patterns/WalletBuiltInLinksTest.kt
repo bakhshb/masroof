@@ -5,6 +5,7 @@ import com.baraa.masroof.testsupport.TestSmsBodies.VOUCHER_CODE
 import com.baraa.masroof.testsupport.bundledPatterns
 import com.baraa.masroof.testsupport.ingest
 import com.baraa.masroof.testsupport.putPatterns
+import com.baraa.masroof.testsupport.storeTaughtPattern
 import com.baraa.masroof.testsupport.uniqueStorageContext
 import com.baraa.masroof.testsupport.withAppContainer
 import com.baraa.masroof.application.AppContainer
@@ -76,9 +77,8 @@ class WalletBuiltInLinksTest {
         fixture { c ->
             val w = c.patterns.messagePatternsWorkflow
             val body = "دفع قطة\nمبلغ:37.50 ر.س\nإلى:TEST PERSON A\nفي:13/10/26 12:30"
-            val taught = w.saveTeaching(w.teach(w.load().generation, "BANK_STC", "STC Bank", PatternOperation.TRANSFER_OUT, body,
-                listOf(binding(body, "amount", "37.50 ر.س"), binding(body, "counterparty", "TEST PERSON A"), binding(body, "occurred_at", "13/10/26 12:30"))))
-            val mine = taught.banks.single { it.bankId == "BANK_STC" }.currentPatterns.single { it.id !in BUNDLED_STC }.id
+            val mine = w.storeTaughtPattern("BANK_STC", "STC Bank", PatternOperation.TRANSFER_OUT, body,
+                listOf("amount" to "37.50 ر.س", "counterparty" to "TEST PERSON A", "occurred_at" to "13/10/26 12:30")).id
             w.setEnabled(w.load().generation, "BANK_STC", mine, true)
             val account = w.confirmPatternAccount("BANK_STC", "4321")
             w.saveFinancial(w.previewFinancial(w.load().generation, "BANK_STC", mine, PatternOperation.TRANSFER_OUT,
@@ -127,10 +127,8 @@ class WalletBuiltInLinksTest {
             val w = c.patterns.messagePatternsWorkflow
             val account = w.confirmPatternAccount("BANK_BARQ", "1482")
             if (!builtInOn) w.setEnabled(w.load().generation, "BANK_BARQ", "barq.transfer-in", false)
-            val taught = w.saveTeaching(w.teach(w.load().generation, "BANK_BARQ", "barq app", PatternOperation.TRANSFER_IN, body,
-                listOf(binding(body, "amount", "100.00 SAR"), binding(body, "source_account", "**5555"),
-                    binding(body, "occurred_at", "2026-10-02 22:01"))))
-            val mine = taught.banks.single { it.bankId == "BANK_BARQ" }.currentPatterns.single { it.roleProfile == null && it.id != MARKETPLACE }.id
+            val mine = w.storeTaughtPattern("BANK_BARQ", "barq app", PatternOperation.TRANSFER_IN, body,
+                listOf("amount" to "100.00 SAR", "source_account" to "**5555", "occurred_at" to "2026-10-02 22:01")).id
             w.setEnabled(w.load().generation, "BANK_BARQ", mine, true)
             w.saveFinancial(w.previewFinancial(w.load().generation, "BANK_BARQ", mine, PatternOperation.TRANSFER_IN,
                 account.id, body, null, setOf("source_account")))
@@ -205,9 +203,6 @@ class WalletBuiltInLinksTest {
 
     private val BUNDLED_STC = setOf("stc-internal-in", "stc-internal-out", "stc-internal-out-ar", "stc-local-in", "stc-qattah",
         "stc-qattah-ar", "stc-sarie-in", "stc-top-up", "stc-outward-internal", "stc-prepaid-payment", "stc-qattah-in", "stc-visa-purchase")
-
-    private fun binding(body: String, field: String, value: String) =
-        body.indexOf(value).let { PatternBinding(field, it, it + value.length) }
 
     private suspend fun assertPosted(c: AppContainer, id: String, sender: String, body: String,
         sourceLast4: String? = null, destinationLast4: String? = null) {

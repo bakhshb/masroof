@@ -3,6 +3,7 @@ package com.baraa.masroof.application.patterns
 import com.baraa.masroof.testsupport.correction
 import com.baraa.masroof.testsupport.saveCorrection
 import com.baraa.masroof.testsupport.ingest
+import com.baraa.masroof.testsupport.storeTaughtPattern
 import com.baraa.masroof.testsupport.uniqueStorageContext
 import com.baraa.masroof.testsupport.withAppContainer
 import com.baraa.masroof.application.interpretation.ConfiguredPatternAdapters
@@ -58,7 +59,6 @@ class PatternProcessingMilestoneTest {
             val body = "Inward transfer (SARIE)\n100.00 SAR\nFrom TEST PERSON\nFrom BJAZ\nAccount\n02-09-2026 08:01\nRef. No. *8PJ7"
             c.sms.processRawSmsUseCase.ingest(sms("empty-sarie-account", body))
             assertTrue(c.storage.financialTransactionRepository.listAll().isEmpty())
-            val review = requireNotNull(c.storage.reviewRepository.findByRawSmsId("empty-sarie-account"))
             val account = w.confirmPatternAccount("BANK_STC", "1234")
             val missingReference = runCatching {
                 w.previewFinancial(w.load().generation, "BANK_STC", "stc-sarie-in", PatternOperation.TRANSFER_IN,
@@ -68,7 +68,7 @@ class PatternProcessingMilestoneTest {
             val approved = w.saveFinancial(w.previewFinancial(w.load().generation, "BANK_STC", "stc-sarie-in",
                 PatternOperation.TRANSFER_IN, account.id, body, null, setOf("account_reference", "counterparty_bank")))
             assertTrue(c.storage.financialTransactionRepository.listAll().isEmpty())
-            assertEquals(1, w.applyPending("BANK_STC", approved.generation, review.id).posted)
+            assertEquals(1, w.applyPending("BANK_STC", approved.generation, "stc-sarie-in").posted)
             val event = requireNotNull(c.storage.parsedEventRepository.findByRawSmsId("empty-sarie-account")).event
             assertEquals(ParseStatus.SUCCESS, event.parseStatus)
             assertEquals(MessageFamily.TRANSFER_IN, event.messageFamily)
@@ -105,9 +105,8 @@ class PatternProcessingMilestoneTest {
                 CardConfiguration(CardNetwork.VISA, CardType.CREDIT, CardRole.STANDALONE))
             val card = requireNotNull(c.storage.cardRegistryRepository.get(ref))
             val body = "Purchase\nCard:8219\nAmount:10SAR\nMerchant:SHOP\nAt:2026-10-15 12:30"
-            val bindings = listOf("card" to "8219", "amount" to "10SAR", "merchant" to "SHOP", "occurred_at" to "2026-10-15 12:30")
-                .map { (field, value) -> PatternBinding(field, body.indexOf(value), body.indexOf(value) + value.length) }
-            w.saveTeaching(w.teach(w.catalog().generation, bankId, "CardBank", PatternOperation.PURCHASE, body, bindings))
+            val fields = listOf("card" to "8219", "amount" to "10SAR", "merchant" to "SHOP", "occurred_at" to "2026-10-15 12:30")
+            w.storeTaughtPattern(bankId, "CardBank", PatternOperation.PURCHASE, body, fields)
             c.sms.processRawSmsUseCase.ingest(sms("card-pending", body, "CardBank"))
             val patternId = w.catalog().banks.single { it.bankId == bankId }.currentPatterns.single().id
             val preview = w.previewFinancial(w.catalog().generation, bankId, patternId, PatternOperation.PURCHASE,
@@ -136,9 +135,8 @@ class PatternProcessingMilestoneTest {
             val card = requireNotNull(c.storage.cardRegistryRepository.get(c.dashboard.settingsRegistryWorkflow.addCard(bankId, "8219", null, config)))
             val other = requireNotNull(c.storage.cardRegistryRepository.get(c.dashboard.settingsRegistryWorkflow.addCard(bankId, "1111", null, config)))
             val body = "Purchase\nCard:8219\nAmount:10SAR\nMerchant:SHOP\nAt:2026-10-15 12:30"
-            val bindings = listOf("card" to "8219", "amount" to "10SAR", "occurred_at" to "2026-10-15 12:30")
-                .map { (field, value) -> PatternBinding(field, body.indexOf(value), body.indexOf(value) + value.length) }
-            w.saveTeaching(w.teach(w.catalog().generation, bankId, "GuardBank", PatternOperation.PURCHASE, body, bindings))
+            val fields = listOf("card" to "8219", "amount" to "10SAR", "occurred_at" to "2026-10-15 12:30")
+            w.storeTaughtPattern(bankId, "GuardBank", PatternOperation.PURCHASE, body, fields)
             val before = w.load()
             val id = before.banks.single { it.bankId == bankId }.currentPatterns.single().id
             suspend fun problem(generation: Long, cardId: String?) = (runCatching {
@@ -161,8 +159,8 @@ class PatternProcessingMilestoneTest {
                 CardConfiguration(CardNetwork.VISA, CardType.CREDIT, CardRole.STANDALONE))))
             fun purchase(card: String) = "Purchase\nCard: $card\nAmount:10SAR\nMerchant:SHOP\nAt:2026-10-15 12:30"
             val taughtBody = purchase("*8219")
-            w.saveTeaching(w.teach(w.catalog().generation, bankId, "SpellingBank", PatternOperation.PURCHASE, taughtBody,
-                bindings(taughtBody, listOf("card" to "*8219", "amount" to "10SAR", "merchant" to "SHOP", "occurred_at" to "2026-10-15 12:30"))))
+            w.storeTaughtPattern(bankId, "SpellingBank", PatternOperation.PURCHASE, taughtBody,
+                listOf("card" to "*8219", "amount" to "10SAR", "merchant" to "SHOP", "occurred_at" to "2026-10-15 12:30"))
             val patternId = w.catalog().banks.single { it.bankId == bankId }.currentPatterns.single().id
             val cards = listOf("*8219", "**\u0668\u0662\u0661\u0669", "\u06F8\u06F2\u06F1\u06F9", "XX8219", "(8219)", "8219**", "\u200F8219\u200E", "82\u064019")
             assertEquals(cards.associateWith { "8219" }, cards.associateWith { spelling -> runCatching {
@@ -187,9 +185,8 @@ class PatternProcessingMilestoneTest {
                 CardConfiguration(CardNetwork.VISA, CardType.DEBIT))
             val card = requireNotNull(c.storage.cardRegistryRepository.get(ref))
             val body = "Purchase\nCard: *8219\nAmount:10SAR\nMerchant:SHOP\nAt:2026-10-15 12:30"
-            val bindings = listOf("card" to "*8219", "amount" to "10SAR", "merchant" to "SHOP", "occurred_at" to "2026-10-15 12:30")
-                .map { (field, value) -> PatternBinding(field, body.indexOf(value), body.indexOf(value) + value.length) }
-            w.saveTeaching(w.teach(w.catalog().generation, "BANK_STC", "STC Bank", PatternOperation.PURCHASE, body, bindings))
+            val fields = listOf("card" to "*8219", "amount" to "10SAR", "merchant" to "SHOP", "occurred_at" to "2026-10-15 12:30")
+            w.storeTaughtPattern("BANK_STC", "STC Bank", PatternOperation.PURCHASE, body, fields)
             c.sms.processRawSmsUseCase.ingest(sms("stc-card-pending", body))
             val bundled = setOf("stc-internal-in", "stc-internal-out", "stc-local-in", "stc-qattah", "stc-sarie-in", "stc-top-up",
                 "stc-qattah-ar", "stc-internal-out-ar", "stc-outward-internal", "stc-prepaid-payment", "stc-qattah-in", "stc-visa-purchase")
@@ -207,25 +204,21 @@ class PatternProcessingMilestoneTest {
             val w = c.patterns.messagePatternsWorkflow
             val body = "حوالة صادرة داخلية\nالمبلغ: 250.00 SAR\nإلى : **0312\n2026-09-26 16:29"
             c.sms.processRawSmsUseCase.ingest(sms("barq-out", body, sender = "barq app"))
-            val bindings = listOf("amount" to "250.00 SAR", "account_reference" to "**0312", "occurred_at" to "2026-09-26 16:29")
-                .map { (field, value) -> PatternBinding(field, body.indexOf(value), body.indexOf(value) + value.length) }
-            val taught = w.teach(w.catalog().generation, "BANK_BARQ", "barq app", PatternOperation.TRANSFER_OUT, body, bindings)
-            w.saveTeaching(taught)
+            val fields = listOf("amount" to "250.00 SAR", "account_reference" to "**0312", "occurred_at" to "2026-09-26 16:29")
+            val taught = w.storeTaughtPattern("BANK_BARQ", "barq app", PatternOperation.TRANSFER_OUT, body, fields)
             val account = w.confirmPatternAccount("BANK_BARQ", "4321")
-            val approved = w.saveFinancial(w.previewFinancial(w.catalog().generation, "BANK_BARQ", taught.pattern.id,
+            val approved = w.saveFinancial(w.previewFinancial(w.catalog().generation, "BANK_BARQ", taught.id,
                 PatternOperation.TRANSFER_OUT, account.id, body, null, setOf("account_reference")))
-            val active = w.setEnabled(approved.generation, "BANK_BARQ", taught.pattern.id, true)
+            val active = w.setEnabled(approved.generation, "BANK_BARQ", taught.id, true)
             val row = w.previewPending("BANK_BARQ", active.generation).rows.single()
             assertEquals(PendingPatternStatus.MATCHED, row.status)
-            assertEquals(taught.pattern.id, row.matches.single().patternId)
+            assertEquals(taught.id, row.matches.single().patternId)
             assertEquals(1, w.applyPending("BANK_BARQ", active.generation).posted)
         }
     }
 
     private val barqOut = "حوالة صادرة داخلية\nالمبلغ: 175.74 SAR\nإلى : **0312\n2026-10-16 13:02"
     private val barqOutFields = listOf("amount" to "175.74 SAR", "destination_account" to "**0312", "occurred_at" to "2026-10-16 13:02")
-    private fun bindings(body: String, fields: List<Pair<String, String>>) =
-        fields.map { (field, value) -> PatternBinding(field, body.indexOf(value), body.indexOf(value) + value.length) }
 
     /** Approves and switches the pattern on; taught patterns start off. */
     private suspend fun approveBarqOut(w: MessagePatternsWorkflow, patternId: String): MessagePatternConfiguration {
@@ -240,10 +233,9 @@ class PatternProcessingMilestoneTest {
         fixture { c ->
             val w = c.patterns.messagePatternsWorkflow
             c.sms.processRawSmsUseCase.ingest(sms("barq-out-1", barqOut, sender = "barq app"))
-            val taught = w.teach(w.catalog().generation, "BANK_BARQ", "barq app", PatternOperation.TRANSFER_OUT, barqOut, bindings(barqOut, barqOutFields))
-            w.saveTeaching(taught)
-            assertEquals(1, w.approvalExamples("BANK_BARQ", w.catalog().generation, taught.pattern.id).size)
-            assertEquals(1, w.applyPending("BANK_BARQ", approveBarqOut(w, taught.pattern.id).generation).posted)
+            val taught = w.storeTaughtPattern("BANK_BARQ", "barq app", PatternOperation.TRANSFER_OUT, barqOut, barqOutFields)
+            assertEquals(1, w.approvalExamples("BANK_BARQ", w.catalog().generation, taught.id).size)
+            assertEquals(1, w.applyPending("BANK_BARQ", approveBarqOut(w, taught.id).generation).posted)
         }
     }
 
@@ -261,25 +253,14 @@ class PatternProcessingMilestoneTest {
         }
     }
 
-    @Test fun bundledPatternsCannotBeEdited() = runBlocking {
-        fixture { c ->
-            val w = c.patterns.messagePatternsWorkflow
-            assertFalse(w.catalog().banks.single { it.bankId == "BANK_BARQ" }.currentPatterns.single { it.id == "barq.transfer-out" }.canEdit)
-            assertTrue(runCatching { w.teach(w.catalog().generation, "BANK_BARQ", "barq app", PatternOperation.TRANSFER_OUT, barqOut,
-                bindings(barqOut, barqOutFields), "barq.transfer-out") }.isFailure)
-        }
-    }
-
     @Test fun savingAnUnapprovedOverlappingPatternKeepsTheApprovedOnePosting() = runBlocking {
         fixture { c ->
             val w = c.patterns.messagePatternsWorkflow
-            val taught = w.teach(w.catalog().generation, "BANK_BARQ", "barq app", PatternOperation.TRANSFER_OUT, barqOut, bindings(barqOut, barqOutFields))
-            w.saveTeaching(taught)
-            approveBarqOut(w, taught.pattern.id)
-            val overlap = w.teach(w.catalog().generation, "BANK_BARQ", "barq app", PatternOperation.TRANSFER_OUT, barqOut,
-                bindings(barqOut, barqOutFields.filter { it.first != "destination_account" }))
-            w.saveTeaching(overlap)
-            w.setEnabled(w.load().generation, "BANK_BARQ", overlap.pattern.id, true)
+            val taught = w.storeTaughtPattern("BANK_BARQ", "barq app", PatternOperation.TRANSFER_OUT, barqOut, barqOutFields)
+            approveBarqOut(w, taught.id)
+            val overlap = w.storeTaughtPattern("BANK_BARQ", "barq app", PatternOperation.TRANSFER_OUT, barqOut,
+                barqOutFields.filter { it.first != "destination_account" }, id = "overlap")
+            w.setEnabled(w.load().generation, "BANK_BARQ", overlap.id, true)
             c.sms.processRawSmsUseCase.ingest(sms("barq-out-3", barqOut.replace("175.74", "99.00"), sender = "barq app"))
             assertEquals(1, c.storage.financialTransactionRepository.listAll().size)
         }
@@ -288,44 +269,43 @@ class PatternProcessingMilestoneTest {
     @Test fun restoringAnOlderApprovedRevisionAsksForApprovalAgain() = runBlocking {
         fixture { c ->
             val w = c.patterns.messagePatternsWorkflow
-            val taught = w.teach(w.catalog().generation, "BANK_BARQ", "barq app", PatternOperation.TRANSFER_OUT, barqOut, bindings(barqOut, barqOutFields))
-            w.saveTeaching(taught)
-            approveBarqOut(w, taught.pattern.id)
-            // A different operation never keeps its approval, so the current revision is unapproved.
-            w.saveTeaching(w.teach(w.catalog().generation, "BANK_BARQ", "barq app", PatternOperation.BILL_PAYMENT, barqOut,
-                bindings(barqOut, barqOutFields.filter { it.first != "destination_account" }), taught.pattern.id))
-            val restored = w.restoreRevision(w.catalog().generation, "BANK_BARQ", taught.pattern.id, 2).toCatalog()
-                .banks.single { it.bankId == "BANK_BARQ" }.currentPatterns.single { it.id == taught.pattern.id }
+            val taught = w.storeTaughtPattern("BANK_BARQ", "barq app", PatternOperation.TRANSFER_OUT, barqOut, barqOutFields)
+            approveBarqOut(w, taught.id)
+            // An edit of an earlier version left the current revision unapproved.
+            val bank = w.load().banks.single { it.bankId == "BANK_BARQ" }
+            val approved = bank.currentPatterns.single { it.id == taught.id }
+            w.saveBank(w.load().generation, bank.copy(patterns = listOf(approved.copy(revision = approved.revision + 1, factContract = null))))
+            val restored = w.restoreRevision(w.catalog().generation, "BANK_BARQ", taught.id, 2).toCatalog()
+                .banks.single { it.bankId == "BANK_BARQ" }.currentPatterns.single { it.id == taught.id }
             assertEquals(PatternApprovalStatus.PREVIEW_ONLY, restored.status)
             // Toggling keeps the current approval.
-            approveBarqOut(w, taught.pattern.id)
-            w.setEnabled(w.catalog().generation, "BANK_BARQ", taught.pattern.id, false)
-            w.setEnabled(w.catalog().generation, "BANK_BARQ", taught.pattern.id, true)
+            approveBarqOut(w, taught.id)
+            w.setEnabled(w.catalog().generation, "BANK_BARQ", taught.id, false)
+            w.setEnabled(w.catalog().generation, "BANK_BARQ", taught.id, true)
             assertEquals(PatternApprovalStatus.APPROVED, w.catalog().banks.single { it.bankId == "BANK_BARQ" }
-                .currentPatterns.single { it.id == taught.pattern.id }.status)
+                .currentPatterns.single { it.id == taught.id }.status)
         }
     }
 
     @Test fun approvalOffersOnlyMovementsThatFitTheTaughtFields() = runBlocking {
         fixture { c ->
             val w = c.patterns.messagePatternsWorkflow
-            val taught = w.teach(w.catalog().generation, "BANK_BARQ", "barq app", PatternOperation.TRANSFER_OUT, barqOut, bindings(barqOut, barqOutFields))
-            w.saveTeaching(taught)
-            val view = w.catalog().banks.single { it.bankId == "BANK_BARQ" }.currentPatterns.single { it.id == taught.pattern.id }
+            val taught = w.storeTaughtPattern("BANK_BARQ", "barq app", PatternOperation.TRANSFER_OUT, barqOut, barqOutFields)
+            val view = w.catalog().banks.single { it.bankId == "BANK_BARQ" }.currentPatterns.single { it.id == taught.id }
             assertEquals(listOf(PatternOperation.TRANSFER_IN, PatternOperation.TRANSFER_OUT), view.operations)
             val account = w.confirmPatternAccount("BANK_BARQ", "1482")
-            assertTrue(runCatching { w.previewFinancial(w.catalog().generation, "BANK_BARQ", taught.pattern.id,
+            assertTrue(runCatching { w.previewFinancial(w.catalog().generation, "BANK_BARQ", taught.id,
                 PatternOperation.PURCHASE, account.id, barqOut, null, setOf("destination_account")) }.isFailure)
         }
     }
 
-    @Test fun bundledRoleThatCannotCompleteAMessageAsksForTeachingInsteadOfOfferingProcessing() = runBlocking {
+    @Test fun bundledRoleThatOnlyLacksItsLinkIsNotOfferedForProcessing() = runBlocking {
         fixture { c ->
             val w = c.patterns.messagePatternsWorkflow
             c.sms.processRawSmsUseCase.ingest(sms("barq-in", "حوالة واردة داخلية\n100.00 SAR\nحساب المرسل: **1482\n2026-10-02 22:01",
                 sender = "barq app"))
             val report = w.previewPending("BANK_BARQ", w.catalog().generation)
-            assertEquals(PendingPatternStatus.INCOMPLETE, report.rows.single().status)
+            assertEquals(PendingPatternStatus.LINK_NEEDED, report.rows.single().status)
             assertEquals(0, report.matchingCount("barq.transfer-in"))
         }
     }
@@ -349,20 +329,20 @@ class PatternProcessingMilestoneTest {
             val w = c.patterns.messagePatternsWorkflow
             val body = "حوالة صادرة داخلية\nالمبلغ: 250.00 SAR\nإلى : **0312\n2026-09-26 16:29"
             c.sms.processRawSmsUseCase.ingest(sms("barq-dup", body, sender = "barq app"))
-            val bindings = listOf("amount" to "250.00 SAR", "account_reference" to "**0312", "occurred_at" to "2026-09-26 16:29")
-                .map { (field, value) -> PatternBinding(field, body.indexOf(value), body.indexOf(value) + value.length) }
+            val fields = listOf("amount" to "250.00 SAR", "account_reference" to "**0312", "occurred_at" to "2026-09-26 16:29")
             val account = w.confirmPatternAccount("BANK_BARQ", "4321")
             val ids = List(2) {
-                val taught = w.teach(w.catalog().generation, "BANK_BARQ", "barq app", PatternOperation.TRANSFER_OUT, body, bindings)
-                w.saveTeaching(taught)
-                w.saveFinancial(w.previewFinancial(w.catalog().generation, "BANK_BARQ", taught.pattern.id,
+                val taught = w.storeTaughtPattern("BANK_BARQ", "barq app", PatternOperation.TRANSFER_OUT, body, fields, id = "twin-$it")
+                w.saveFinancial(w.previewFinancial(w.catalog().generation, "BANK_BARQ", taught.id,
                     PatternOperation.TRANSFER_OUT, account.id, body, null, setOf("account_reference")))
                 // Approval switches a pattern on and rejects an overlap with an active one; switch it off so the twin can be approved.
-                w.setEnabled(w.catalog().generation, "BANK_BARQ", taught.pattern.id, false)
-                taught.pattern.id
+                w.setEnabled(w.catalog().generation, "BANK_BARQ", taught.id, false)
+                taught.id
             }
-            // Two approved while off can both be switched on; the overlap is then reported, never resolved by guessing.
-            ids.forEach { w.setEnabled(w.catalog().generation, "BANK_BARQ", it, true) }
+            // An earlier version could leave both on; the overlap is then reported, never resolved by guessing.
+            val bank = w.load().banks.single { it.bankId == "BANK_BARQ" }
+            w.saveBank(w.load().generation, bank.copy(patterns = bank.currentPatterns.filter { it.id in ids }
+                .map { it.copy(revision = it.revision + 1, enabled = true) }))
             val report = w.previewPending("BANK_BARQ", w.catalog().generation)
             assertEquals(PendingPatternStatus.PATTERN_CONFLICT, report.rows.single().status)
             assertTrue(report.conflictingPatternIds.containsAll(ids))
@@ -374,13 +354,11 @@ class PatternProcessingMilestoneTest {
             val w = c.patterns.messagePatternsWorkflow
             w.addBank(w.catalog().generation, "Shop bank", "ShopBank", "SHOP_BANK")
             val body = "Purchase\nAmount:10SAR\nMerchant:SHOP\nAt:2026-10-15 12:30"
-            val bindings = listOf("amount" to "10SAR", "merchant" to "SHOP", "occurred_at" to "2026-10-15 12:30")
-                .map { (field, value) -> PatternBinding(field, body.indexOf(value), body.indexOf(value) + value.length) }
-            val taught = w.teach(w.catalog().generation, "SHOP_BANK", "ShopBank", PatternOperation.PURCHASE, body, bindings)
-            w.saveTeaching(taught)
+            val fields = listOf("amount" to "10SAR", "merchant" to "SHOP", "occurred_at" to "2026-10-15 12:30")
+            val taught = w.storeTaughtPattern("SHOP_BANK", "ShopBank", PatternOperation.PURCHASE, body, fields)
             c.sms.processRawSmsUseCase.ingest(sms("shop-pending", body, "ShopBank"))
-            assertEquals(0, w.previewPending("SHOP_BANK", w.catalog().generation).matchingCount(taught.pattern.id))
-            assertEquals(listOf(body), w.approvalExamples("SHOP_BANK", w.catalog().generation, taught.pattern.id).map { it.body })
+            assertEquals(0, w.previewPending("SHOP_BANK", w.catalog().generation).matchingCount(taught.id))
+            assertEquals(listOf(body), w.approvalExamples("SHOP_BANK", w.catalog().generation, taught.id).map { it.body })
         }
     }
 
@@ -389,31 +367,6 @@ class PatternProcessingMilestoneTest {
     private fun sms(id: String, body: String, sender: String = "STC Bank") = RawSms(id, sender, body,
         Instant.parse("2026-10-15T10:00:00Z"), id, SmsBodyHasher.sha256Hex(body))
     private val incoming = "Internal incoming transfer\nAmount:10SAR\nFrom:TEST PERSON\nAcc:321\nAt:15/10/26 12:30"
-
-    @Test fun applyToCurrentReviewLeavesOtherPendingMessagesAndManualDecisionsUntouched() = runBlocking {
-        fixture { c ->
-            val w = c.patterns.messagePatternsWorkflow
-            c.sms.processRawSmsUseCase.ingest(sms("current-ui", incoming))
-            c.sms.processRawSmsUseCase.ingest(sms("other-ui", incoming.replace("10SAR", "20SAR")))
-            val current = c.storage.reviewRepository.findByRawSmsId("current-ui")!!
-            val other = c.storage.reviewRepository.findByRawSmsId("other-ui")!!
-            val untouched = c.storage.parsedEventRepository.findByRawSmsId("other-ui")
-            val account = w.confirmPatternAccount("BANK_STC", "4321")
-            val approved = w.saveFinancial(w.previewFinancial(w.load().generation, "BANK_STC", "stc-internal-in",
-                PatternOperation.TRANSFER_IN, account.id, incoming, "account_reference", emptySet()))
-            val result = w.applyPending("BANK_STC", approved.generation, current.id)
-            assertEquals(1, result.processed)
-            assertEquals(1, result.posted)
-            assertFalse(result.incomplete)
-            assertEquals(untouched, c.storage.parsedEventRepository.findByRawSmsId("other-ui"))
-            assertEquals(ReviewStatus.REQUIRED, c.storage.reviewRepository.getById(other.id)!!.status)
-            assertEquals(0, w.applyPending("BANK_STC", approved.generation, current.id).processed)
-            c.storage.reviewRepository.markResolved(other.id, ReviewResolutionKind.USER_NON_FINANCIAL, Instant.now(), null)
-            assertEquals(0, w.applyPending("BANK_STC", approved.generation, other.id).processed)
-            assertEquals(1, c.storage.financialTransactionRepository.listAll().size)
-            assertEquals(untouched, c.storage.parsedEventRepository.findByRawSmsId("other-ui"))
-        }
-    }
 
     @Test fun pendingBatchPersistsRetryIntentWithFactsBeforeItsDerivedPass() = runBlocking {
         fixture { c ->
@@ -703,52 +656,6 @@ class PatternProcessingMilestoneTest {
             assertEquals(ReviewStatus.RESOLVED, c.storage.reviewRepository.findByRawSmsId("pending")!!.status)
             assertTrue(c.sms.processRawSmsUseCase.ingest(sms("different", incoming.replace("321", "322"))) is SmsIngestionResult.ReviewRequired)
             assertEquals(1, c.storage.financialTransactionRepository.listAll().size)
-        }
-    }
-
-    @Test fun editingAnApprovedPatternKeepsApprovalOnlyWhenTheSameCheckPassesAgain() = runBlocking {
-        fixture { c ->
-            val w = c.patterns.messagePatternsWorkflow
-            w.addBank(w.catalog().generation, "Edit bank", "EditBank", "EDIT_BANK")
-            val body = "Purchase\nAmount:10SAR\nMerchant:SHOP\nAt:2026-10-15 12:30"
-            fun bind(vararg values: Pair<String, String>) = values.map { (field, value) ->
-                PatternBinding(field, body.indexOf(value), body.indexOf(value) + value.length) }
-            w.saveTeaching(w.teach(w.catalog().generation, "EDIT_BANK", "EditBank", PatternOperation.PURCHASE, body,
-                bind("amount" to "10SAR", "occurred_at" to "2026-10-15 12:30")))
-            val id = w.catalog().banks.single { it.bankId == "EDIT_BANK" }.currentPatterns.single().id
-            val account = w.confirmPatternAccount("EDIT_BANK", "1234")
-            w.saveFinancial(w.previewFinancial(w.catalog().generation, "EDIT_BANK", id, PatternOperation.PURCHASE,
-                account.id, body, null, emptySet()))
-            val kept = w.saveTeaching(w.teach(w.load().generation, "EDIT_BANK", "EditBank", PatternOperation.PURCHASE, body,
-                bind("amount" to "10SAR", "merchant" to "SHOP", "occurred_at" to "2026-10-15 12:30"), patternId = id))
-            val edited = kept.banks.single { it.bankId == "EDIT_BANK" }.currentPatterns.single()
-            assertEquals("1234", edited.factContract?.accountBindings?.single()?.last4)
-            assertTrue(edited.enabled)
-            // A different operation is a different financial meaning, so it always needs a fresh approval.
-            val changed = w.saveTeaching(w.teach(kept.generation, "EDIT_BANK", "EditBank", PatternOperation.REFUND, body,
-                bind("amount" to "10SAR", "occurred_at" to "2026-10-15 12:30"), patternId = id))
-            assertNull(changed.banks.single { it.bankId == "EDIT_BANK" }.currentPatterns.single().factContract)
-        }
-    }
-
-    @Test fun editingFromAnotherAccountsMessageDropsApproval() = runBlocking {
-        fixture { c ->
-            val w = c.patterns.messagePatternsWorkflow
-            w.addBank(w.catalog().generation, "Edit bank", "EditBank", "EDIT_BANK")
-            val body = "Transfer in\nAmount:10SAR\nAcc:321\nAt:2026-10-15 12:30"
-            fun bind(text: String, vararg values: Pair<String, String>) = values.map { (field, value) ->
-                PatternBinding(field, text.indexOf(value), text.indexOf(value) + value.length) }
-            w.saveTeaching(w.teach(w.catalog().generation, "EDIT_BANK", "EditBank", PatternOperation.TRANSFER_IN, body,
-                bind(body, "amount" to "10SAR", "account_reference" to "321", "occurred_at" to "2026-10-15 12:30")))
-            val id = w.catalog().banks.single { it.bankId == "EDIT_BANK" }.currentPatterns.single().id
-            val account = w.confirmPatternAccount("EDIT_BANK", "4321")
-            w.saveFinancial(w.previewFinancial(w.catalog().generation, "EDIT_BANK", id, PatternOperation.TRANSFER_IN,
-                account.id, body, "account_reference", emptySet()))
-            // The second account's message carries 765; keeping approval would credit it to ****4321.
-            val other = body.replace("321", "765")
-            val edited = w.saveTeaching(w.teach(w.load().generation, "EDIT_BANK", "EditBank", PatternOperation.TRANSFER_IN, other,
-                bind(other, "amount" to "10SAR", "account_reference" to "765", "occurred_at" to "2026-10-15 12:30"), patternId = id))
-            assertNull(edited.banks.single { it.bankId == "EDIT_BANK" }.currentPatterns.single().factContract)
         }
     }
 

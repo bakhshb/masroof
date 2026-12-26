@@ -6,9 +6,13 @@ object ReviewReasonLabels {
     /** Not a stored reason: the detail screen adds it when the user chose the bank of the message. */
     const val USER_SELECTED_BANK = "user_selected_bank"
 
+    /** Not a stored reason: the detail screen adds it when two of the bank's active patterns read the message. */
+    const val PATTERN_CONFLICT = "pattern_conflict"
+
     fun labelRes(reason: String): Int? {
         return when (reason) {
             USER_SELECTED_BANK -> R.string.review_reason_user_selected_bank
+            PATTERN_CONFLICT -> R.string.review_reason_pattern_conflict
             "transfer_pending_match" -> R.string.review_reason_transfer_pending_match
             "bill_payment_financial_treatment_unresolved" ->
                 R.string.review_reason_bill_payment

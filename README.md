@@ -34,7 +34,7 @@ The app includes an update checker. Choose stable or nightly releases in Setting
 - **Track cards and commitments:** debit spending, shared credit-facility dues, loans, and recurring payments.
 - **Find the evidence:** transaction search, filters, SMS details, and a review inbox with explicit corrections.
 - **Choose what to import:** bank-scoped historical SMS import with inclusive receipt dates, duplicate protection, and retry recovery.
-- **Teach message patterns:** review extracted fields and explicitly approve financial patterns before applying them.
+- **Approve message patterns:** link your account and explicitly approve a built-in pattern before it posts.
 - **Explore spending:** historical spending, purchase forecasts, recurring-payment suggestions, and optional phone alerts.
 - **Keep a backup:** encrypted export and recovery, including settings, analysis, and message patterns.
 
@@ -51,7 +51,7 @@ Forecasts and suggestions are advisory. Local learning reuses your explicit corr
 | SAB | Bundled role definitions |
 | Saudi National Bank (SNB) | Bundled role definitions |
 | STC Bank | Eight bundled templates; preview only until you approve them financially |
-| Other configured banks | Catalog visibility is not automatic parsing support; teach and approve suitable patterns in Settings |
+| Other configured banks | Catalog visibility is not automatic parsing support; approve available patterns in Settings; other messages stay in review |
 
 A bank name in the catalog does not guarantee every message format is supported. Unknown, suspected, and ambiguous messages remain reviewable. Account/card ownership is always a separate decision.
 

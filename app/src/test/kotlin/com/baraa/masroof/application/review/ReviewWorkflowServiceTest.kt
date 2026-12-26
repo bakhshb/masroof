@@ -468,6 +468,33 @@ class ReviewWorkflowServiceTest {
     }
 
     @Test
+    fun anExternalTransferIsOfferedExactlyWhenItsWriteWouldNotBeRefused() = runBlocking {
+        val mine = AccountReference(Bank.BANK_ALJAZIRA, "3001")
+        val stranger = AccountReference(Bank.BANK_ALJAZIRA, "7777")
+        confirmation.confirmAccountOwned(mine)
+        val out = event("pe-out", "sms-out", MessageFamily.TRANSFER_OUT, money("10.00"), source = mine)
+        val incoming = event("pe-in", "sms-in", MessageFamily.TRANSFER_IN, money("10.00"), destination = mine)
+        val refusals = listOf(
+            out.copy(sourceAccountRef = null) to "missing_source",
+            out.copy(sourceAccountRef = stranger) to "source_not_owned",
+            out.copy(amount = null) to "missing_amount",
+            out.copy(destinationAccountRef = mine) to "same_transfer_account",
+            // The paying side of a top-up is named, but it is never the account the money entered.
+            incoming.copy(sourceAccountRef = mine, destinationAccountRef = null) to "missing_destination",
+            incoming.copy(destinationAccountRef = stranger) to "destination_not_owned",
+        )
+        (refusals + listOf(out to null, incoming to null)).forEachIndexed { index, (template, refusal) ->
+            val smsId = "sms-$index"
+            persistEvent(smsId, template.copy(id = "pe-$index", rawSmsId = smsId))
+            val review = reviewRepo.upsertRequired(smsId, ReviewKind.NEEDS_REVIEW, listOf("missing_facts"), clock.now())
+            assertEquals("$refusal", refusal == null, workflow.canResolveTransferAsExternal(smsId))
+            val direction = if (template.messageFamily == MessageFamily.TRANSFER_IN) ExternalTransferDirection.INCOMING
+                else ExternalTransferDirection.OUTGOING
+            assertEquals(refusal, (workflow.resolveTransferAsExternal(review.id, direction) as? ReviewWorkflowResult.Rejected)?.reason)
+        }
+    }
+
+    @Test
     fun resolveTransferAsExternal_toOwnedAccount_leavesOneAccountAndEntersTheOther() = runBlocking {
         confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
         confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3002"))

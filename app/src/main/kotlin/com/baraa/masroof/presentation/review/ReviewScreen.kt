@@ -49,6 +49,7 @@ import com.baraa.masroof.presentation.common.OwnershipInlinePrompt
 import com.baraa.masroof.presentation.common.IconLabelRow
 import com.baraa.masroof.presentation.common.IconTextButton
 import com.baraa.masroof.presentation.common.MasroofCard
+import com.baraa.masroof.presentation.common.MasroofHintBox
 import com.baraa.masroof.presentation.common.MasroofIcons
 import com.baraa.masroof.presentation.common.MasroofSecondaryScaffold
 import com.baraa.masroof.presentation.common.MasroofSectionHeader
@@ -61,10 +62,11 @@ import com.baraa.masroof.presentation.review.ReviewReasonLabels
 @Composable
 fun ReviewRoute(viewModel: ReviewViewModel, onBack: (() -> Unit)? = null) {
     val state by viewModel.uiState.collectAsState()
-    // Every Review visit shares this ViewModel, so each visit saves the message it shows (and whether it is teaching it)
+    // Every Review visit shares this ViewModel, so each visit saves the message it shows (and the pattern approval opened from it)
     // and reopens it when it returns. Only the id is saved; the message text is read again from the database.
     var openReviewId by rememberSaveable { mutableStateOf<String?>(null) }
-    var teaching by rememberSaveable { mutableStateOf(false) }
+    // The pattern whose approval was opened from the message; it stays after approving, when the message no longer needs it.
+    var approving by rememberSaveable { mutableStateOf<String?>(null) }
     var returning by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(viewModel) {
         // A new visit keeps what navigation left in the ViewModel: the list, or a message opened with the visit.
@@ -77,11 +79,11 @@ fun ReviewRoute(viewModel: ReviewViewModel, onBack: (() -> Unit)? = null) {
         var shown: String? = null
         viewModel.uiState.map { it.selectedDetail?.id }.distinctUntilChanged().collect { selected ->
             // Follow every message the ViewModel opens. Forget the visit's message only when it is closed, not while it loads.
-            // Teaching belongs to one message, so another message opens on its detail.
+            // The approval belongs to one message, so another message opens on its detail.
             if (selected != null) {
-                if (selected != openReviewId) teaching = false
+                if (selected != openReviewId) approving = null
                 openReviewId = selected
-            } else if (shown == openReviewId) { openReviewId = null; teaching = false }
+            } else if (shown == openReviewId) { openReviewId = null; approving = null }
             shown = selected
         }
     }
@@ -91,19 +93,20 @@ fun ReviewRoute(viewModel: ReviewViewModel, onBack: (() -> Unit)? = null) {
     // Recorded before the load ends, so a rotation mid-load keeps the message the user tapped. A hidden older
     // message is closed first, so Back while the new one loads acts on what is on screen.
     fun open(id: String) {
-        teaching = false
+        approving = null
         openReviewId = id
         if (viewModel.uiState.value.selectedDetail?.id != id) viewModel.closeDetail()
         viewModel.openDetail(id)
     }
     val patterns = viewModel.messagePatternsWorkflow
     val detail = state.selectedDetail?.takeIf { it.id == openReviewId }
-    if (teaching && detail != null && patterns != null) {
-        com.baraa.masroof.presentation.patterns.MessagePatternsScreen(patterns,
-            source = com.baraa.masroof.application.patterns.PatternTeachingSource(detail.bankId, requireNotNull(detail.sender), detail.body, detail.id),
-            onOpenReview = ::open, onBack = {
-                teaching = false
-                viewModel.refreshAfterPatternTeaching()
+    val approvalPattern = approving
+    val approvalBank = detail?.bankId
+    if (approvalPattern != null && approvalBank != null && patterns != null) {
+        com.baraa.masroof.presentation.patterns.MessagePatternsScreen(patterns, approvalBank, approvalPatternId = approvalPattern,
+            onBack = {
+                approving = null
+                viewModel.refreshAfterPatternApproval()
             })
         return
     }
@@ -123,7 +126,7 @@ fun ReviewRoute(viewModel: ReviewViewModel, onBack: (() -> Unit)? = null) {
             onConfirmOwnershipCardOwned = viewModel::confirmOwnershipCardOwned,
             onMarkOwnershipCardExternal = viewModel::markOwnershipCardExternal,
             onRestoreIgnored = viewModel::restoreIgnoredMessage,
-            onTeachPattern = if (patterns != null) ({ teaching = true }) else null,
+            onApprovePattern = { approving = detail.approvalPatternId },
             onCorrect = viewModel::correct,
         )
     } else {
@@ -358,13 +361,13 @@ internal fun ReviewDetailScreen(
     onConfirmOwnershipCardOwned: () -> Unit,
     onMarkOwnershipCardExternal: () -> Unit,
     onRestoreIgnored: (FinancialTransactionType?) -> Unit,
-    onTeachPattern: (() -> Unit)? = null,
+    onApprovePattern: () -> Unit = {},
     onCorrect: (ReviewCorrectionDraft) -> Unit = {},
 ) {
     var showTypeSheet by androidx.compose.runtime.remember(detail.id) { androidx.compose.runtime.mutableStateOf(false) }
     var showWhy by androidx.compose.runtime.remember(detail.id) { androidx.compose.runtime.mutableStateOf(false) }
     var showReport by androidx.compose.runtime.remember(detail.id) { androidx.compose.runtime.mutableStateOf(false) }
-    val unfamiliar = !detail.showRestoreActions && detail.messageFamily in listOf(null, MessageFamily.UNKNOWN) &&
+    val unfamiliar = !detail.showRestoreActions && ReviewReasonLabels.PATTERN_CONFLICT !in detail.reasonLabels && detail.messageFamily in listOf(null, MessageFamily.UNKNOWN) &&
         detail.reasonLabels.any { it in setOf("unknown_message_family", "unsupported_bank_message_format", "parse_review_required", "parse_partial") }
     // Bound to the values it corrects: a saved correction changes them, which closes the sheet and drops its draft.
     // Keyed by message too: saved state is restored without its inputs being compared.
@@ -477,12 +480,6 @@ internal fun ReviewDetailScreen(
                 )
             }
 
-            if (onTeachPattern != null && !detail.sender.isNullOrBlank() && detail.body.isNotBlank()) {
-                com.baraa.masroof.presentation.common.MasroofButton(
-                    onClick = onTeachPattern, enabled = !resolving,
-                    modifier = Modifier.fillMaxWidth().testTag("review-teach-pattern"),
-                ) { Text(stringResource(R.string.teaching_review_action)) }
-            }
             if (unfamiliar && detail.body.isNotBlank()) {
                 com.baraa.masroof.presentation.common.MasroofTextButton(
                     onClick = { showReport = true }, enabled = !resolving,
@@ -535,6 +532,16 @@ internal fun ReviewDetailScreen(
                     Text(label?.let { stringResource(it) } ?: reason)
                 }
                 com.baraa.masroof.presentation.interpretation.InterpretationProvenanceCard(detail.provenance)
+            }
+            if (detail.approvalPatternId != null) {
+                MasroofHintBox(stringResource(R.string.review_link_hint))
+                IconTextButton(
+                    onClick = onApprovePattern,
+                    enabled = !resolving,
+                    icon = MasroofIcons.ownership,
+                    text = stringResource(R.string.review_action_link),
+                    modifier = Modifier.fillMaxWidth().testTag("review-link-account"),
+                )
             }
             val externalDirection = when (detail.messageFamily) {
                 MessageFamily.TRANSFER_IN -> ExternalTransferDirection.INCOMING

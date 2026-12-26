@@ -58,6 +58,8 @@ data class ReviewDetailUi(
     /** The value behind [amountLabel], which a correction starts from. */
     val amount: Money? = null,
     val showCorrectionAction: Boolean = false,
+    /** The bank's pattern that reads this message once the user approves it with an account or card. */
+    val approvalPatternId: String? = null,
 ) {
     val correctsMerchant: Boolean get() = messageFamily !in TRANSFER_MESSAGE_FAMILIES
 }

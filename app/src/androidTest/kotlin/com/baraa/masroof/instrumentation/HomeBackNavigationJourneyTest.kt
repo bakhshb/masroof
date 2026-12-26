@@ -74,18 +74,23 @@ class HomeBackNavigationJourneyTest {
     private val notificationsScreen get() = heading(text(R.string.notification_center_title))
     private val dashboardScreen get() = hasText(text(R.string.reference_shortcut_accounts)) and hasClickAction()
 
-    @Test fun patternTeaching_notificationsTabsAndRecreate_backReturnsToTheSameVisit() {
+    @Test fun patternApproval_notificationsTabsAndRecreate_backReturnsToTheSameVisit() {
         awaitNode(dashboardScreen)
         openPatterns()
 
-        // 2 + 15 + 16: typed teaching text survives notifications; a repeated icon tap changes nothing; the toolbar arrow equals Back.
-        clickText(text(R.string.pattern_teach))
-        compose.onNodeWithTag("pattern-body").performScrollTo().performTextInput("Nav body 42")
+        // 2 + 15 + 16: a typed approval message survives notifications; a repeated icon tap changes nothing; the toolbar arrow equals Back.
+        click(patternsScreen)
+        clickText(text(R.string.pattern_financial_approve))
+        val approvalBody = hasTestTag("pattern-financial-body") and isEnabled()
+        awaitNode(approvalBody)
+        compose.onNode(approvalBody).performScrollTo().performTextInput("Nav body 42")
         openNotifications()
         openNotifications()
         compose.onNodeWithContentDescription(text(R.string.settings_back)).performClick()
-        awaitNode(hasTestTag("pattern-body"))
-        compose.onNodeWithTag("pattern-body").assertTextContains("Nav body 42", substring = true)
+        awaitNode(approvalBody)
+        compose.onNode(approvalBody).assertTextContains("Nav body 42", substring = true)
+        pressDeviceBack(compose)
+        awaitNode(hasTestTag("pattern-advanced"))
         pressDeviceBack(compose)
         awaitNode(patternsScreen)
 
@@ -222,7 +227,7 @@ class HomeBackNavigationJourneyTest {
         awaitNode(hasText(text(R.string.personal_review_open, 1)) and hasClickAction())
     }
 
-    @Test fun detailsTeachingAndRecreation_keepTheirPlaceAcrossTabsAndOtherVisits() {
+    @Test fun detailsReviewAndRecreation_keepTheirPlaceAcrossTabsAndOtherVisits() {
         awaitNode(dashboardScreen)
         val transactionDetail = heading(text(R.string.transaction_detail_title))
         val transactionList = heading(text(R.string.transaction_list_title))
@@ -252,34 +257,21 @@ class HomeBackNavigationJourneyTest {
         pressDeviceBack(compose)
         awaitNode(dashboardScreen)
 
-        // Teaching from Review keeps its step and bindings, and an older Review visit gets its message back.
+        // An older Review visit gets its message back after another visit and a recreation.
         clickText(text(R.string.nav_review))
         clickText(text(R.string.reference_review_evidence))
         val reviewDetail = heading(text(R.string.review_detail_title))
         awaitNode(reviewDetail)
-        click(hasTestTag("review-teach-pattern"))
-        clickText(text(R.string.teaching_next))
-        click(hasTestTag("pattern-bind") and isEnabled())
-        val preview = hasText(text(R.string.pattern_preview)) and hasClickAction() and isEnabled()
-        awaitNode(preview)
         openNotifications()
         clickText(text(R.string.nav_review))
         awaitNode(heading(text(R.string.review_title)))
         compose.onNode(reviewDetail).assertDoesNotExist()
-        compose.onNode(hasTestTag("pattern-bind")).assertDoesNotExist()
         pressDeviceBack(compose)
         awaitNode(notificationsScreen)
         pressDeviceBack(compose)
-        awaitNode(preview)
+        awaitNode(reviewDetail)
         compose.activityRule.scenario.recreate()
         compose.waitUntil(10_000) { compose.activity.hasWindowFocus() }
-        awaitNode(preview)
-        // Back walks the teaching steps: second field, first field (still binding), kind, then the message it came from.
-        pressDeviceBack(compose)
-        compose.onNode(preview).assertExists()
-        pressDeviceBack(compose)
-        awaitNode(hasTestTag("pattern-operation-PURCHASE"))
-        pressDeviceBack(compose)
         awaitNode(reviewDetail)
 
         // Recreating the activity with an alert's launch intent must not open the alert again over Settings.
@@ -301,7 +293,7 @@ class HomeBackNavigationJourneyTest {
         clickText(text(R.string.settings_banks_title))
         // The row shows the catalog display name, which stays Arabic in every locale.
         click(hasText("بنك الجزيرة") and hasClickAction())
-        clickText(text(R.string.settings_bank_teaching))
+        clickText(text(R.string.settings_bank_patterns))
         awaitNode(patternsScreen)
     }
 

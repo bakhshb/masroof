@@ -21,13 +21,24 @@ import com.baraa.masroof.domain.model.ReviewItem
 import com.baraa.masroof.domain.model.ReviewStatus
 import com.baraa.masroof.engine.bank.MessageInput
 import com.baraa.masroof.engine.bank.ParseStatus as EngineParseStatus
+import com.baraa.masroof.engine.bank.MoneyDirection
+import com.baraa.masroof.engine.bank.patterns.MessagePatternConfiguration
+import com.baraa.masroof.engine.bank.patterns.PatternAccountBinding
+import com.baraa.masroof.engine.bank.patterns.PatternAccountRole
 import com.baraa.masroof.engine.bank.patterns.PatternFactInterpreter
 import com.baraa.masroof.finance.value.BankId
 
-enum class PendingPatternStatus { MATCHED, NO_MATCH, PATTERN_CONFLICT, BANK_CONFLICT, INCOMPLETE }
-data class PendingPatternRow(val reviewId: String, val status: PendingPatternStatus, val matches: List<PatternMatch>)
+/** [LINK_NEEDED]: a built-in pattern reads everything except the account or card its approval links. Never processed as it is. */
+enum class PendingPatternStatus { MATCHED, NO_MATCH, PATTERN_CONFLICT, BANK_CONFLICT, INCOMPLETE, LINK_NEEDED }
+data class PendingPatternRow(val reviewId: String, val status: PendingPatternStatus, val matches: List<PatternMatch>) {
+    /** Approving [patternId] reads this message: it matches already, or only its link is missing. */
+    fun awaits(patternId: String) = (status == PendingPatternStatus.MATCHED || status == PendingPatternStatus.LINK_NEEDED) &&
+        matches.single().patternId == patternId
+}
 data class PendingPatternReport(val generation: Long, val bankId: String, val rows: List<PendingPatternRow>, val limited: Boolean,
     val requiredReviewCount: Int = rows.size) {
+    /** Waiting messages [patternId] would read once it is approved with an account or card. */
+    fun approvableCount(patternId: String) = rows.count { it.awaits(patternId) }
     fun matchingCount(patternId: String) = rows.count { it.status == PendingPatternStatus.MATCHED && it.matches.single().patternId == patternId }
     /** Patterns that overlap another pattern on at least one pending message. */
     val conflictingPatternIds: Set<String> get() =
@@ -35,6 +46,8 @@ data class PendingPatternReport(val generation: Long, val bankId: String, val ro
 }
 data class PendingPatternApplyReport(val processed: Int, val posted: Int, val failed: Int?, val incomplete: Boolean, val limited: Boolean,
     val reviewsBefore: Int? = null, val reviewsAfter: Int? = null, val pendingAfter: PendingPatternReport? = null)
+/** [awaitingApproval]: the pattern whose approval is all the review needs. [conflict]: two active patterns stopped it. */
+data class ReviewPatternState(val awaitingApproval: String? = null, val conflict: Boolean = false)
 data class PatternApprovalExample(val reviewId: String, val body: String, val fields: Map<String, PatternText>)
 
 /** Read-only preview; explicit apply rechecks eligibility and delegates to the existing batch pipeline. */
@@ -57,9 +70,7 @@ class PendingPatternsWorkflow(
     suspend fun approvalExamples(bankId: String, generation: Long, patternId: String): List<PatternApprovalExample> = withContext(Dispatchers.IO) {
         accessGate.withAccess {
             // Patterns may be approved while off; read this one as on so its examples can be found.
-            val eligible = preview(bankId, generation, forceEnabledPatternId = patternId).rows.filter {
-                it.status == PendingPatternStatus.MATCHED && it.matches.single().patternId == patternId
-            }.take(10)
+            val eligible = preview(bankId, generation, forceEnabledPatternId = patternId).rows.filter { it.awaits(patternId) }.take(10)
             val reviewRows = eligible.mapNotNull { row -> reviews.getById(row.reviewId)?.let { row to it } }
             val raw = rawMessages.getByIds(reviewRows.map { it.second.rawSmsId }).associateBy { it.id }
             reviewRows.mapNotNull { (row, review) -> raw[review.rawSmsId]?.let {
@@ -68,21 +79,37 @@ class PendingPatternsWorkflow(
         }
     }
 
+    /** Why this waiting review was not read, when an approval or switching a pattern off would help; otherwise null. */
+    suspend fun reviewState(bankId: String, reviewId: String): ReviewPatternState? = withContext(Dispatchers.IO) {
+        accessGate.withAccess {
+            val configuration = store.load()
+            val bank = configuration.banks.singleOrNull { it.bankId == bankId } ?: return@withAccess null
+            val row = preview(bankId, configuration.generation, reviewId).rows.singleOrNull() ?: return@withAccess null
+            val patternId = row.matches.singleOrNull()?.patternId
+            when (row.status) {
+                PendingPatternStatus.LINK_NEEDED -> ReviewPatternState(patternId)
+                PendingPatternStatus.MATCHED -> patternId?.takeIf { id -> bank.currentPatterns.single { it.id == id }.factContract == null }
+                    ?.let { ReviewPatternState(it) }
+                PendingPatternStatus.PATTERN_CONFLICT -> ReviewPatternState(conflict = true)
+                else -> null
+            }
+        }
+    }
+
     /**
      * Runs to the end once started: leaving the screen must not stop between the reparse, which
      * stores SUCCESS rows, and the batch finish that posts them or records their retry.
      */
-    suspend fun apply(bankId: String, generation: Long, reviewId: String? = null, patternId: String? = null): PendingPatternApplyReport = withContext(Dispatchers.IO + NonCancellable) {
+    suspend fun apply(bankId: String, generation: Long, patternId: String? = null): PendingPatternApplyReport = withContext(Dispatchers.IO + NonCancellable) {
         accessGate.withAccess {
-            val report = preview(bankId, generation, reviewId)
-            val before = if (reviewId == null) report else preview(bankId, generation)
+            val before = preview(bankId, generation)
             val current = store.load().banks.single { it.bankId == bankId }
             val approved = current.currentPatterns.filter { it.enabled && it.factContract != null }.map { it.id }.toSet()
             val batch = requireNotNull(batches).startBatch(Bank(bankId))
             val processed = mutableListOf<String>()
             var failed = 0
             val derived = try {
-                for (row in report.rows.filter { it.status == PendingPatternStatus.MATCHED && it.matches.single().patternId in approved &&
+                for (row in before.rows.filter { it.status == PendingPatternStatus.MATCHED && it.matches.single().patternId in approved &&
                         (patternId == null || it.matches.single().patternId == patternId) }) {
                     requireNotNull(inTransaction).invoke {
                         val review = reviews.getById(row.reviewId) ?: return@invoke SmsIngestionResult.Duplicate
@@ -133,6 +160,8 @@ class PendingPatternsWorkflow(
             })
             require(configuration.banks.any { it.bankId == bankId }) { "Unknown bank" }
             val interpreter = PatternFactInterpreter(configuration)
+            // Only asks which readings a link would complete; its accounts are placeholders and are never shown or stored.
+            val linkedInterpreter by lazy { PatternFactInterpreter(configuration.withPlaceholderLinks(bankId)) }
             val required = if (reviewId == null) reviews.listRequired()
                 else listOfNotNull(reviews.getById(reviewId)?.takeIf { it.status == ReviewStatus.REQUIRED })
             val rows = mutableListOf<PendingPatternRow>()
@@ -171,8 +200,8 @@ class PendingPatternsWorkflow(
                         continue
                     }
                     // One engine pass gives the matched patterns and the decision processing would make.
-                    val routed = interpreter.previewRouted(MessageInput(message.id, message.sender, message.body, message.receivedAt,
-                        durableSmsReceipt = true), BankId(bankId))
+                    val input = MessageInput(message.id, message.sender, message.body, message.receivedAt, durableSmsReceipt = true)
+                    val routed = interpreter.previewRouted(input, BankId(bankId))
                     val matches = routed.matches.map { (pattern, preview) ->
                         PatternMatch(pattern.id, pattern.revision, pattern.label, preview.fields.displayFields())
                     }
@@ -187,13 +216,29 @@ class PendingPatternsWorkflow(
                         matches.isEmpty() -> PendingPatternStatus.NO_MATCH
                         chosen.size == 1 && (interpretation == null || interpretation.status == EngineParseStatus.SUCCESS) ->
                             PendingPatternStatus.MATCHED
+                        chosen.size == 1 && linkedInterpreter.interpretRouted(input, BankId(bankId)).let {
+                            it.status == EngineParseStatus.SUCCESS && it.patternProvenance?.patternId == chosen.single().patternId
+                        } -> PendingPatternStatus.LINK_NEEDED
                         chosen.size == 1 || matches.size == 1 -> PendingPatternStatus.INCOMPLETE
                         else -> PendingPatternStatus.PATTERN_CONFLICT
                     }
-                    rows += PendingPatternRow(review.id, status, if (status == PendingPatternStatus.MATCHED) chosen else matches)
+                    rows += PendingPatternRow(review.id, status, if (status == PendingPatternStatus.MATCHED ||
+                        status == PendingPatternStatus.LINK_NEEDED) chosen else matches)
                 }
             }
             PendingPatternReport(generation, bankId, rows, limited, requiredReviewCount)
         }
     }
 }
+
+/** Every unlinked built-in rule of [bankId] with the links approval could give it; the engine decides which one a message takes. */
+private fun MessagePatternConfiguration.withPlaceholderLinks(bankId: String) = copy(banks = banks.map { bank ->
+    if (bank.bankId != bankId) bank else bank.copy(patterns = bank.currentPatterns.map { pattern ->
+        val contract = pattern.factContract
+        if (pattern.roleProfile == null || contract == null || contract.accountBindings.isNotEmpty()) pattern else {
+            val account = if (contract.direction == MoneyDirection.INCOMING) PatternAccountRole.DESTINATION else PatternAccountRole.SOURCE
+            pattern.copy(factContract = contract.copy(version = 2, accountBindings = listOf(account, PatternAccountRole.CARD)
+                .map { PatternAccountBinding(it, BankId(bankId), "0000") }))
+        }
+    })
+})
