@@ -2,6 +2,7 @@ package com.baraa.masroof.application.dashboard
 
 import com.baraa.masroof.domain.model.FinancialTransaction
 import com.baraa.masroof.domain.model.FinancialTransactionType
+import com.baraa.masroof.domain.model.MerchantNameNormalizer
 import com.baraa.masroof.parsing.repository.ParsedEventRecord
 
 /** Stable persisted evidence, separate from the editable commitment display label. */
