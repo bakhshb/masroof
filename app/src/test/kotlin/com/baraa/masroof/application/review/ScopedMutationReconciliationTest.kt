@@ -17,6 +17,7 @@ import com.baraa.masroof.data.repository.RoomLoanRegistryRepository
 import com.baraa.masroof.data.repository.RoomParsedEventRepository
 import com.baraa.masroof.data.repository.RoomRawSmsRepository
 import com.baraa.masroof.data.repository.RoomReviewRepository
+import com.baraa.masroof.data.repository.appendDecision
 import com.baraa.masroof.data.room.MasroofDatabase
 import com.baraa.masroof.domain.ids.ReviewIdFactory
 import com.baraa.masroof.domain.model.AccountReference
@@ -32,6 +33,8 @@ import com.baraa.masroof.domain.model.RawSms
 import com.baraa.masroof.domain.model.ReviewKind
 import com.baraa.masroof.domain.model.ReviewResolutionKind
 import com.baraa.masroof.domain.model.ReviewStatus
+import com.baraa.masroof.domain.model.UserDecision
+import com.baraa.masroof.domain.model.UserDecisionKind
 import com.baraa.masroof.domain.ownership.OwnershipConfirmationService
 import com.baraa.masroof.domain.repository.FinancialTransactionRepository
 import com.baraa.masroof.parsing.model.ParsedEventDetails
@@ -275,6 +278,66 @@ class ScopedMutationReconciliationTest {
             parsedDelegate.listRawSmsIdsReferencingAccount(AccountReference(Bank.BANK_ALJAZIRA, "3001")),
         )
         assertNoGlobalScan()
+    }
+
+    @Test
+    fun counterpartyConfirmedOwned_storedExternalTransfersBecomeSelfTransfers_exceptADecidedOne() = runBlocking {
+        val unreadBank = AccountReference(Bank("BANK_X"), "1234")
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+        persistCounterpartyTransfers(unreadBank)
+        workflow.refreshReviewQueue()
+        assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, typeOf("sms-out"))
+        assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_IN, typeOf("sms-in"))
+        val decided = transactions.findByRawSmsId("sms-decided")!!
+        db.appendDecision(UserDecision.posting(UserDecisionKind.RECLASSIFY, "sms-decided", decided, clock.now()))
+
+        confirmation.confirmAccountOwned(unreadBank)
+        workflow.reconcileOwnershipChange(ReviewWorkflowService.OwnershipChange.Account(unreadBank))
+
+        val own = listOf("sms-out" to FinancialTransactionType.SELF_TRANSFER, "sms-in" to FinancialTransactionType.SELF_TRANSFER,
+            "sms-decided" to FinancialTransactionType.EXTERNAL_TRANSFER_OUT)
+        assertEquals(own, own.map { (id, _) -> id to typeOf(id) })
+        workflow.refreshReviewQueue()
+        assertEquals("a full pass keeps the same result", own, own.map { (id, _) -> id to typeOf(id) })
+
+        confirmation.markAccountExternal(unreadBank)
+        workflow.reconcileOwnershipChange(ReviewWorkflowService.OwnershipChange.Account(unreadBank))
+        assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, typeOf("sms-out"))
+        assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_IN, typeOf("sms-in"))
+    }
+
+    @Test
+    fun transferToAnAlreadyOwnedUnreadAccount_postsAsSelfTransfer_andIsExternalAgainOnceNotHis() = runBlocking {
+        val unreadBank = AccountReference(Bank("BANK_X"), "1234")
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+        confirmation.confirmAccountOwned(unreadBank)
+        persistCounterpartyTransfers(unreadBank)
+        workflow.refreshReviewQueue()
+        assertEquals(FinancialTransactionType.SELF_TRANSFER, typeOf("sms-out"))
+        assertEquals(FinancialTransactionType.SELF_TRANSFER, typeOf("sms-in"))
+
+        confirmation.markAccountExternal(unreadBank)
+        workflow.reconcileOwnershipChange(ReviewWorkflowService.OwnershipChange.Account(unreadBank))
+        assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, typeOf("sms-out"))
+        assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_IN, typeOf("sms-in"))
+    }
+
+    private suspend fun typeOf(smsId: String) = transactions.findByRawSmsId(smsId)?.type
+
+    /** One transfer out, one in and one out for a decision, days apart, between account 3001 and [other]. */
+    private suspend fun persistCounterpartyTransfers(other: AccountReference) {
+        val own = AccountReference(Bank.BANK_ALJAZIRA, "3001")
+        suspend fun transfer(name: String, family: MessageFamily, day: Int, from: AccountReference, to: AccountReference) = persist(
+            smsId = "sms-$name",
+            at = Instant.parse("2026-08-0${day}T04:36:00Z"),
+            event = event(
+                id = "pe-$name", rawSmsId = "sms-$name", family = family, amount = money("$day.00"),
+                source = from, destination = to, network = BankNetworkType.INTER_BANK,
+            ),
+        )
+        transfer("out", MessageFamily.TRANSFER_OUT, 2, own, other)
+        transfer("in", MessageFamily.TRANSFER_IN, 4, other, own)
+        transfer("decided", MessageFamily.TRANSFER_OUT, 6, own, other)
     }
 
     @Test
