@@ -6,7 +6,7 @@ data class FamilyTextShape(val title: String, val fieldLabels: List<String>)
 /** The interpreter owns normalization; ML never supplies a second bank normalizer. */
 object FamilyTextPreparation {
     fun prepare(body: String): FamilyTextShape {
-        val source = SourceText(body).segmentInlinePurchase().text
+        val source = SourceText(body).segmentInlineMovement().text
         val first = source.indexOfFirst(Char::isLetterOrDigit)
         val start = if (first < 0) 0 else source.lastIndexOf('\n', first) + 1
         val lines = source.substring(start).lineSequence().toList()

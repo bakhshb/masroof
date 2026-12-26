@@ -1,11 +1,29 @@
 package com.baraa.masroof.engine.bank.interpretation
 
 import com.baraa.masroof.engine.bank.Evidence
+import com.baraa.masroof.finance.value.BankId
 
-/** Shared security gate: bank rules and learned patterns cannot override OTP evidence. */
-internal fun otpEvidence(source: SourceText): List<Evidence> = (OTP_TERMS.flatMap { term ->
-    source.phrase(term).findAll(source.text).toList()
-} + GLUED_OTP.findAll(source.text) + temporaryCode(source).findAll(source.text)).map { source.evidence("security.otp", "family", it.range) }
+/**
+ * Shared security gate: bank rules and learned patterns cannot override OTP evidence. The one exception is the label of
+ * the voucher code in [voucherLabel]'s layout; any other OTP evidence in that message still wins.
+ */
+internal fun otpEvidence(source: SourceText, bank: BankId): List<Evidence> {
+    val voucherLabel = voucherLabel(source, bank)
+    return (OTP_TERMS.flatMap { term -> source.phrase(term).findAll(source.text).toList() } +
+        GLUED_OTP.findAll(source.text) + temporaryCode(source).findAll(source.text))
+        .filter { it.range != voucherLabel }.map { source.evidence("security.otp", "family", it.range) }
+}
+
+/**
+ * Barq's marketplace purchase prints the code he bought under «رمز التفعيل». The range of that label, only when the
+ * whole message is that layout line by line; a sign-in code is short, so the voucher has ten characters or more.
+ */
+private fun voucherLabel(source: SourceText, bank: BankId): IntRange? =
+    if (bank.value != "BANK_BARQ") null else BARQ_MARKETPLACE_PURCHASE.matchEntire(source.text)?.groups?.get(1)?.range
+
+private val BARQ_MARKETPLACE_PURCHASE = CompiledPatterns.of("[ \\n]*" + listOf("عملية شراء من خلال منصة التسوق", "ل [^\\n]+",
+    "بمبلغ *: *${MoneyGrammar.NUMBER}", "[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}", "(رمز التفعيل) *:", "[a-z0-9-]{10,}",
+    "serial *: *[a-z0-9-]+", "expiration date *: *[0-9]{4}-[0-9]{2}-[0-9]{2} *\\.?").joinToString("(?: *\\n)+ *") + "[ \\n]*")
 
 // "OTP1234": the code may touch the word.
 private val GLUED_OTP = CompiledPatterns.of("(?<![\\p{L}\\p{N}_])otp(?=[0-9])")

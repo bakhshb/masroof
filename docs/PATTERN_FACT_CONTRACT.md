@@ -40,7 +40,11 @@ Unknown roles block use; explicitly ignored slots remain ignored.
   account. A different observed reference does not use that link. No padding or
   automatic suffix matching resolves a partial key. Context-only reference fields
   need an explicit choice and never become account/card identities.
-- Shared OTP evidence wins. Existing non-execution and notice-context safeguards
+- Shared OTP evidence wins, with one exception: in Barq's marketplace purchase, recognized line by line as a whole
+  message (`MessageSafetyPolicy`), the label «رمز التفعيل» names the voucher he bought and is not OTP evidence. Any
+  other OTP evidence in it still wins, and the voucher code is an ignored slot, never a fact or evidence.
+- A purchase with neither a card nor an account (read or linked) stays in review.
+- Existing non-execution and notice-context safeguards
   also block pattern financial use.
 
 Every mapped value has original UTF-16 evidence offsets, a definition source

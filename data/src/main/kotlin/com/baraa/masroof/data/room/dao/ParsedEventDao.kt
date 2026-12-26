@@ -26,9 +26,9 @@ interface ParsedEventDao {
         """
         SELECT pe.* FROM parsed_event pe
         INNER JOIN raw_sms rs ON pe.rawSmsId = rs.id
-        WHERE (pe.messageFamily IN ('TRANSFER_IN', 'TRANSFER_OUT', 'PURCHASE') OR pe.rawSmsId IN (
+        WHERE (pe.messageFamily IN ('TRANSFER_IN', 'TRANSFER_OUT', 'PURCHASE', 'REFUND') OR pe.rawSmsId IN (
             SELECT d.rawSmsId FROM user_decision d
-            WHERE d.kind = 'CORRECTION' AND d.messageFamily IN ('TRANSFER_IN', 'TRANSFER_OUT', 'PURCHASE')
+            WHERE d.kind = 'CORRECTION' AND d.messageFamily IN ('TRANSFER_IN', 'TRANSFER_OUT', 'PURCHASE', 'REFUND')
           ))
           AND (rs.receivedAtEpochMillis BETWEEN :receivedFrom AND :receivedTo
             OR pe.occurredAtEpochMillis BETWEEN :occurredFrom AND :occurredTo

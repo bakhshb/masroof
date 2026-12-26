@@ -97,7 +97,7 @@ class PatternApprovalWorkflow(private val store: MessagePatternStore, private va
             // A taught template reads a card it names; otherwise, and always for a built-in rule, the chosen card is the link.
             val cardLink = card?.takeIf { cardField == null || builtIn }?.let { PatternAccountBinding(PatternAccountRole.CARD, BankId(it.bank.id), it.last4) }
             val contract = PatternFactContract(family,
-                if (incoming) MoneyDirection.INCOMING else MoneyDirection.OUTGOING, currency,
+                if (incoming) MoneyDirection.INCOMING else MoneyDirection.OUTGOING, currency ?: pattern.factContract?.currency,
                 version = 2, cardBank = card?.takeIf { cardField != null && !builtIn }?.let { BankId(bankId) },
                 accountBindings = listOfNotNull(account?.let { PatternAccountBinding(role, BankId(bankId), it.maskedNumber, referenceField, key) }, cardLink),
                 contextReferences = contextReferences)
@@ -229,10 +229,14 @@ class PatternApprovalWorkflow(private val store: MessagePatternStore, private va
     private fun walletLink(pattern: SavedMessagePattern, bankId: String, last4: String): PatternFactContract? {
         val family = pattern.factContract?.family ?: MessageFamily.entries.firstOrNull { it.name == pattern.label } ?: return null
         val fields = pattern.parts.filterIsInstance<FieldSlot>().filterNot { it.ignored }.map { it.field }
+        // Card purchases never take the account; a layout shipped as a purchase that names no card is paid by the wallet.
+        val fromWallet = family in WALLET_ACCOUNT_FAMILIES ||
+            family == MessageFamily.PURCHASE && pattern.roleProfile == null && pattern.factContract != null
         // A number that may name one of the user's own accounts needs the user's own reading of it.
-        if (family !in WALLET_ACCOUNT_FAMILIES || "card" in fields || fields.any { it in OWN_ACCOUNT_FIELDS }) return null
+        if (!fromWallet || "card" in fields || fields.any { it in OWN_ACCOUNT_FIELDS }) return null
         val incoming = family == MessageFamily.TRANSFER_IN
-        return PatternFactContract(family, if (incoming) MoneyDirection.INCOMING else MoneyDirection.OUTGOING, version = 2,
+        return PatternFactContract(family, if (incoming) MoneyDirection.INCOMING else MoneyDirection.OUTGOING,
+            currency = pattern.factContract?.currency, version = 2,
             accountBindings = listOf(PatternAccountBinding(if (incoming) PatternAccountRole.DESTINATION else PatternAccountRole.SOURCE,
                 BankId(bankId), last4)),
             // The remaining references (funding source, counterparty bank) name the other party; the linked account is the user's.

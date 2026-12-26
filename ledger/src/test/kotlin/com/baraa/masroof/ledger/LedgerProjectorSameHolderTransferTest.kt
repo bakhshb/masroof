@@ -26,9 +26,9 @@ class LedgerProjectorSameHolderTransferTest {
             network = BankNetworkType.INTER_BANK).copy(counterparty = name),
         T0, transactionReference = "2BTMS00000000001", occurredAtLocal = local,
     )
-    private fun inn(id: String = "i") = evidence(
+    private fun inn(id: String = "i", minutes: Long = 1) = evidence(
         event(id, MessageFamily.TRANSFER_IN, bank = stc, destination = wallet).copy(counterparty = "FIRST PERSON"),
-        T0.plusSeconds(40), transactionReference = "*AB1C", occurredAtLocal = local.plusMinutes(1),
+        T0.plusSeconds(60 * minutes - 20), transactionReference = "*AB1C", occurredAtLocal = local.plusMinutes(minutes),
     )
 
     @Test
@@ -46,9 +46,30 @@ class LedgerProjectorSameHolderTransferTest {
             storedRow("o", type = FinancialTransactionType.EXTERNAL_TRANSFER_OUT, source = "account:BANK_ALJAZIRA:3001"),
             storedRow("i", type = FinancialTransactionType.EXTERNAL_TRANSFER_IN),
         ))
-        val row = project(listOf(out(), inn()), registry = owned, stored = stored).rows.single()
-        assertEquals(TransactionIdFactory.fromRawSmsIds(listOf("i", "o")), row.transaction.id)
-        assertEquals(FinancialTransactionType.SELF_TRANSFER, row.transaction.type)
+        for (minutes in listOf(1L, 14L)) {
+            val row = project(listOf(out(), inn(minutes = minutes)), registry = owned, stored = stored).rows.single()
+            assertEquals(TransactionIdFactory.fromRawSmsIds(listOf("i", "o")), row.transaction.id)
+            assertEquals(FinancialTransactionType.SELF_TRANSFER, row.transaction.type)
+        }
+    }
+
+    /** Owner, 2026-12-26: a released transfer still joins its other message, also a late one, and never stands beside it. */
+    @Test
+    fun aTransferReleasedByMarkingItsOtherAccountHisJoinsItsOtherMessage() {
+        val named = out().let { it.copy(event = it.event.copy(destinationAccountRef = wallet)) }
+        val outRow = storedRow("o", type = FinancialTransactionType.EXTERNAL_TRANSFER_OUT, source = "account:BANK_ALJAZIRA:3001")
+        val inRows = listOf(
+            storedRow("i", type = FinancialTransactionType.EXTERNAL_TRANSFER_IN),
+            storedRow("i", type = FinancialTransactionType.SELF_TRANSFER),
+            null,
+        )
+        for (minutes in listOf(1L, 14L)) for (inRow in inRows) {
+            val stored = StoredFacts(rows = listOfNotNull(outRow, inRow))
+            val result = project(listOf(named, inn(minutes = minutes)), registry = owned, stored = stored)
+            assertEquals(listOf(listOf("i", "o")), result.rows.map { it.rawSmsIds }, "$minutes min, stored $inRow")
+            assertEquals(FinancialTransactionType.SELF_TRANSFER, result.rows.single().transaction.type)
+            assertEquals(result.rows, project(listOf(named, inn(minutes = minutes)), registry = owned, stored = StoredFacts(rows = result.rows)).rows)
+        }
     }
 
     @Test

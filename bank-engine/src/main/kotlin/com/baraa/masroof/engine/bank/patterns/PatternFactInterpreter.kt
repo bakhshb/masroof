@@ -96,7 +96,7 @@ class PatternFactInterpreter(private val source: MessagePatternConfiguration) {
         val definition = snapshot.banks.singleOrNull { it.bankId == bank.value }
             ?: return unresolved("PATTERN_BANK_MISSING", Blocker.UNKNOWN_BANK)
         val bodyText = SourceText(input.body)
-        val security = otpEvidence(bodyText)
+        val security = otpEvidence(bodyText, bank)
         if (security.isNotEmpty()) return Interpretation(input.evidenceId, version, bank, Facts(MessageFamily.OTP),
             ParseStatus.NON_FINANCIAL, null, security, emptySet())
         val contextBlocks by lazy { listOfNotNull("PATTERN_EXECUTION_NOT_PROVEN".takeIf { hasUnprovenExecution(bodyText) },
@@ -190,6 +190,8 @@ class PatternFactInterpreter(private val source: MessagePatternConfiguration) {
                 availableBalance = money("available_balance"), outstandingBalance = money("outstanding_balance"),
                 internationalFee = money("international_fee"), labeledForeignAmount = money("foreign_amount"))
             if (facts.amount == null) block("PATTERN_AMOUNT_MISSING")
+            // A purchase no card or account paid waits for the user's link; posting it would settle it without one.
+            if (facts.family == MessageFamily.PURCHASE && card == null && facts.sourceAccount == null) block("MISSING_CARD_ROLE")
             val blockers = buildSet {
                 if (diagnostics.isNotEmpty()) add(Blocker.VALIDATION_ERROR)
                 if (facts.family == MessageFamily.UNKNOWN) add(Blocker.UNKNOWN_FAMILY)

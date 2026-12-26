@@ -4,26 +4,10 @@ import com.baraa.masroof.core.money.Currency
 import com.baraa.masroof.core.money.Money
 import com.baraa.masroof.domain.model.FinancialTransaction
 import com.baraa.masroof.domain.model.FinancialTransactionType
+import com.baraa.masroof.domain.model.MerchantNameNormalizer
 import java.math.BigDecimal
 import java.math.RoundingMode
-import java.text.Normalizer
 import java.util.Locale
-
-/**
- * Stable, conservative merchant grouping key. It intentionally does not infer aliases,
- * strip identifiers, or rewrite stored merchant labels.
- */
-object MerchantNameNormalizer {
-    fun key(name: String): String =
-        Normalizer.normalize(name, Normalizer.Form.NFC)
-            .trim()
-            .replace(WHITESPACE, " ")
-            .replace(SPACING_AROUND_SAFE_PUNCTUATION, "$1")
-            .lowercase(Locale.ROOT)
-
-    private val WHITESPACE = Regex("""\s+""")
-    private val SPACING_AROUND_SAFE_PUNCTUATION = Regex("""\s*([,،._-])\s*""")
-}
 
 data class MerchantSpendingRow(
     val merchantKey: String,

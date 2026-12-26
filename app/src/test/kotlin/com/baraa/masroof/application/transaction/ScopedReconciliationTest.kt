@@ -20,6 +20,7 @@ import com.baraa.masroof.domain.matching.TransactionMatcher
 import com.baraa.masroof.domain.model.AccountReference
 import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.domain.model.BankNetworkType
+import com.baraa.masroof.domain.model.CardReference
 import com.baraa.masroof.domain.model.FinancialTransactionType
 import com.baraa.masroof.domain.model.LoanReference
 import com.baraa.masroof.domain.model.LoanType
@@ -247,6 +248,57 @@ class ScopedReconciliationTest {
                 start.isAfter(Instant.parse("2026-08-01T00:00:00Z")) && end.isAfter(start)
             },
         )
+    }
+
+    /** The first message posted alone; the second bank's message 14 minutes later makes both one own transfer. */
+    @Test
+    fun lateSecondMessageOfAnOwnTransfer_healsThePostedOutsideTransfer() = runBlocking {
+        val wallet = AccountReference(Bank("BANK_STC"), "5555")
+        val source = AccountReference(Bank.BANK_ALJAZIRA, "3001")
+        confirmation.confirmAccountOwned(source)
+        confirmation.confirmAccountOwned(wallet)
+        val at = Instant.parse("2026-08-06T04:36:00Z")
+        val amount = Money.of("80.00", Currency.SAR)
+        persist("sms-out", event("pe-out", "sms-out", MessageFamily.TRANSFER_OUT, amount, source = source,
+            destination = AccountReference(Bank.UNKNOWN, "9999"), network = BankNetworkType.INTER_BANK, counterparty = "FIRST PERS**"), at)
+        reconciliation.reconcileAffectedRawSmsIds(listOf("sms-out"))
+        assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, ftDelegate.findByRawSmsId("sms-out")?.type)
+
+        persist("sms-in", event("pe-in", "sms-in", MessageFamily.TRANSFER_IN, amount, bank = wallet.bank,
+            destination = wallet, counterparty = "FIRST PERSON"), at.plus(Duration.ofMinutes(14)))
+        parsed.reset()
+        transactions.reset()
+        reconciliation.reconcileAffectedRawSmsIds(listOf("sms-in"))
+
+        val row = ftDelegate.listAll().single()
+        assertEquals(FinancialTransactionType.SELF_TRANSFER, row.type)
+        assertEquals(setOf("sms-in", "sms-out"), ftDelegate.listRawSmsIds(row.id).toSet())
+        assertNoGlobalScan()
+    }
+
+    /** The dollar message posted a refund alone; the riyal one received hours later makes both the one refund in riyals. */
+    @Test
+    fun secondMessageOfOneRefund_replacesTheForeignRefund() = runBlocking {
+        val card = CardReference(Bank.BANK_ALJAZIRA, "4821")
+        RoomCardRegistryRepository.from(db).setOwnership(card, com.baraa.masroof.domain.model.OwnershipStatus.OWNED)
+        val at = Instant.parse("2026-08-06T04:36:00Z")
+        val details = ParsedEventDetails(availableBalance = Money.of("5000", Currency.SAR), occurredAtLocal = LocalDateTime.parse("2026-08-06T07:36:00"))
+        suspend fun refund(id: String, amount: Money, receivedAt: Instant) {
+            persist("sms-$id", event("pe-$id", "sms-$id", MessageFamily.REFUND, amount, card = card, merchant = "SAMPLE SHOP",
+                direction = com.baraa.masroof.domain.model.MoneyDirection.INCOMING), receivedAt, details)
+            parsed.reset()
+            transactions.reset()
+            reconciliation.reconcileAffectedRawSmsIds(listOf("sms-$id"))
+            assertNoGlobalScan()
+        }
+        refund("usd", Money.of("25", Currency.USD), at)
+        assertEquals(Currency.USD, ftDelegate.listAll().single().amount.currency)
+        refund("sar", Money.of("96.10", Currency.SAR), at.plus(Duration.ofHours(5)))
+
+        val row = ftDelegate.listAll().single()
+        assertEquals(FinancialTransactionType.REFUND, row.type)
+        assertEquals(Money.of("96.10", Currency.SAR), row.amount)
+        assertEquals(setOf("sms-usd", "sms-sar"), ftDelegate.listRawSmsIds(row.id).toSet())
     }
 
     @Test

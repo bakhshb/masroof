@@ -1,5 +1,7 @@
 package com.baraa.masroof.ledger
 
+import com.baraa.masroof.core.money.Currency
+import com.baraa.masroof.core.money.Money
 import com.baraa.masroof.domain.assembly.TransactionAssembler
 import com.baraa.masroof.domain.assembly.TransactionTiming
 import com.baraa.masroof.domain.matching.TransactionMatcher
@@ -46,18 +48,35 @@ class LedgerProjectorPropertyTest {
 
     private val storedTypes = listOf(
         FinancialTransactionType.EXPENSE, FinancialTransactionType.SELF_TRANSFER, FinancialTransactionType.FEE,
-        FinancialTransactionType.EXTERNAL_TRANSFER_OUT, FinancialTransactionType.EXTERNAL_TRANSFER_IN,
+        FinancialTransactionType.EXTERNAL_TRANSFER_OUT, FinancialTransactionType.EXTERNAL_TRANSFER_IN, FinancialTransactionType.REFUND,
     )
+
+    /** One refund told by a riyal and a foreign message ([com.baraa.masroof.domain.matching.RefundPairMatcher]). */
+    private fun LedgerRow.isRefundPair() = rawSmsIds.size == 2 && transaction.type == FinancialTransactionType.REFUND &&
+        transaction.amount.currency == Currency.SAR
+
+    /** Two legs whose own times are further apart than the short window: only an own transfer's late message pairs so. */
+    private fun LedgerRow.isLatePair(corpus: Corpus): Boolean {
+        val legs = corpus.events.filter { it.event.rawSmsId in rawSmsIds && it.event.messageFamily.isTransfer() }
+        val times = legs.map { it.occurredAtLocal }
+        return rawSmsIds.size == 2 && legs.size == 2 && null !in times &&
+            java.time.Duration.between(times[0], times[1]).abs() > TransactionMatcher.TRANSFER_MATCH_WINDOW
+    }
 
     @Test
     fun theProjectionIsDeterministicAndIgnoresInputOrder() {
         var rows = 0
         var topUps = 0
+        var refunds = 0
+        var late = 0
         for (seed in seeds) {
             val corpus = corpus(Random(seed))
             val expected = corpus.project()
             rows += expected.rows.size
             topUps += expected.rows.count { it.isCardTopUp(corpus) }
+            val derived = expected.rows - corpus.stored.rows.toSet()
+            refunds += derived.count { it.isRefundPair() }
+            late += derived.count { it.isLatePair(corpus) }
             assertEquals(expected, corpus.project(), "seed $seed")
             assertEquals(expected, corpus.project(corpus.events.shuffled(Random(seed + 1))), "seed $seed")
             assertEquals(expected, corpus.project(decisions = corpus.decisions.entries.shuffled(Random(seed)).associate { it.toPair() }), "seed $seed")
@@ -66,6 +85,8 @@ class LedgerProjectorPropertyTest {
         }
         assertTrue(rows > seeds.count(), "corpora must post rows")
         assertTrue(topUps > 30, "corpora must pair card top-ups: $topUps")
+        assertTrue(refunds > 30, "corpora must pair refunds told twice: $refunds")
+        assertTrue(late > 5, "corpora must pair late own transfers: $late")
     }
 
     @Test
@@ -92,7 +113,7 @@ class LedgerProjectorPropertyTest {
     /**
      * The keep invariant: every stored row is in the projection verbatim, or replaced by (a) one derived row on its
      * raw SMS set with the same type and amount (FEE→LOAN_REPAYMENT allowed), (b) a self-transfer pair joining a stored
-     * external or single-leg self-transfer leg, (c) dropped as a lone, unprotected informational row, or (d) released
+     * external or single-leg self-transfer leg, or one refund joining the stored refund of each of its two messages, (c) dropped as a lone, unprotected informational row, or (d) released
      * as a double-posted single-leg self-transfer ([doublePosted], an independent reading of the rule): replaced by a
      * self-transfer pair containing it, or by a lone row of its own leg, or by no row and a PENDING_MATCH candidate, or
      * (e) released because the transfer's other account was marked since ([changedCounterparty]): replaced by such a pair,
@@ -164,7 +185,8 @@ class LedgerProjectorPropertyTest {
                 val joinable = row.transaction.type in setOf(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, FinancialTransactionType.EXTERNAL_TRANSFER_IN) ||
                     row.isSingleLegSelf() || cardTopUp
                 val joined = single != null && joinable && derived != null && derived.transaction.type == FinancialTransactionType.SELF_TRANSFER &&
-                    derived.rawSmsIds.size == 2 && single in derived.rawSmsIds
+                    derived.rawSmsIds.size == 2 && single in derived.rawSmsIds ||
+                    single != null && derived != null && derived.isRefundPair() && row.transaction.type == FinancialTransactionType.REFUND
                 assertTrue(informational || sameSet || joined, "seed $seed: $row replaced by $over")
                 replaced++
             }
@@ -230,10 +252,13 @@ class LedgerProjectorPropertyTest {
             val single = random.nextInt(3) == 0
             // A card purchase paying a top-up: the top-up names the card at an unknown bank (CardTopUpMatcher).
             val topUpCard = cards.random(random).takeIf { !single && random.nextInt(4) == 0 }
+            // One refund told in dollars and in riyals, most of the time with the same stated balance.
+            val refund = !single && topUpCard == null && random.nextInt(6) == 0
             val bank = if (random.nextInt(4) == 0) D360 else AJ
             (0 until listOf(1, 2, 2, 2, 3).random(random)).map { leg ->
                 val family = when {
                     single -> others.random(random)
+                    refund -> MessageFamily.REFUND
                     topUpCard != null -> listOf(MessageFamily.PURCHASE, MessageFamily.TRANSFER_IN).getOrElse(leg) {
                         listOf(MessageFamily.PURCHASE, MessageFamily.TRANSFER_IN).random(random)
                     }
@@ -253,19 +278,25 @@ class LedgerProjectorPropertyTest {
                             source
                         },
                         destination = destination,
-                        card = (topUpCard ?: cards.random(random)).takeIf { family == MessageFamily.PURCHASE },
-                        merchant = bank.id.removePrefix("BANK_").takeIf { topUpCard != null && random.nextInt(6) > 0 },
+                        card = (topUpCard ?: cards.first().takeIf { refund } ?: cards.random(random))
+                            .takeIf { family == MessageFamily.PURCHASE || refund },
+                        merchant = bank.id.removePrefix("BANK_").takeIf { refund || topUpCard != null && random.nextInt(6) > 0 },
                         network = network.takeIf { random.nextInt(5) > 0 } ?: networks.random(random),
                         status = if (random.nextInt(6) == 0) ParseStatus.REVIEW_REQUIRED else ParseStatus.SUCCESS,
                         occurredAt = legAt.minusSeconds(random.nextLong(0, 120)).takeIf { random.nextInt(5) == 0 },
-                    ),
+                    ).let { event ->
+                        if (refund && leg == 0) event.copy(amount = Money.of("25", Currency.USD))
+                        else event.copy(counterparty = "FIRST PERSON".takeIf { family.isTransfer() }) // One holder, so late legs may pair.
+                    },
                     // Some SMS arrive hours late; their bank-stated time stays near the movement.
                     receivedAt = legAt.plusSeconds(if (random.nextInt(6) == 0) random.nextLong(3_600, 10_800) else 0),
                     transactionReference = reference.takeIf { random.nextInt(4) > 0 } ?: listOf(null, "R3").random(random),
-                    occurredAtLocal = LocalDateTime.ofInstant(legAt, ZoneOffset.ofHours(3)).minusMinutes(random.nextLong(0, 3))
+                    occurredAtLocal = if (refund) LocalDateTime.ofInstant(at, ZoneOffset.ofHours(3))
+                    else LocalDateTime.ofInstant(legAt, ZoneOffset.ofHours(3)).minusMinutes(random.nextLong(0, 3))
                         .takeIf { random.nextBoolean() },
                     loanType = LoanType.PERSONAL.takeIf { family == MessageFamily.FINANCING_INSTALLMENT && random.nextInt(4) > 0 },
                     automationConfirmed = random.nextInt(8) == 0,
+                    availableBalance = sar(if (random.nextInt(6) == 0) "900" else "1000").takeIf { refund },
                 )
             }
         }.shuffled(random).mapIndexed { index, evidence ->

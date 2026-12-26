@@ -1,9 +1,16 @@
 package com.baraa.masroof.application.patterns
 
+import com.baraa.masroof.testsupport.TestSmsBodies.BARQ_MARKETPLACE_PURCHASE
+import com.baraa.masroof.testsupport.TestSmsBodies.VOUCHER_CODE
+import com.baraa.masroof.testsupport.bundledPatterns
 import com.baraa.masroof.testsupport.ingest
+import com.baraa.masroof.testsupport.putPatterns
 import com.baraa.masroof.testsupport.uniqueStorageContext
 import com.baraa.masroof.testsupport.withAppContainer
 import com.baraa.masroof.application.AppContainer
+import com.baraa.masroof.core.money.Currency
+import com.baraa.masroof.core.money.Money
+import com.baraa.masroof.data.patterns.MessagePatternConfigurationCodec
 import com.baraa.masroof.domain.model.*
 import com.baraa.masroof.engine.bank.patterns.PatternAccountRole
 import com.baraa.masroof.sms.hash.SmsBodyHasher
@@ -123,7 +130,7 @@ class WalletBuiltInLinksTest {
             val taught = w.saveTeaching(w.teach(w.load().generation, "BANK_BARQ", "barq app", PatternOperation.TRANSFER_IN, body,
                 listOf(binding(body, "amount", "100.00 SAR"), binding(body, "source_account", "**5555"),
                     binding(body, "occurred_at", "2026-10-02 22:01"))))
-            val mine = taught.banks.single { it.bankId == "BANK_BARQ" }.currentPatterns.single { it.roleProfile == null }.id
+            val mine = taught.banks.single { it.bankId == "BANK_BARQ" }.currentPatterns.single { it.roleProfile == null && it.id != MARKETPLACE }.id
             w.setEnabled(w.load().generation, "BANK_BARQ", mine, true)
             w.saveFinancial(w.previewFinancial(w.load().generation, "BANK_BARQ", mine, PatternOperation.TRANSFER_IN,
                 account.id, body, null, setOf("source_account")))
@@ -139,6 +146,60 @@ class WalletBuiltInLinksTest {
             assertNull(barq.currentPatterns.single { it.id == "barq.purchase" }.factContract!!.accountBindings.singleOrNull())
             assertPosted(c, "barq-in", "barq app", body, destinationLast4 = "1482")
             assertPosted(c, "barq-cash", "barq app", "سحب نقدي\nمبلغ 200 SAR\n2026-09-15 12:30", sourceLast4 = "1482")
+        }
+    }
+
+    /**
+     * Barq's marketplace purchase (layout from December 2026, values invented) was stored as a code before the update.
+     * A wallet linked back then links the new layout by itself, and the next re-analysis posts the purchase.
+     */
+    @Test fun aLinkedBarqWalletPostsTheMarketplacePurchaseItOnceStoredAsACode() = runBlocking {
+        fixture { c ->
+            val w = c.patterns.messagePatternsWorkflow
+            val store = c.storage.messagePatternStore
+            val fresh = store.load()
+            c.storage.database.putPatterns(MessagePatternConfigurationCodec.encode(fresh.copy(generation = fresh.generation + 1,
+                banks = fresh.banks.map { bank -> bank.copy(patterns = bank.patterns.filterNot { it.id == MARKETPLACE }) })))
+            val account = w.confirmPatternAccount("BANK_BARQ", "1482")
+            w.saveFinancial(w.previewFinancial(w.load().generation, "BANK_BARQ", "barq.withdrawal", PatternOperation.WITHDRAWAL,
+                account.id, "سحب نقدي\nمبلغ 200 SAR\n2026-09-15 12:30", null, emptySet()))
+            val raw = RawSms("voucher", "barq app", BARQ_MARKETPLACE_PURCHASE, Instant.parse("2026-10-08T14:13:20Z"), "voucher",
+                SmsBodyHasher.sha256Hex(BARQ_MARKETPLACE_PURCHASE))
+            c.storage.rawSmsRepository.insertIfAbsent(raw)
+            c.storage.parsedEventRepository.save(ParsedEvent(id = "voucher-code", rawSmsId = raw.id, bank = Bank("BANK_BARQ"),
+                messageFamily = MessageFamily.OTP, direction = MoneyDirection.UNKNOWN, amount = null, purchaseChannel = null,
+                sourceAccountRef = null, destinationAccountRef = null, cardRef = null, merchant = null, counterparty = null,
+                occurredAt = null, bankNetworkType = null, confidence = Confidence(1.0), parseStatus = ParseStatus.NON_FINANCIAL))
+
+            store.installMissingBanks(bundledPatterns("BANK_BARQ").banks)
+            w.linkWalletBuiltIns()
+            c.sms.reparseAllStoredEvents()
+
+            val event = c.storage.parsedEventRepository.findByRawSmsId(raw.id)!!
+            assertEquals(ParseStatus.SUCCESS, event.event.parseStatus)
+            assertEquals("SAMPLE GAMES", event.event.merchant)
+            assertEquals(java.time.LocalDateTime.parse("2026-10-08T17:13:00"), event.details.occurredAtLocal)
+            assertFalse("the voucher code stays in the message only", "$event".contains(VOUCHER_CODE))
+            val row = c.storage.financialTransactionRepository.findByRawSmsId(raw.id)!!
+            assertEquals(FinancialTransactionType.EXPENSE, row.type)
+            assertEquals("account:BANK_BARQ:1482", row.sourceContainerId)
+            assertEquals(Money.of("34.5", Currency.SAR), row.amount)
+        }
+    }
+
+    @Test fun aMarketplacePurchaseWaitsInReviewUntilTheWalletIsLinked() = runBlocking {
+        fixture { c ->
+            val w = c.patterns.messagePatternsWorkflow
+            c.sms.processRawSmsUseCase.ingest(RawSms("voucher", "barq app", BARQ_MARKETPLACE_PURCHASE,
+                Instant.parse("2026-10-08T14:13:20Z"), "voucher", SmsBodyHasher.sha256Hex(BARQ_MARKETPLACE_PURCHASE)))
+            assertEquals(ParseStatus.REVIEW_REQUIRED, c.storage.parsedEventRepository.findByRawSmsId("voucher")!!.event.parseStatus)
+
+            // The layout names its own currency, so approving it asks for the account only.
+            val account = w.confirmPatternAccount("BANK_BARQ", "1482")
+            w.saveFinancial(w.previewFinancial(w.load().generation, "BANK_BARQ", MARKETPLACE, PatternOperation.PURCHASE,
+                account.id, BARQ_MARKETPLACE_PURCHASE, null, emptySet()))
+            assertEquals(1, w.applyPending("BANK_BARQ", w.catalog().generation).posted)
+            assertEquals("account:BANK_BARQ:1482", c.storage.financialTransactionRepository.findByRawSmsId("voucher")!!.sourceContainerId)
         }
     }
 
@@ -159,4 +220,8 @@ class WalletBuiltInLinksTest {
 
     private suspend fun fixture(block: suspend (AppContainer) -> Unit) =
         withAppContainer(uniqueStorageContext("wallet"), block = block)
+
+    private companion object {
+        const val MARKETPLACE = "barq.marketplace-purchase"
+    }
 }

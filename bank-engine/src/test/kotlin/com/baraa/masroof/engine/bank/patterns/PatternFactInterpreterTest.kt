@@ -177,16 +177,19 @@ class PatternFactInterpreterTest {
     }
 
     @Test fun aTaughtFactThatCannotBeReadBlocksInsteadOfPostingWithoutIt() {
-        fun read(text: String, vararg fields: String, durable: Boolean = true): Interpretation {
+        val payer = listOf(PatternAccountBinding(PatternAccountRole.CARD, bank, "4321"))
+        fun read(text: String, vararg fields: String, durable: Boolean = true, links: List<PatternAccountBinding> = payer): Interpretation {
             val p = SavedMessagePattern.fromChoices("taught", bank.value, input.sender, "PURCHASE", text,
                 fields.map { pair -> pair.split("=", limit = 2).let { (field, value) ->
                     FieldChoice(field, text.indexOf(value), text.indexOf(value) + value.length) } })
-                .copy(factContract = PatternFactContract(MessageFamily.PURCHASE, MoneyDirection.OUTGOING))
+                .copy(factContract = PatternFactContract(MessageFamily.PURCHASE, MoneyDirection.OUTGOING, version = 2, accountBindings = links))
             return PatternFactInterpreter(configuration(p)).interpretRouted(input.copy(body = text, durableSmsReceipt = durable), bank)
         }
         val base = "Payment\nAmount:10SAR\nMerchant:Shop"
         assertEquals(ParseStatus.SUCCESS, read(base, "amount=10SAR", "merchant=Shop").status)
         listOf(
+            // A purchase nothing paid would post without its card or account.
+            read(base, "amount=10SAR", "merchant=Shop", links = emptyList()) to "MISSING_CARD_ROLE",
             read(base, "amount=10SAR", "merchant=Shop", durable = false) to "PATTERN_RECEIPT_NOT_DURABLE",
             read("Payment\nMerchant:Shop", "merchant=Shop") to "PATTERN_AMOUNT_MISSING",
             read("Payment\nAmount:10SAR\nBalance:100", "amount=10SAR", "available_balance=100") to "PATTERN_MONEY_INCOMPLETE",
