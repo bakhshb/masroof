@@ -118,7 +118,8 @@ readings; approval may only add an owned account link (or a card link for purcha
 and card payments). A link fills only a role the message leaves empty, never replaces a value
 the message names, and never funds a purchase, refund or card-named movement from an account.
 A built-in template that ships its purchase contract and names no card (Barq's marketplace purchase) is
-paid by the wallet itself: it takes the wallet's one confirmed account like the other wallet built-ins.
+paid by the wallet itself: it takes the wallet's one confirmed account like the other wallet built-ins. Until
+then it shows as waiting for approval, and its waiting messages are offered the link.
 The financial schema and the existing
 ingestion, validation and posting guards are unchanged.
 

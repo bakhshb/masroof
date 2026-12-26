@@ -1,9 +1,11 @@
 package com.baraa.masroof.application.patterns
 
+import com.baraa.masroof.engine.bank.MessageFamily
 import com.baraa.masroof.engine.bank.patterns.FieldSlot
 import com.baraa.masroof.engine.bank.patterns.MessagePatternConfiguration
 import com.baraa.masroof.engine.bank.patterns.PATTERN_REFERENCE_FIELDS
 import com.baraa.masroof.engine.bank.patterns.PatternAccountRole
+import com.baraa.masroof.engine.bank.patterns.SavedMessagePattern
 import com.baraa.masroof.engine.bank.patterns.StaticText
 import com.baraa.masroof.core.money.Currency
 
@@ -37,7 +39,7 @@ internal fun MessagePatternConfiguration.toCatalog() = PatternCatalog(generation
     PatternBankView(bank.bankId, bank.displayName, bank.senders.toList(), bank.currentPatterns.map { pattern ->
         val status = when {
             pattern.roleProfile != null -> PatternApprovalStatus.BUNDLED
-            pattern.factContract == null -> PatternApprovalStatus.PREVIEW_ONLY
+            pattern.factContract == null || pattern.isUnpaidPurchase() -> PatternApprovalStatus.PREVIEW_ONLY
             else -> PatternApprovalStatus.APPROVED
         }
         val example = pattern.roleProfile?.rules?.single()?.phrases?.joinToString(" · ")
@@ -63,6 +65,11 @@ internal fun MessagePatternConfiguration.toCatalog() = PatternCatalog(generation
                 .filterValues { it.isNotEmpty() }.mapKeys { (field, _) -> field.name.lowercase(java.util.Locale.ROOT) })
     })
 }, bankNames())
+
+/** A template approved or shipped as a purchase that neither reads nor links the card or account that paid: it never posts. */
+internal fun SavedMessagePattern.isUnpaidPurchase(): Boolean = roleProfile == null &&
+    factContract?.let { it.family == MessageFamily.PURCHASE && it.accountBindings.isEmpty() } == true &&
+    parts.none { it is FieldSlot && !it.ignored && it.field in setOf("card", "source_account") }
 
 /** A read bank's own name, else its first alias with Arabic letters in the transfer patterns, else its first alias. */
 private fun MessagePatternConfiguration.bankNames(): Map<String, String> = banks.asSequence()

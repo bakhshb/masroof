@@ -28,7 +28,7 @@ import com.baraa.masroof.engine.bank.patterns.PatternAccountRole
 import com.baraa.masroof.engine.bank.patterns.PatternFactInterpreter
 import com.baraa.masroof.finance.value.BankId
 
-/** [LINK_NEEDED]: a built-in pattern reads everything except the account or card its approval links. Never processed as it is. */
+/** [LINK_NEEDED]: a pattern reads everything except the account or card its approval links. Never processed as it is. */
 enum class PendingPatternStatus { MATCHED, NO_MATCH, PATTERN_CONFLICT, BANK_CONFLICT, INCOMPLETE, LINK_NEEDED }
 data class PendingPatternRow(val reviewId: String, val status: PendingPatternStatus, val matches: List<PatternMatch>) {
     /** Approving [patternId] reads this message: it matches already, or only its link is missing. */
@@ -231,11 +231,11 @@ class PendingPatternsWorkflow(
     }
 }
 
-/** Every unlinked built-in rule of [bankId] with the links approval could give it; the engine decides which one a message takes. */
+/** Every unlinked built-in rule and unpaid purchase of [bankId] with the links approval could give it; the engine decides which one a message takes. */
 private fun MessagePatternConfiguration.withPlaceholderLinks(bankId: String) = copy(banks = banks.map { bank ->
     if (bank.bankId != bankId) bank else bank.copy(patterns = bank.currentPatterns.map { pattern ->
         val contract = pattern.factContract
-        if (pattern.roleProfile == null || contract == null || contract.accountBindings.isNotEmpty()) pattern else {
+        if (contract == null || contract.accountBindings.isNotEmpty() || pattern.roleProfile == null && !pattern.isUnpaidPurchase()) pattern else {
             val account = if (contract.direction == MoneyDirection.INCOMING) PatternAccountRole.DESTINATION else PatternAccountRole.SOURCE
             pattern.copy(factContract = contract.copy(version = 2, accountBindings = listOf(account, PatternAccountRole.CARD)
                 .map { PatternAccountBinding(it, BankId(bankId), "0000") }))
