@@ -127,9 +127,9 @@ The bank catalog groups definitions by operation and opens each bank-qualified
 pattern separately. A user cannot teach, copy or edit a pattern: a new message format is
 added to the bundled patterns. Patterns taught in earlier versions stay in the stored
 configuration and in backups, and keep reading messages; they can be approved, switched on
-or off, restored to an earlier revision and deleted. Switching on or restoring an approved one
-is refused while another active approved pattern of the bank reads the same message
-(`MessagePatternsWorkflow.revise`). A message no pattern reads stays in
+or off, restored to an earlier revision and deleted. Approving one, switching it
+on or restoring it is refused while another active approved pattern of the bank reads the same message
+(`requireNoOverlap`). A message no pattern reads stays in
 review, where the user corrects its values or type or marks it as not financial.
 Type correction is a type-only draft applied on Save; recorded transactions retain their
 existing reclassification path and preselected current type.
@@ -155,7 +155,7 @@ transactions.
 
 A transfer is offered as external only when `ReviewWorkflowService.resolveTransferAsExternal` would record it:
 the detail and the write share one check of the owned side, and the write checks again. A message that one of the
-bank's patterns would read once the user approves it with an account or card offers that approval page instead
+bank's patterns would read once the user approves it with an account or card offers that approval page, opened on that message, instead
 (`PendingPatternsWorkflow.reviewState`); Back returns to the message and reloads it. A message two active patterns
 of the bank read says so instead of being called unknown.
 

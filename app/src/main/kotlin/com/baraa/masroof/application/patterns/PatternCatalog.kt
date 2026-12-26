@@ -20,7 +20,7 @@ data class PatternApprovalSettings(val operation: PatternOperation?, val account
     val referenceField: String?, val currency: Currency?, val cardLast4: String? = null)
 data class PatternDefinitionView(val id: String, val bankId: String, val label: String, val revision: Int,
     val enabled: Boolean, val status: PatternApprovalStatus, val example: String, val fields: List<String>,
-    val priorRevisions: List<Int>, val approval: PatternApprovalSettings? = null, val sender: String = "",
+    val priorRevisions: List<Int>, val approval: PatternApprovalSettings? = null,
     val messageTemplate: String = example,
     /** Built-in rules only: the phrases that recognize a message and, per field, the words its value follows. */
     val recognitionPhrases: List<String> = emptyList(), val fieldLabels: Map<String, List<String>> = emptyMap()) {
@@ -55,7 +55,7 @@ internal fun MessagePatternConfiguration.toCatalog() = PatternCatalog(generation
                 contract.accountBindings.singleOrNull { it.role != PatternAccountRole.CARD }?.last4,
                 contract.accountBindings.singleOrNull { it.role != PatternAccountRole.CARD }?.field,
                 contract.currency?.let { Currency.valueOf(it.name) },
-                contract.accountBindings.singleOrNull { it.role == PatternAccountRole.CARD }?.last4) }, sender = pattern.sender,
+                contract.accountBindings.singleOrNull { it.role == PatternAccountRole.CARD }?.last4) },
             messageTemplate = if (pattern.roleProfile != null) example else pattern.parts.joinToString("") { part -> when (part) {
                 is StaticText -> part.value
                 is FieldSlot -> if (part.ignored) "…" else "{${part.field}}"

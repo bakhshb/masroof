@@ -67,10 +67,13 @@ class PendingPatternsWorkflow(
 ) {
     val canApply: Boolean get() = batches != null && inTransaction != null
 
-    suspend fun approvalExamples(bankId: String, generation: Long, patternId: String): List<PatternApprovalExample> = withContext(Dispatchers.IO) {
+    /** Up to ten waiting messages; the one the approval was opened from, [reviewId], comes first. */
+    suspend fun approvalExamples(bankId: String, generation: Long, patternId: String, reviewId: String? = null): List<PatternApprovalExample> = withContext(Dispatchers.IO) {
         accessGate.withAccess {
             // Patterns may be approved while off; read this one as on so its examples can be found.
-            val eligible = preview(bankId, generation, forceEnabledPatternId = patternId).rows.filter { it.awaits(patternId) }.take(10)
+            val opened = reviewId?.let { preview(bankId, generation, it, patternId).rows }.orEmpty()
+            val eligible = (opened + preview(bankId, generation, forceEnabledPatternId = patternId).rows)
+                .filter { it.awaits(patternId) }.distinctBy { it.reviewId }.take(10)
             val reviewRows = eligible.mapNotNull { row -> reviews.getById(row.reviewId)?.let { row to it } }
             val raw = rawMessages.getByIds(reviewRows.map { it.second.rawSmsId }).associateBy { it.id }
             reviewRows.mapNotNull { (row, review) -> raw[review.rawSmsId]?.let {

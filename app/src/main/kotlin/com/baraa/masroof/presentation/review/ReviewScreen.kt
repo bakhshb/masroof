@@ -104,6 +104,7 @@ fun ReviewRoute(viewModel: ReviewViewModel, onBack: (() -> Unit)? = null) {
     val approvalBank = detail?.bankId
     if (approvalPattern != null && approvalBank != null && patterns != null) {
         com.baraa.masroof.presentation.patterns.MessagePatternsScreen(patterns, approvalBank, approvalPatternId = approvalPattern,
+            approvalReviewId = detail.id,
             onBack = {
                 approving = null
                 viewModel.refreshAfterPatternApproval()

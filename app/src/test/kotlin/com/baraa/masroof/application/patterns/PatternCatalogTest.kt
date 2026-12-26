@@ -44,7 +44,6 @@ class PatternCatalogTest {
 
         val preview = view(listOf(pattern))
         assertEquals("Transfer:{amount} From:{account_reference} To:{destination_account}", preview.messageTemplate)
-        assertEquals("TEST", preview.sender)
         assertEquals(PatternApprovalStatus.PREVIEW_ONLY, preview.status)
         assertFalse(preview.canApply)
         assertEquals("Transfer:… From:… To:…", preview.example)

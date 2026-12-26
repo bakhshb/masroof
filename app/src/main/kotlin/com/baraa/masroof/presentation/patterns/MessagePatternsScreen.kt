@@ -24,10 +24,10 @@ import com.baraa.masroof.ui.theme.MasroofIconSizes
 import com.baraa.masroof.ui.theme.MasroofSpacing
 import kotlinx.coroutines.launch
 
-/** One bank's catalog; approval and application remain separate explicit actions. [approvalPatternId] opens on that pattern's approval. */
+/** One bank's catalog; approval and application remain separate explicit actions. [approvalPatternId] opens on that pattern's approval, with the message of [approvalReviewId]. */
 @Composable
 fun MessagePatternsScreen(workflow: MessagePatternsWorkflow, bankId: String,
-    approvalPatternId: String? = null, onOpenReview: ((String) -> Unit)? = null, onBack: () -> Unit,
+    approvalPatternId: String? = null, approvalReviewId: String? = null, onOpenReview: ((String) -> Unit)? = null, onBack: () -> Unit,
     onImportBank: ((String) -> Unit)? = null, onOpenAccounts: (() -> Unit)? = null) {
     var snapshot by remember { mutableStateOf<PatternCatalog?>(null) }
     // Opened from a review for one pattern's approval: Back returns to that review.
@@ -93,7 +93,7 @@ fun MessagePatternsScreen(workflow: MessagePatternsWorkflow, bankId: String,
         }
     }
     if (pattern != null && approving) {
-        PatternFinancialApprovalScreen(workflow, requireNotNull(snapshot).generation, pattern, awaitingApproval,
+        PatternFinancialApprovalScreen(workflow, requireNotNull(snapshot).generation, pattern, awaitingApproval, approvalReviewId,
             onSaved = { saved -> snapshot = saved; approving = false; savedApproval = true; applied = null }, onBack = ::back)
         return
     }

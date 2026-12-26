@@ -43,7 +43,13 @@ class MessagePatternsWorkflow(
     suspend fun confirmPatternAccount(bankId: String, last4: String) = requireNotNull(activation).confirmAccount(bankId, last4)
     suspend fun previewFinancial(generation: Long, bankId: String, patternId: String, operation: PatternOperation, accountId: String?,
         body: String, referenceField: String?, contextReferences: Set<String>, currency: com.baraa.masroof.core.money.Currency? = null, cardId: String? = null) =
-        requireNotNull(activation).preview(generation, bankId, patternId, operation, accountId, body, referenceField, contextReferences, currency?.let { com.baraa.masroof.finance.value.Currency.valueOf(it.name) }, cardId)
+        requireNotNull(activation).preview(generation, bankId, patternId, operation, accountId, body, referenceField, contextReferences,
+            currency?.let { com.baraa.masroof.finance.value.Currency.valueOf(it.name) } ?: shippedCurrency(bankId, patternId), cardId)
+
+    /** A built-in layout that prints no currency ships with its own. */
+    private fun shippedCurrency(bankId: String, patternId: String) = bundledBanks.singleOrNull { it.bankId == bankId }
+        ?.currentPatterns?.singleOrNull { it.id == patternId }?.factContract?.currency
+
     /** The approval, then any wallet links it enables; returns the configuration after both. */
     suspend fun saveFinancial(preview: PatternFinancialPreview): com.baraa.masroof.engine.bank.patterns.MessagePatternConfiguration {
         val saved = requireNotNull(activation).save(preview)
@@ -65,8 +71,8 @@ class MessagePatternsWorkflow(
     }
     suspend fun applyPending(bankId: String, generation: Long, patternId: String? = null) =
         requireNotNull(pendingPreview).apply(bankId, generation, patternId)
-    suspend fun approvalExamples(bankId: String, generation: Long, patternId: String) =
-        pendingPreview?.approvalExamples(bankId, generation, patternId).orEmpty()
+    suspend fun approvalExamples(bankId: String, generation: Long, patternId: String, reviewId: String? = null) =
+        pendingPreview?.approvalExamples(bankId, generation, patternId, reviewId).orEmpty()
 
     suspend fun previewPending(bankId: String, generation: Long, forceEnabledPatternId: String? = null) =
         requireNotNull(pendingPreview) { "Pending preview is unavailable" }.preview(bankId, generation, forceEnabledPatternId = forceEnabledPatternId)
@@ -141,11 +147,7 @@ class MessagePatternsWorkflow(
             val bank = snapshot.banks.single { it.bankId == bankId }
             val current = bank.currentPatterns.single { it.id == patternId }
             val next = definition(bank, current).copy(revision = Math.addExact(current.revision, 1))
-            // Two active approved patterns that read the same message would stop it; built-in role rules never collide so.
-            fun SavedMessagePattern.canCollide() = enabled && roleProfile == null && factContract != null
-            if (next.canCollide() && bank.currentPatterns.any { it.id != patternId && it.canCollide() &&
-                    (overlaps(it, next, bankId) || overlaps(next, it, bankId)) })
-                throw PatternApprovalException(PatternApprovalProblem.PATTERN_CONFLICT)
+            bank.requireNoOverlap(next)
             store.saveBank(generation, bank.copy(patterns = listOf(next)))
         }
     }

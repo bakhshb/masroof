@@ -97,7 +97,7 @@ class PatternApprovalWorkflow(private val store: MessagePatternStore, private va
             // A taught template reads a card it names; otherwise, and always for a built-in rule, the chosen card is the link.
             val cardLink = card?.takeIf { cardField == null || builtIn }?.let { PatternAccountBinding(PatternAccountRole.CARD, BankId(it.bank.id), it.last4) }
             val contract = PatternFactContract(family,
-                if (incoming) MoneyDirection.INCOMING else MoneyDirection.OUTGOING, currency ?: pattern.factContract?.currency,
+                if (incoming) MoneyDirection.INCOMING else MoneyDirection.OUTGOING, currency,
                 version = 2, cardBank = card?.takeIf { cardField != null && !builtIn }?.let { BankId(bankId) },
                 accountBindings = listOfNotNull(account?.let { PatternAccountBinding(role, BankId(bankId), it.maskedNumber, referenceField, key) }, cardLink),
                 contextReferences = contextReferences)
@@ -154,7 +154,9 @@ class PatternApprovalWorkflow(private val store: MessagePatternStore, private va
             }
             val bank = current.banks.single { it.bankId == preview.pattern.bankId }
             // Approval is the last human gate; an approved pattern that still had to be switched on was a third gate without extra safety.
-            store.saveBank(current.generation, bank.copy(patterns = listOf(preview.pattern.copy(enabled = true))))
+            val next = preview.pattern.copy(enabled = true)
+            bank.requireNoOverlap(next)
+            store.saveBank(current.generation, bank.copy(patterns = listOf(next)))
         }
     }
 
@@ -222,8 +224,16 @@ class PatternApprovalWorkflow(private val store: MessagePatternStore, private va
     }
 }
 
+/** Two active approved templates that read the same message would stop it; built-in role rules never collide so. */
+internal fun BankMessagePatterns.requireNoOverlap(next: SavedMessagePattern) {
+    fun SavedMessagePattern.canCollide() = enabled && roleProfile == null && factContract != null
+    if (next.canCollide() && currentPatterns.any { it.id != next.id && it.canCollide() &&
+            (overlaps(it, next, bankId) || overlaps(next, it, bankId)) })
+        throw PatternApprovalException(PatternApprovalProblem.PATTERN_CONFLICT)
+}
+
 /** shortcut: one synthetic sample per pattern; a layout differing only in a field's width can be missed. */
-internal fun overlaps(builtIn: SavedMessagePattern, mine: SavedMessagePattern, bankId: String): Boolean {
+private fun overlaps(builtIn: SavedMessagePattern, mine: SavedMessagePattern, bankId: String): Boolean {
     val body = sampleBody(mine)?.takeIf { mine.copy(enabled = true).preview(bankId, mine.sender, it) != null } ?: return false
     return builtIn.copy(enabled = true).preview(bankId, builtIn.sender, body) != null
 }

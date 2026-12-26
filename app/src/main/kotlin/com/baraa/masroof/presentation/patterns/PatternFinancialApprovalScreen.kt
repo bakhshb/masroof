@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 /** One page: imported example, confirmed account, explicit reference meaning, then approval. */
 @Composable
 internal fun PatternFinancialApprovalScreen(workflow: MessagePatternsWorkflow, generation: Long, pattern: PatternDefinitionView, waitingMessages: Int,
-    onSaved: (PatternCatalog) -> Unit, onBack: () -> Unit) {
+    openedReviewId: String?, onSaved: (PatternCatalog) -> Unit, onBack: () -> Unit) {
     var accounts by remember { mutableStateOf(emptyList<PatternAccountOption>()) }
     var cards by remember { mutableStateOf(emptyList<PatternAccountOption>()) }
     var examples by remember { mutableStateOf(emptyList<PatternApprovalExample>()) }
@@ -71,7 +71,7 @@ internal fun PatternFinancialApprovalScreen(workflow: MessagePatternsWorkflow, g
     suspend fun loadOptions() {
         accounts = workflow.patternAccounts(pattern.bankId)
         cards = workflow.patternCards(pattern.bankId)
-        examples = workflow.approvalExamples(pattern.bankId, generation, pattern.id)
+        examples = workflow.approvalExamples(pattern.bankId, generation, pattern.id, openedReviewId)
         if (prefilled) return
         // A built-in link is always the user's explicit choice: only a previously approved one is shown again.
         accountId = accountId ?: accounts.singleOrNull { it.last4 == pattern.approval?.accountLast4 }?.id
@@ -166,7 +166,8 @@ internal fun PatternFinancialApprovalScreen(workflow: MessagePatternsWorkflow, g
                 }
                 reason?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall) }
                 MasroofButton(onClick = { preview?.let { validated -> work {
-                    workflow.saveFinancial(validated); onSaved(workflow.catalog())
+                    try { workflow.saveFinancial(validated); onSaved(workflow.catalog()) }
+                    catch (e: PatternApprovalException) { problem = e.problem }
                 } } }, enabled = !busy && !validating && ready && preview != null,
                     modifier = Modifier.fillMaxWidth().testTag("pattern-financial-save")) { Text(stringResource(R.string.pattern_financial_approve)) }
             }
