@@ -1,5 +1,6 @@
 package com.baraa.masroof.application.transaction
 
+import androidx.room.withTransaction
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -147,6 +148,7 @@ class IntraBankSelfTransferIngestionTest {
       clock = InstantClock.System,
       appLogService = NoOpAppLog,
       processingRecovery = noOpProcessingRecovery(),
+      inTransaction = { write -> db.withTransaction(write) },
     )
   }
 

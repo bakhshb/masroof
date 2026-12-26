@@ -195,9 +195,7 @@ class ScopedMutationReconciliationTest {
         parsed.reset()
         transactions.reset()
 
-        workflow.reconcileOwnershipChange(
-            ReviewWorkflowService.OwnershipChange.Card(CardReference(Bank.BANK_ALJAZIRA, "7271")),
-        )
+        workflow.reconcileOwnershipChange { ReviewWorkflowService.OwnershipChange.Card(CardReference(Bank.BANK_ALJAZIRA, "7271")) }
 
         val posted = transactions.findByRawSmsId("sms-owned")!!
         assertEquals(FinancialTransactionType.EXPENSE, posted.type)
@@ -213,9 +211,7 @@ class ScopedMutationReconciliationTest {
         persistPurchase(smsId = "sms-owned", eventId = "pe-owned", amount = "12.00", last4 = "7271")
         confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7271"))
 
-        workflow.reconcileOwnershipChange(
-            ReviewWorkflowService.OwnershipChange.Card(CardReference(Bank.BANK_ALJAZIRA, "7271")),
-        )
+        workflow.reconcileOwnershipChange { ReviewWorkflowService.OwnershipChange.Card(CardReference(Bank.BANK_ALJAZIRA, "7271")) }
         val scoped = transactions.findByRawSmsId("sms-owned")!!
 
         val fullDb = openDatabase()
@@ -265,9 +261,7 @@ class ScopedMutationReconciliationTest {
         parsed.reset()
         transactions.reset()
 
-        workflow.reconcileOwnershipChange(
-            ReviewWorkflowService.OwnershipChange.Account(AccountReference(Bank.BANK_ALJAZIRA, "3001")),
-        )
+        workflow.reconcileOwnershipChange { ReviewWorkflowService.OwnershipChange.Account(AccountReference(Bank.BANK_ALJAZIRA, "3001")) }
 
         val posted = transactions.findByRawSmsId("sms-out")!!
         assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, posted.type)
@@ -292,7 +286,7 @@ class ScopedMutationReconciliationTest {
         db.appendDecision(UserDecision.posting(UserDecisionKind.RECLASSIFY, "sms-decided", decided, clock.now()))
 
         confirmation.confirmAccountOwned(unreadBank)
-        workflow.reconcileOwnershipChange(ReviewWorkflowService.OwnershipChange.Account(unreadBank))
+        workflow.reconcileOwnershipChange { ReviewWorkflowService.OwnershipChange.Account(unreadBank) }
 
         val own = listOf("sms-out" to FinancialTransactionType.SELF_TRANSFER, "sms-in" to FinancialTransactionType.SELF_TRANSFER,
             "sms-decided" to FinancialTransactionType.EXTERNAL_TRANSFER_OUT)
@@ -301,7 +295,7 @@ class ScopedMutationReconciliationTest {
         assertEquals("a full pass keeps the same result", own, own.map { (id, _) -> id to typeOf(id) })
 
         confirmation.markAccountExternal(unreadBank)
-        workflow.reconcileOwnershipChange(ReviewWorkflowService.OwnershipChange.Account(unreadBank))
+        workflow.reconcileOwnershipChange { ReviewWorkflowService.OwnershipChange.Account(unreadBank) }
         assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, typeOf("sms-out"))
         assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_IN, typeOf("sms-in"))
     }
@@ -317,7 +311,7 @@ class ScopedMutationReconciliationTest {
         assertEquals(FinancialTransactionType.SELF_TRANSFER, typeOf("sms-in"))
 
         confirmation.markAccountExternal(unreadBank)
-        workflow.reconcileOwnershipChange(ReviewWorkflowService.OwnershipChange.Account(unreadBank))
+        workflow.reconcileOwnershipChange { ReviewWorkflowService.OwnershipChange.Account(unreadBank) }
         assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, typeOf("sms-out"))
         assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_IN, typeOf("sms-in"))
     }
@@ -429,9 +423,7 @@ class ScopedMutationReconciliationTest {
         parsed.reset()
         transactions.reset()
 
-        workflow.reconcileOwnershipChange(
-            ReviewWorkflowService.OwnershipChange.Loan(LoanReference(Bank.BANK_ALJAZIRA, LoanType.PERSONAL)),
-        )
+        workflow.reconcileOwnershipChange { ReviewWorkflowService.OwnershipChange.Loan(LoanReference(Bank.BANK_ALJAZIRA, LoanType.PERSONAL)) }
 
         assertNull(transactions.findByRawSmsId("sms-buy"))
         assertNoGlobalScan()

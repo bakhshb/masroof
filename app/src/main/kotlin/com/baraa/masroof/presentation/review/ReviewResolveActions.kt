@@ -177,14 +177,14 @@ internal class ReviewResolveActions(
 
     private fun runOwnershipAction(owned: Boolean, cardRef: CardReference) {
         launchAction("runOwnershipAction") {
-            if (owned) {
-                reviewOwnershipWorkflow.confirmCardOwned(cardRef)
-            } else {
-                reviewOwnershipWorkflow.markCardExternal(cardRef)
+            reviewWorkflowService.reconcileOwnershipChange {
+                if (owned) {
+                    reviewOwnershipWorkflow.confirmCardOwned(cardRef)
+                } else {
+                    reviewOwnershipWorkflow.markCardExternal(cardRef)
+                }
+                ReviewWorkflowService.OwnershipChange.Card(cardRef)
             }
-            reviewWorkflowService.reconcileOwnershipChange(
-                ReviewWorkflowService.OwnershipChange.Card(cardRef),
-            )
             val reviewId = state.value.selectedDetail?.id
             if (reviewId != null) {
                 val detail = detailLoader.loadDetail(reviewId)

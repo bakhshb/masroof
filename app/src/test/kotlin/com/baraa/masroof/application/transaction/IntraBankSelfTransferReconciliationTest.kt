@@ -309,7 +309,7 @@ class IntraBankSelfTransferReconciliationTest {
     }
 
     @Test
-    fun staleExternalLegs_ambiguousSameTimestamp_waitInReview_neverMergedWrong() = runBlocking {
+    fun staleExternalLegs_ambiguousSameTimestamp_keepTheirRows_neverMergedWrong() = runBlocking {
         confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
         confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3002"))
 
@@ -320,11 +320,22 @@ class IntraBankSelfTransferReconciliationTest {
         seedStaleExternalPair("sms-out-a", "sms-in-a", idSuffix = "a")
         seedStaleExternalPair("sms-out-b", "sms-in-b", idSuffix = "b")
 
-        reconcileAndApplyReviews()
-
-        // Both accounts are his, so the stored external rows are released; which legs pair is his to say.
-        assertTrue(ftRepo.listAll().isEmpty())
-        assertPendingMatchReviews(setOf("sms-out-a", "sms-out-b", "sms-in-a", "sms-in-b"))
+        // Which legs pair is not clear, so no replacement exists and nothing posted is lost.
+        repeat(2) {
+            reconcileAndApplyReviews()
+            assertEquals(4, ftRepo.listAll().size)
+            assertTrue(
+                ftRepo.listAll().all {
+                    it.type == FinancialTransactionType.EXTERNAL_TRANSFER_OUT ||
+                        it.type == FinancialTransactionType.EXTERNAL_TRANSFER_IN
+                },
+            )
+            assertTrue(reviewRepo.listRequired().isEmpty())
+        }
+        // A scoped pass over one leg agrees with the full one.
+        val full = ftRepo.listAll().toSet()
+        reconciliation.reconcileAffectedRawSmsIds(listOf("sms-out-a"))
+        assertEquals(full, ftRepo.listAll().toSet())
     }
 
     @Test

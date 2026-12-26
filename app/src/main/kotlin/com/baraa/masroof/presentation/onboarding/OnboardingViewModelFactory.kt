@@ -29,9 +29,7 @@ fun onboardingViewModelFactory(
             messagePatternsWorkflow = patterns.messagePatternsWorkflow,
             onboardingOwnershipWorkflow = review.onboardingOwnershipWorkflow,
             refreshReviewQueue = { review.reviewWorkflowService.refreshReviewQueue() },
-            reconcileOwnershipChange = { change ->
-                review.reviewWorkflowService.reconcileOwnershipChange(change)
-            },
+            reconcileOwnershipChange = review.reviewWorkflowService::reconcileOwnershipChange,
             databaseBackupService = backup.databaseBackupService,
             permissionStateProvider = permissionStateProvider,
             appLogService = storage.appLogService,

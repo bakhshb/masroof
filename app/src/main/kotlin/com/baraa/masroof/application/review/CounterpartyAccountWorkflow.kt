@@ -1,55 +1,50 @@
 package com.baraa.masroof.application.review
 
+import com.baraa.masroof.application.transaction.LedgerInputLoader
 import com.baraa.masroof.domain.model.AccountReference
 import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.domain.model.FinancialTransactionType
 import com.baraa.masroof.domain.model.OwnershipStatus
 import com.baraa.masroof.domain.ownership.OwnershipConfirmationService
-import com.baraa.masroof.domain.ownership.OwnershipResolver
 import com.baraa.masroof.domain.repository.FinancialTransactionRepository
-import com.baraa.masroof.domain.repository.ReviewRepository
-import com.baraa.masroof.domain.repository.UserDecisionRepository
+import com.baraa.masroof.ledger.LedgerProjector
 
 /** «This account is mine» from an external transfer: the other account it names, and marking it the user's own. */
 class CounterpartyAccountWorkflow(
     private val transactions: FinancialTransactionRepository,
-    private val evidence: EffectiveParsedEventProvider,
-    private val decisions: UserDecisionRepository,
-    private val reviews: ReviewRepository,
-    private val ownership: OwnershipResolver,
+    private val ledgerInputs: LedgerInputLoader,
     private val confirmation: OwnershipConfirmationService,
-    private val reconcile: suspend (ReviewWorkflowService.OwnershipChange) -> Unit,
+    private val reconcile: suspend (suspend () -> ReviewWorkflowService.OwnershipChange) -> Unit,
 ) {
     /**
-     * The other account of a stored external transfer, when marking it the user's own would change that transfer: one
-     * message, no decision of the user's on it, his own account on this side, and a known bank and last four digits,
-     * not yet his, on the other. Null otherwise.
+     * The other account of a stored external transfer, when marking it the user's own would change that transfer: a
+     * known bank and last four digits, not yet his, whose answer decides the row ([LedgerProjector.decidingAccount]),
+     * and the ledger can post the message again with it marked his. Null otherwise.
      */
     suspend fun candidate(transactionId: String): AccountReference? {
-        val transaction = transactions.getById(transactionId) ?: return null
-        val outgoing = when (transaction.type) {
-            FinancialTransactionType.EXTERNAL_TRANSFER_OUT -> true
-            FinancialTransactionType.EXTERNAL_TRANSFER_IN -> false
-            else -> return null
-        }
         val rawSmsId = transactions.listRawSmsIds(transactionId).singleOrNull() ?: return null
-        if (ReviewCorrectionClosure.protects(decisions.effectiveFor(rawSmsId), reviews.findByRawSmsId(rawSmsId))) return null
-        val event = evidence.findEffectiveByRawSmsId(rawSmsId)?.event ?: return null
-        val own = (if (outgoing) event.sourceAccountRef else event.destinationAccountRef) ?: return null
-        val other = (if (outgoing) event.destinationAccountRef else event.sourceAccountRef) ?: return null
+        val inputs = ledgerInputs.loadScope(listOf(rawSmsId))
+        val stored = inputs.storedFacts.rows.firstOrNull { it.transaction.id == transactionId }?.transaction ?: return null
+        if (stored.type != FinancialTransactionType.EXTERNAL_TRANSFER_OUT && stored.type != FinancialTransactionType.EXTERNAL_TRANSFER_IN) return null
+        val evidence = inputs.events.firstOrNull { it.event.rawSmsId == rawSmsId } ?: return null
+        val registry = inputs.registry
+        val other = LedgerProjector.decidingAccount(stored, evidence, inputs.decisions, registry, inputs.storedFacts) ?: return null
         if (other.bank == Bank.UNKNOWN || other.maskedNumber?.takeLast(4)?.matches(LAST_FOUR) != true) return null
-        return other.takeIf {
-            ownership.resolveAccount(own) == OwnershipStatus.OWNED && ownership.resolveAccount(other) != OwnershipStatus.OWNED
-        }
+        if (registry.account(other) == OwnershipStatus.OWNED) return null
+        val marked = inputs.copy(registry = registry.copy(accounts = registry.accounts + (other to OwnershipStatus.OWNED)))
+        val row = marked.project().rows.firstOrNull { rawSmsId in it.rawSmsIds }
+        return other.takeIf { row?.transaction?.type == FinancialTransactionType.SELF_TRANSFER }
     }
 
     /**
-     * Marks [account] the user's own and reconciles every message naming it, as Settings does. Safe to repeat after a
-     * failure. False when [transactionId] is gone: it joined its other message, or waits in review.
+     * Marks [account] the user's own and reconciles every message naming it, as Settings does: the mark is saved with
+     * the messages still to reconcile, so a stopped pass is finished later. False when [transactionId] is gone: it joined its other message, or waits in review.
      */
     suspend fun confirmOwned(transactionId: String, account: AccountReference): Boolean {
-        confirmation.confirmAccountOwned(account)
-        reconcile(ReviewWorkflowService.OwnershipChange.Account(account))
+        reconcile {
+            confirmation.confirmAccountOwned(account)
+            ReviewWorkflowService.OwnershipChange.Account(account)
+        }
         return transactions.getById(transactionId) != null
     }
 

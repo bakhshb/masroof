@@ -38,7 +38,7 @@ class SettingsViewModel(
     private val appLocaleRepository: AppLocaleRepository,
     private val themePreferencesRepository: ThemePreferencesRepository,
     private val databaseBackupService: DatabaseBackupGateway,
-    private val reconcileOwnershipChange: suspend (ReviewWorkflowService.OwnershipChange) -> Unit = {},
+    private val reconcileOwnershipChange: suspend (suspend () -> ReviewWorkflowService.OwnershipChange) -> Unit = { it() },
     private val reparseStoredEvents: suspend () -> com.baraa.masroof.application.maintenance.ReparseAllStoredEventsResult,
     private val permissionStateProvider: () -> Boolean,
     private val appVersion: String,

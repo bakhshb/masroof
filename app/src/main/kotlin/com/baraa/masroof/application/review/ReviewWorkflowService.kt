@@ -72,6 +72,7 @@ class ReviewWorkflowService(
     private val clock: InstantClock,
     private val appLogService: AppLog,
     private val processingRecovery: ProcessingRecovery,
+    private val inTransaction: suspend (suspend () -> Unit) -> Unit,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     /**
@@ -100,22 +101,37 @@ class ReviewWorkflowService(
     }
 
     /**
-     * Reconcile the RawSms rows whose ownership result can change for [change],
-     * then apply that report to the review queue.
+     * Runs [write], which saves an ownership change, and saves the RawSms ids it affects as retryable in the same
+     * transaction: a failure there keeps neither. Then reconciles those ids and applies the report to the review
+     * queue; a finished pass clears them, a stopped one leaves them to the historical recovery pass.
      *
      * Account and card matches are exact bank-scoped references. Loan matches
      * are the bank plus loan type. Unrelated history is not loaded.
      */
-    suspend fun reconcileOwnershipChange(change: OwnershipChange): Unit = withContext(ioDispatcher) {
-        val rawSmsIds = when (change) {
-            is OwnershipChange.Account ->
-                parsedEventRepository.listRawSmsIdsReferencingAccount(change.account)
-            is OwnershipChange.Card ->
-                parsedEventRepository.listRawSmsIdsReferencingCard(change.card)
-            is OwnershipChange.Loan ->
-                parsedEventRepository.listRawSmsIdsReferencingLoan(change.loan)
+    suspend fun reconcileOwnershipChange(write: suspend () -> OwnershipChange): Unit = withContext(ioDispatcher) {
+        var rawSmsIds = emptyList<String>()
+        var pending = emptyList<String>()
+        inTransaction {
+            rawSmsIds = when (val change = write()) {
+                is OwnershipChange.Account ->
+                    parsedEventRepository.listRawSmsIdsReferencingAccount(change.account)
+                is OwnershipChange.Card ->
+                    parsedEventRepository.listRawSmsIdsReferencingCard(change.card)
+                is OwnershipChange.Loan ->
+                    parsedEventRepository.listRawSmsIdsReferencingLoan(change.loan)
+            }
+            val decisions = userDecisionRepository.effectiveFor(rawSmsIds)
+            pending = processingRecovery.markPending(rawSmsIds.filterNot { decisions.getValue(it).isNonFinancial })
         }
-        reconcileAffectedAndUpdateReviews(rawSmsIds)?.let { throw it }
+        var finished = false
+        val incomplete = try {
+            reconcileAffectedAndUpdateReviews(rawSmsIds)
+                .also { if (it == null) processingRecovery.clear(pending) }
+                .also { finished = true }
+        } finally {
+            if (!finished) processingRecovery.scheduleBatchRecovery()
+        }
+        incomplete?.let { throw it }
     }
 
     private suspend fun reconcileAffectedAndUpdateReviews(rawSmsIds: Collection<String>): ReconciliationIncompleteException? {

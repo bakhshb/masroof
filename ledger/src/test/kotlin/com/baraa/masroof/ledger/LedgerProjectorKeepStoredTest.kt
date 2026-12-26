@@ -109,6 +109,27 @@ class LedgerProjectorKeepStoredTest {
         assertKept(project(listOf(transfer), decided, facts(OwnershipStatus.OWNED, OwnershipStatus.OWNED), StoredFacts(rows = listOf(external))), external)
     }
 
+    /** Two same transfers out and two in, one bank, one minute: which pair is unknown, so no row leaves the ledger. */
+    @Test
+    fun aMarkedTransferKeepsItsStoredRowWhileItsPairIsAmbiguous_bothDirections() {
+        val other = account("9999")
+        fun leg(id: String, family: MessageFamily) =
+            evidence(event(id, family, source = ownedA, destination = other, network = BankNetworkType.INTRA_BANK), T0)
+        val outs = listOf("o1", "o2").map { leg(it, MessageFamily.TRANSFER_OUT) }
+        val ins = listOf("i1", "i2").map { leg(it, MessageFamily.TRANSFER_IN) }
+        fun check(status: OwnershipStatus, storedLegs: List<String>, type: FinancialTransactionType, events: List<LedgerEvidence>) {
+            val registry = OwnershipFacts(accounts = mapOf(ownedA to OwnershipStatus.OWNED, other to status))
+            val stored = storedLegs.map { storedRow(it, type = type) }
+            val first = project(events, registry = registry, stored = StoredFacts(rows = stored))
+            assertTrue(first.rows.containsAll(stored), "$status $type: ${first.rows}")
+            assertEquals(first.rows, project(events, registry = registry, stored = StoredFacts(rows = first.rows)).rows)
+            assertTrue(first.reviewCandidates.none { it.rawSmsId in storedLegs })
+        }
+        check(OwnershipStatus.OWNED, listOf("o1", "o2"), FinancialTransactionType.EXTERNAL_TRANSFER_OUT, outs + ins)
+        check(OwnershipStatus.OWNED, listOf("o1"), FinancialTransactionType.EXTERNAL_TRANSFER_OUT, outs + ins)
+        check(OwnershipStatus.EXTERNAL, listOf("o1"), FinancialTransactionType.SELF_TRANSFER, outs + ins)
+    }
+
     @Test
     fun aTypeOrAmountEditedOnlyOnTheRowIsKept_butOtherFieldsAreRederived() {
         val fee = storedRow("fee", type = FinancialTransactionType.FEE)

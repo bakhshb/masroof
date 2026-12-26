@@ -294,6 +294,7 @@ internal class IntegrityLedger(val world: DashboardLedgerWorld) {
         clock = clock,
         appLogService = NoOpAppLog,
         processingRecovery = noOpProcessingRecovery(),
+        inTransaction = { write -> world.db.withTransaction(write) },
     )
 
 
