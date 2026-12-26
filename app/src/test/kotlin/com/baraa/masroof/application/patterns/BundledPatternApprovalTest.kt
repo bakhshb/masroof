@@ -135,6 +135,36 @@ class BundledPatternApprovalTest {
         }
     }
 
+    @Test fun aTransferThatOnlyLacksItsAccountLinkOffersTheLinkInPlaceOfAnActionThatWouldFail() = runBlocking {
+        fixture { c ->
+            val w = c.patterns.messagePatternsWorkflow
+            c.sms.processRawSmsUseCase.ingest(sms("in", incoming))
+            c.sms.processRawSmsUseCase.ingest(sms("no-amount", incoming.replace("100.00 SAR\n", "")))
+            val reviewId = c.storage.reviewRepository.findByRawSmsId("in")!!.id
+            val refused = c.review.reviewWorkflowService.resolveTransferAsExternal(reviewId,
+                com.baraa.masroof.application.review.ExternalTransferDirection.INCOMING)
+            assertEquals(com.baraa.masroof.application.review.ReviewWorkflowResult.Rejected("missing_destination"), refused)
+            detail(c, "in").let {
+                assertFalse(it.showExternalTransferAction)
+                assertEquals("barq.transfer-in", it.approvalPatternId)
+            }
+            // A message that is incomplete for another reason is not one the link would complete.
+            assertNull(detail(c, "no-amount").approvalPatternId)
+            val account = w.confirmPatternAccount(BARQ, "1234")
+            w.saveFinancial(w.previewFinancial(w.catalog().generation, BARQ, "barq.transfer-in", PatternOperation.TRANSFER_IN,
+                account.id, incoming, null, emptySet()))
+            assertNull(detail(c, "in").approvalPatternId)
+        }
+    }
+
+    private suspend fun detail(c: AppContainer, rawSmsId: String): com.baraa.masroof.presentation.review.ReviewDetailUi {
+        val loader = com.baraa.masroof.application.review.ReviewDetailLoader(c.review.reviewWorkflowService, c.storage.rawSmsRepository,
+            c.review.effectiveParsedEventProvider, c.storage.userDecisionRepository, provenance = { null })
+        return com.baraa.masroof.presentation.review.ReviewPresentationMapper(c.review.reviewWorkflowService, c.review.reviewOwnershipWorkflow,
+            emptyList(), c.storage.appLocaleRepository, java.time.ZoneOffset.UTC, c.patterns.messagePatternsWorkflow::patternAwaitingApproval)
+            .toDetailUi(requireNotNull(loader.loadDetail(c.storage.reviewRepository.findByRawSmsId(rawSmsId)!!.id)), emptyList())
+    }
+
     private lateinit var context: com.baraa.masroof.testsupport.TestStorageContext
     /** Leaving the patterns screen cancels its scope; an apply that started must still post what it reparsed. */
     @Test fun applyPendingFinishesWhenTheCallerIsCancelled() = runBlocking {
