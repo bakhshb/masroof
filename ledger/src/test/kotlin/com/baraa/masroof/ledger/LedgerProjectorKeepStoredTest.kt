@@ -1,6 +1,7 @@
 package com.baraa.masroof.ledger
 
 import com.baraa.masroof.domain.model.AccountReference
+import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.domain.model.BankNetworkType
 import com.baraa.masroof.domain.model.CardReference
 import com.baraa.masroof.domain.model.FinancialTransactionType
@@ -82,6 +83,30 @@ class LedgerProjectorKeepStoredTest {
         val registry = owned.copy(cards = mapOf(card to OwnershipStatus.EXTERNAL))
         // "stale" is not automation-eligible today and "disowned" uses a card that is no longer owned.
         assertKept(project(events, registry = registry, stored = StoredFacts(rows = listOf(stale, disowned))), stale, disowned)
+    }
+
+    /** Owner, 2026-12-26: only the other side's answer, on an undecided row of his own account, releases it. */
+    @Test
+    fun aStoredTransferChangesTypeOnlyWhenItsOtherAccountIsMarkedAndHisOwnIsOwned() {
+        val other = account("1234", Bank("BANK_X"))
+        val transfer = evidence(event("t", MessageFamily.TRANSFER_OUT, source = ownedA, destination = other, network = BankNetworkType.INTER_BANK), T0)
+        val external = storedRow("t", type = FinancialTransactionType.EXTERNAL_TRANSFER_OUT)
+        val self = storedRow("t", type = FinancialTransactionType.SELF_TRANSFER)
+        fun facts(own: OwnershipStatus, counterparty: OwnershipStatus) = OwnershipFacts(accounts = mapOf(ownedA to own, other to counterparty))
+        fun typeAfter(row: LedgerRow, registry: OwnershipFacts) =
+            project(listOf(transfer), registry = registry, stored = StoredFacts(rows = listOf(row))).rows.single().transaction.type
+
+        assertEquals(FinancialTransactionType.SELF_TRANSFER, typeAfter(external, facts(OwnershipStatus.OWNED, OwnershipStatus.OWNED)))
+        assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, typeAfter(self, facts(OwnershipStatus.OWNED, OwnershipStatus.EXTERNAL)))
+
+        for (registry in listOf(facts(OwnershipStatus.EXTERNAL, OwnershipStatus.OWNED), facts(OwnershipStatus.OWNED, OwnershipStatus.UNKNOWN))) {
+            assertKept(project(listOf(transfer), registry = registry, stored = StoredFacts(rows = listOf(external))), external)
+        }
+        for (registry in listOf(facts(OwnershipStatus.EXTERNAL, OwnershipStatus.EXTERNAL), facts(OwnershipStatus.OWNED, OwnershipStatus.UNKNOWN))) {
+            assertKept(project(listOf(transfer), registry = registry, stored = StoredFacts(rows = listOf(self))), self)
+        }
+        val decided = fold(listOf(UserDecision("t", UserDecisionKind.EXTERNAL_TRANSFER, T0)))
+        assertKept(project(listOf(transfer), decided, facts(OwnershipStatus.OWNED, OwnershipStatus.OWNED), StoredFacts(rows = listOf(external))), external)
     }
 
     @Test

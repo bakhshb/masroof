@@ -94,18 +94,22 @@ class LedgerProjectorPropertyTest {
      * raw SMS set with the same type and amount (FEE→LOAN_REPAYMENT allowed), (b) a self-transfer pair joining a stored
      * external or single-leg self-transfer leg, (c) dropped as a lone, unprotected informational row, or (d) released
      * as a double-posted single-leg self-transfer ([doublePosted], an independent reading of the rule): replaced by a
-     * self-transfer pair containing it, or by a lone row of its own leg, or by no row and a PENDING_MATCH candidate.
+     * self-transfer pair containing it, or by a lone row of its own leg, or by no row and a PENDING_MATCH candidate, or
+     * (e) released because the transfer's other account was marked since ([changedCounterparty]): replaced by such a pair,
+     * by a lone row of its own leg with the type its accounts give it, or by no row and a PENDING_MATCH candidate.
      * A protected row is always verbatim.
      */
     @Test
     fun everyStoredRowIsKeptVerbatimOrReplacedByAnAllowedRule() {
         var replaced = 0
         var doubles = 0
+        var remarked = 0
         for (seed in seeds) {
             val corpus = corpus(Random(seed))
             val result = corpus.project()
             val events = corpus.events.associateBy { it.event.rawSmsId }
             val doublePosted = doublePosted(corpus)
+            val changedCounterparty = changedCounterparty(corpus)
             for (row in corpus.stored.rows) {
                 if (row.rawSmsIds.singleOrNull() in doublePosted) {
                     val id = row.rawSmsIds.single()
@@ -116,6 +120,16 @@ class LedgerProjectorPropertyTest {
                         replacement.rawSmsIds.size == 2 && replacement.transaction.type == FinancialTransactionType.SELF_TRANSFER)
                     assertTrue(pairOrOwn || over.isEmpty() && pending, "seed $seed: double-posted $row became $over")
                     doubles++
+                    continue
+                }
+                changedCounterparty[row.rawSmsIds.singleOrNull()]?.let { type ->
+                    val id = row.rawSmsIds.single()
+                    val over = result.rows.filter { id in it.rawSmsIds }
+                    val pending = result.reviewCandidates.any { it.rawSmsId == id && it.kind == ReviewKind.PENDING_MATCH }
+                    val alone = over.singleOrNull()?.let { it.rawSmsIds == listOf(id) && it.transaction.type == type } == true
+                    val pair = over.singleOrNull()?.let { it.rawSmsIds.size == 2 && it.transaction.type == FinancialTransactionType.SELF_TRANSFER } == true
+                    assertTrue(alone || pair || over.isEmpty() && pending, "seed $seed: re-marked $row became $over")
+                    remarked++
                     continue
                 }
                 if (row in result.rows) continue
@@ -157,6 +171,7 @@ class LedgerProjectorPropertyTest {
         }
         assertTrue(replaced > 100, "corpora must replace some stored rows: $replaced")
         assertTrue(doubles > 10, "corpora must release double-posted legs: $doubles")
+        assertTrue(remarked > 10, "corpora must release legs whose other account was marked: $remarked")
     }
 
     @Test
@@ -333,6 +348,32 @@ class LedgerProjectorPropertyTest {
             singles.any { other -> other != id && TransactionMatcher.hasPendingIntraBankCounterpart(eligible.getValue(id), listOf(eligible.getValue(other))) }
         }
     }
+
+    /**
+     * Rule (e) read from the inputs alone: each unprotected stored lone transfer whose own account is owned and whose
+     * other account now contradicts the stored type, with the type a lone leg takes.
+     */
+    private fun changedCounterparty(corpus: Corpus): Map<String, FinancialTransactionType> = corpus.stored.rows.mapNotNull { row ->
+        val id = row.rawSmsIds.singleOrNull() ?: return@mapNotNull null
+        val record = corpus.events.firstOrNull { it.event.rawSmsId == id } ?: return@mapNotNull null
+        val decided = corpus.decisions[id] ?: EffectiveUserDecisions.NONE
+        if (decided.outcome != null || id in corpus.stored.correctionClosedRawSmsIds ||
+            !TransactionAssembler.isAutomationEligible(record.event, record.automationConfirmed || decided.confirmsFinancial)) return@mapNotNull null
+        val source = corpus.registry.account(record.event.sourceAccountRef)
+        val destination = corpus.registry.account(record.event.destinationAccountRef)
+        val (own, other, external) = when (record.event.messageFamily) {
+            MessageFamily.TRANSFER_OUT -> Triple(source, destination, FinancialTransactionType.EXTERNAL_TRANSFER_OUT)
+            MessageFamily.TRANSFER_IN -> Triple(destination, source, FinancialTransactionType.EXTERNAL_TRANSFER_IN)
+            else -> return@mapNotNull null
+        }
+        val storedExternal = row.transaction.type in setOf(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, FinancialTransactionType.EXTERNAL_TRANSFER_IN)
+        when {
+            own != OwnershipStatus.OWNED -> null
+            storedExternal && other == OwnershipStatus.OWNED -> id to FinancialTransactionType.SELF_TRANSFER
+            row.isSingleLegSelf() && other == OwnershipStatus.EXTERNAL -> id to external
+            else -> null
+        }
+    }.toMap()
 
     /** A purchase and the top-up it paid, posted as one self-transfer (from the card or the purchase's account). */
     private fun LedgerRow.isCardTopUp(corpus: Corpus) = transaction.type == FinancialTransactionType.SELF_TRANSFER &&
