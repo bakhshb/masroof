@@ -48,6 +48,13 @@ object TransactionMatcher {
     val TRANSFER_MATCH_WINDOW: Duration = Duration.ofMinutes(10)
 
     /**
+     * How much later the incoming message of a transfer between the user's own accounts at two banks may come, when the
+     * holder's name or the exact account proves the pair ([isLateOwnTransfer]). Nothing else is matched past
+     * [TRANSFER_MATCH_WINDOW].
+     */
+    val OWN_TRANSFER_MATCH_WINDOW: Duration = Duration.ofMinutes(30)
+
+    /**
      * Pairs transfer legs inside the caller-supplied candidate set.
      *
      * Callers pass a receipt or bank-local window, not the whole ledger.
@@ -125,6 +132,8 @@ object TransactionMatcher {
         WINDOW,
         /** Bridged only by the holder's name ([hasSameHolderBridge]): every other bridge wins over it, whatever the time. */
         HOLDER,
+        /** Past [TRANSFER_MATCH_WINDOW] ([isLateOwnTransfer]): any pair inside it wins. */
+        LATE,
     }
 
     private data class RankedPair(
@@ -138,6 +147,7 @@ object TransactionMatcher {
         incoming: TransferMatchCandidate,
     ): PairRank? {
         if (!compatiblePair(outgoing, incoming)) return null
+        if (!withinWindow(outgoing, incoming)) return PairRank.LATE
         if (referencesConflict(outgoing, incoming) || !hasStrongBridge(outgoing, incoming)) return PairRank.HOLDER
         val outRef = normalizedReference(outgoing.transactionReference)
         val inRef = normalizedReference(incoming.transactionReference)
@@ -183,8 +193,25 @@ object TransactionMatcher {
         val holder = holderBridge(outgoing, incoming)
         if (referencesConflict(outgoing, incoming) && !holder) return false
 
-        if (!withinWindow(outgoing, incoming)) return false
+        if (!withinWindow(outgoing, incoming)) return isLateOwnTransfer(outgoing, incoming, holder)
         return holder || hasStrongBridge(outgoing, incoming)
+    }
+
+    /**
+     * An incoming leg at another bank that came after [TRANSFER_MATCH_WINDOW] but inside [OWN_TRANSFER_MATCH_WINDOW],
+     * proven by the holder's name or by the exact account; a shared reference alone is not enough this late. Both ends
+     * are owned (the caller's check).
+     */
+    private fun isLateOwnTransfer(
+        outgoing: TransferMatchCandidate,
+        incoming: TransferMatchCandidate,
+        holder: Boolean,
+    ): Boolean {
+        val delay = delay(outgoing, incoming) ?: return false
+        if (delay <= TRANSFER_MATCH_WINDOW || delay > OWN_TRANSFER_MATCH_WINDOW) return false
+        val banks = listOf(outgoing.event.bank, incoming.event.bank)
+        if (Bank.UNKNOWN in banks || banks.first() == banks.last()) return false
+        return holder || hasExactAccountBridge(outgoing, incoming)
     }
 
     /** [hasSameHolderBridge] for an incoming leg that did not arrive before the money left (one minute of clock skew). */
@@ -193,34 +220,22 @@ object TransactionMatcher {
         incoming: TransferMatchCandidate,
     ): Boolean {
         if (!hasSameHolderBridge(outgoing.event, incoming.event)) return false
-        val outLocal = outgoing.occurredAtLocal
-        val inLocal = incoming.occurredAtLocal
-        val delta = when {
-            outLocal != null && inLocal != null -> java.time.Duration.between(outLocal, inLocal)
-            outLocal == null && inLocal == null -> java.time.Duration.between(outgoing.receivedAt, incoming.receivedAt)
-            else -> java.time.Duration.between(
-                outgoing.effectiveOccurredAt ?: return false,
-                incoming.effectiveOccurredAt ?: return false,
-            )
-        }
-        return delta >= HOLDER_CLOCK_SKEW.negated()
+        val delay = delay(outgoing, incoming) ?: return false
+        return delay >= HOLDER_CLOCK_SKEW.negated()
     }
 
-    private fun withinWindow(
-        a: TransferMatchCandidate,
-        b: TransferMatchCandidate,
-    ): Boolean {
+    /** From [a] to [b], negative when [b] came first: SMS-local times, receipt times, or one of each as instants. */
+    private fun delay(a: TransferMatchCandidate, b: TransferMatchCandidate): Duration? {
         val aLocal = a.occurredAtLocal
         val bLocal = b.occurredAtLocal
-        if (aLocal != null && bLocal != null) return within(java.time.Duration.between(aLocal, bLocal))
-        if (aLocal == null && bLocal == null) return within(java.time.Duration.between(a.receivedAt, b.receivedAt))
-        val aEffective = a.effectiveOccurredAt ?: return false
-        val bEffective = b.effectiveOccurredAt ?: return false
-        return within(java.time.Duration.between(aEffective, bEffective))
+        if (aLocal != null && bLocal != null) return Duration.between(aLocal, bLocal)
+        if (aLocal == null && bLocal == null) return Duration.between(a.receivedAt, b.receivedAt)
+        return Duration.between(a.effectiveOccurredAt ?: return null, b.effectiveOccurredAt ?: return null)
     }
 
     // Exact and symmetric: whole seconds rounded toward negative infinity, so -600.5 s and +600.5 s differed.
-    private fun within(delta: java.time.Duration): Boolean = delta.abs() <= TRANSFER_MATCH_WINDOW
+    private fun withinWindow(a: TransferMatchCandidate, b: TransferMatchCandidate): Boolean =
+        delay(a, b)?.let { it.abs() <= TRANSFER_MATCH_WINDOW } == true
 
     private fun hasStrongBridge(
         outgoing: TransferMatchCandidate,
@@ -230,9 +245,14 @@ object TransactionMatcher {
         val inRef = normalizedReference(incoming.transactionReference)
         if (outRef.isNotEmpty() && outRef == inRef) return true
 
-        if (hasIntraBankAccountBridge(outgoing, incoming)) return true
+        return hasIntraBankAccountBridge(outgoing, incoming) || hasExactAccountBridge(outgoing, incoming)
+    }
 
-        // UNKNOWN-side suffix bridge: outgoing UNKNOWN dest masked ↔ incoming known dest masked
+    /** UNKNOWN-side suffix bridge: outgoing UNKNOWN dest masked ↔ incoming known dest masked. */
+    private fun hasExactAccountBridge(
+        outgoing: TransferMatchCandidate,
+        incoming: TransferMatchCandidate,
+    ): Boolean {
         val outDest = outgoing.event.destinationAccountRef ?: return false
         val inDest = incoming.event.destinationAccountRef ?: return false
         if (outDest.bank != Bank.UNKNOWN) return false

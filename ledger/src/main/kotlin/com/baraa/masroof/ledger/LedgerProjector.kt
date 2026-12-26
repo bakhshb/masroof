@@ -82,7 +82,7 @@ object LedgerProjector {
     /**
      * The raw SMS a projection of [affected] must include so its rows for [affected] equal the full projection's:
      * the legs of every decision naming one, every installment of the same loan, and every transfer leg reachable
-     * through legs whose times may fall inside one [TransactionMatcher.TRANSFER_MATCH_WINDOW] of each other, and
+     * through legs whose times may fall inside one [TransactionMatcher.OWN_TRANSFER_MATCH_WINDOW] of each other, and
      * every raw SMS of a stored row that links one.
      */
     fun scope(
@@ -112,7 +112,7 @@ object LedgerProjector {
             val loan = record?.loanReference()
             val related = when {
                 record == null -> emptyList()
-                record.event.messageFamily.isTransfer() -> transfers.filter { mayPair(record, it) }
+                record.event.messageFamily.isTransfer() -> transfers.filter { mayPair(record, it, TransactionMatcher.OWN_TRANSFER_MATCH_WINDOW) }
                 loan != null -> byLoan.getValue(loan)
                 else -> emptyList()
             }.map { it.event.rawSmsId } + named[rawSmsId].orEmpty() +
@@ -154,7 +154,8 @@ object LedgerProjector {
      * [scope] narrows; callers use it to load a scope without reading the whole history.
      */
     fun pairingWindow(evidence: LedgerEvidence): PairingWindow {
-        val window = TransactionMatcher.TRANSFER_MATCH_WINDOW
+        val window = if (evidence.event.messageFamily.isTransfer()) TransactionMatcher.OWN_TRANSFER_MATCH_WINDOW
+        else TransactionMatcher.TRANSFER_MATCH_WINDOW
         val (start, end) = effectiveSpan(evidence)
         val received = evidence.receivedAt
         val local = evidence.occurredAtLocal
@@ -172,8 +173,7 @@ object LedgerProjector {
      * A superset of the matcher's window test: receipt times, SMS-local times, or the instants the effective time
      * can take in any zone (an SMS-local time lies within 18 hours of its UTC reading).
      */
-    private fun mayPair(a: LedgerEvidence, b: LedgerEvidence): Boolean {
-        val window = TransactionMatcher.TRANSFER_MATCH_WINDOW
+    private fun mayPair(a: LedgerEvidence, b: LedgerEvidence, window: Duration): Boolean {
         if (Duration.between(a.receivedAt, b.receivedAt).abs() <= window) return true
         val localA = a.occurredAtLocal
         val localB = b.occurredAtLocal
@@ -183,12 +183,12 @@ object LedgerProjector {
         return !spanB.first.isAfter(spanA.second.plus(window)) && !spanA.first.isAfter(spanB.second.plus(window))
     }
 
-    /** A purchase reaches only the top-ups it may pay and a top-up only those purchases, inside [mayPair]'s window. */
+    /** A purchase reaches only the top-ups it may pay and a top-up only those purchases, inside the card top-up's window. */
     private fun LedgerEvidence.mayPairCardTopUp(other: LedgerEvidence): Boolean {
         val purchase = if (CardTopUpMatcher.isPurchase(event)) event else other.event
         val topUp = if (purchase === event) other.event else event
         return CardTopUpMatcher.isPurchase(purchase) && CardTopUpMatcher.isTopUp(topUp) &&
-            CardTopUpMatcher.mayPay(purchase, topUp) && mayPair(this, other)
+            CardTopUpMatcher.mayPay(purchase, topUp) && mayPair(this, other, TransactionMatcher.TRANSFER_MATCH_WINDOW)
     }
 
     private fun effectiveSpan(evidence: LedgerEvidence): Pair<Instant, Instant> {
