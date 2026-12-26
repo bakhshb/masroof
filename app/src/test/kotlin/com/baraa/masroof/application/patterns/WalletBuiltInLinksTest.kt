@@ -192,10 +192,20 @@ class WalletBuiltInLinksTest {
                 Instant.parse("2026-10-08T14:13:20Z"), "voucher", SmsBodyHasher.sha256Hex(BARQ_MARKETPLACE_PURCHASE)))
             assertEquals(ParseStatus.REVIEW_REQUIRED, c.storage.parsedEventRepository.findByRawSmsId("voucher")!!.event.parseStatus)
 
+            suspend fun status() = w.catalog().banks.single { it.bankId == "BANK_BARQ" }.currentPatterns.single { it.id == MARKETPLACE }.status
+            val review = c.storage.reviewRepository.findByRawSmsId("voucher")!!.id
+            val shipped = w.catalog().generation
+            assertEquals("no wallet pays it yet", PatternApprovalStatus.PREVIEW_ONLY, status())
+            assertEquals(1, w.previewPending("BANK_BARQ", shipped).approvableCount(MARKETPLACE))
+            assertEquals(listOf(BARQ_MARKETPLACE_PURCHASE), w.approvalExamples("BANK_BARQ", shipped, MARKETPLACE).map { it.body })
+            assertEquals(ReviewPatternState(awaitingApproval = MARKETPLACE), w.reviewPatternState("BANK_BARQ", review))
+            assertEquals(0, w.applyPending("BANK_BARQ", shipped).processed)
+
             // The layout names its own currency, so approving it asks for the account only.
             val account = w.confirmPatternAccount("BANK_BARQ", "1482")
             w.saveFinancial(w.previewFinancial(w.load().generation, "BANK_BARQ", MARKETPLACE, PatternOperation.PURCHASE,
                 account.id, BARQ_MARKETPLACE_PURCHASE, null, emptySet()))
+            assertEquals(PatternApprovalStatus.APPROVED, status())
             assertEquals(1, w.applyPending("BANK_BARQ", w.catalog().generation).posted)
             assertEquals("account:BANK_BARQ:1482", c.storage.financialTransactionRepository.findByRawSmsId("voucher")!!.sourceContainerId)
         }
