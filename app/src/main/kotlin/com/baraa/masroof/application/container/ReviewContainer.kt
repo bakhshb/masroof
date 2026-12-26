@@ -4,6 +4,7 @@ import com.baraa.masroof.application.ingestion.ProcessingRecovery
 import com.baraa.masroof.application.interpretation.AutomaticInterpretationWriteGuard
 import com.baraa.masroof.application.interpretation.PatternInterpretationWritePolicy
 import com.baraa.masroof.application.onboarding.OnboardingOwnershipWorkflow
+import com.baraa.masroof.application.review.CounterpartyAccountWorkflow
 import com.baraa.masroof.application.review.EffectiveParsedEventProvider
 import com.baraa.masroof.application.review.IngestionReviewService
 import com.baraa.masroof.application.review.ReviewOwnershipWorkflow
@@ -143,6 +144,17 @@ class ReviewContainer(
         ReviewOwnershipWorkflow(
             cardRegistryRepository = storage.cardRegistryRepository,
             ownershipConfirmationService = ownershipConfirmationService,
+        )
+
+    val counterpartyAccountWorkflow: CounterpartyAccountWorkflow =
+        CounterpartyAccountWorkflow(
+            transactions = storage.financialTransactionRepository,
+            evidence = effectiveParsedEventProvider,
+            decisions = storage.userDecisionRepository,
+            reviews = storage.reviewRepository,
+            ownership = ownershipResolver,
+            confirmation = ownershipConfirmationService,
+            reconcile = reviewWorkflowService::reconcileOwnershipChange,
         )
 
     val onboardingOwnershipWorkflow: OnboardingOwnershipWorkflow =

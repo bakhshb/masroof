@@ -6,18 +6,21 @@ import com.baraa.masroof.domain.model.AccountReference
 import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.domain.model.FinancialTransactionType
 import com.baraa.masroof.domain.model.RawSms
+import com.baraa.masroof.domain.period.FinancialPeriod
 import com.baraa.masroof.sms.hash.SmsBodyHasher
 import com.baraa.masroof.testsupport.ingest
 import com.baraa.masroof.testsupport.uniqueStorageContext
 import com.baraa.masroof.testsupport.withAppContainer
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.time.Instant
+import java.time.LocalDate
 
 /** The user's account at a bank the app reads no messages from, marked his and back, through the app's own writer and write guard. */
 @RunWith(RobolectricTestRunner::class)
@@ -39,9 +42,13 @@ class OwnAccountAtUnreadBankJourneyTest {
             val external = listOf(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, FinancialTransactionType.EXTERNAL_TRANSFER_IN)
             assertEquals(external, types(c, "out", "in"))
 
-            c.review.ownershipConfirmationService.confirmAccountOwned(unread)
-            c.review.reviewWorkflowService.reconcileOwnershipChange(ReviewWorkflowService.OwnershipChange.Account(unread))
+            assertEquals(Triple("64.00", "64.00", "31.00"), expenseOutflowInflow(c))
+            assertEquals(listOf(unread, unread), listOf(candidate(c, "out"), candidate(c, "in")))
+
+            assertTrue(c.review.counterpartyAccountWorkflow.confirmOwned(transactionId(c, "out"), unread))
             assertEquals(listOf(FinancialTransactionType.SELF_TRANSFER, FinancialTransactionType.SELF_TRANSFER), types(c, "out", "in"))
+            assertEquals(Triple("0.00", "0.00", "0.00"), expenseOutflowInflow(c))
+            assertNull(candidate(c, "out"))
 
             ingest(c, "later", outgoing("12.00", "2026-10-10 09:00"), "2026-10-10T06:00:10Z")
             assertEquals(listOf(FinancialTransactionType.SELF_TRANSFER), types(c, "later"))
@@ -52,6 +59,53 @@ class OwnAccountAtUnreadBankJourneyTest {
         }
     }
 
+    @Test fun onlyAnUndecidedExternalTransferNamingAnotherAccountOffersIt() = runBlocking {
+        withAppContainer(uniqueStorageContext("unread-bank-offer")) { c ->
+            val own = AccountReference(Bank.BANK_ALJAZIRA, "3001")
+            c.review.onboardingOwnershipWorkflow.confirmAccountOwned(own)
+            ingest(c, "named", outgoing("64.00", "2026-10-06 09:00"), "2026-10-06T06:00:10Z")
+            ingest(c, "decided", outgoing("65.00", "2026-10-07 09:00"), "2026-10-07T06:00:10Z")
+            ingest(c, "no-bank", outgoing("66.00", "2026-10-08 09:00", bank = "بنك تجريبي"), "2026-10-08T06:00:10Z")
+            ingest(c, "no-account", outgoing("67.00", "2026-10-09 09:00", account = null), "2026-10-09T06:00:10Z")
+            val external = FinancialTransactionType.EXTERNAL_TRANSFER_OUT
+            assertEquals(List(4) { external }, types(c, "named", "decided", "no-bank", "no-account"))
+            c.review.transactionReclassificationService.reclassify(transactionId(c, "decided"), FinancialTransactionType.EXPENSE)
+            c.review.transactionReclassificationService.reclassify(transactionId(c, "decided"), external)
+            assertEquals(listOf(external), types(c, "decided"))
+
+            assertEquals(unread, candidate(c, "named"))
+            assertNull("he chose this type himself", candidate(c, "decided"))
+            assertNull("the message's bank is not known", candidate(c, "no-bank"))
+            assertNull("the message names no account", candidate(c, "no-account"))
+            assertNull("no such transaction", c.review.counterpartyAccountWorkflow.candidate("missing"))
+
+            // Neither side his: marking the other one would change nothing.
+            c.review.ownershipConfirmationService.markAccountExternal(own)
+            assertNull(candidate(c, "named"))
+            c.review.ownershipConfirmationService.confirmAccountOwned(own)
+
+            // Marked not his before: he may still say it is his.
+            c.review.ownershipConfirmationService.markAccountExternal(unread)
+            assertEquals(unread, candidate(c, "named"))
+
+            assertTrue(c.review.counterpartyAccountWorkflow.confirmOwned(transactionId(c, "named"), unread))
+            assertEquals(listOf(FinancialTransactionType.SELF_TRANSFER, external), types(c, "named", "decided"))
+        }
+    }
+
+    private suspend fun transactionId(c: AppContainer, id: String) =
+        c.storage.financialTransactionRepository.findByRawSmsId(id)!!.id
+
+    private suspend fun candidate(c: AppContainer, id: String) =
+        c.review.counterpartyAccountWorkflow.candidate(transactionId(c, id))
+
+    private suspend fun expenseOutflowInflow(c: AppContainer): Triple<String, String, String> {
+        val overview = c.dashboard.dashboardService.loadOverview(FinancialPeriod(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 11, 1)))
+        val fleet = overview.accountsFleet!!
+        return Triple(overview.spendingTrends!!.overall.totalBeforeRefunds.amount.toPlainString(),
+            fleet.totalOutflow!!.amount.toPlainString(), fleet.totalInflow!!.amount.toPlainString())
+    }
+
     private suspend fun types(c: AppContainer, vararg ids: String) =
         ids.map { c.storage.financialTransactionRepository.findByRawSmsId(it)?.type }
 
@@ -59,8 +113,9 @@ class OwnAccountAtUnreadBankJourneyTest {
         c.sms.processRawSmsUseCase.ingest(RawSms(id, "AlJazira", body, Instant.parse(receivedAt), id, SmsBodyHasher.sha256Hex(body)))
     }
 
-    private fun outgoing(amount: String, at: String) =
-        "حوالة مالية صادرة\nمن حساب: 3001\nالى: TEST_OTHER\nالمعرف البديل \\الايبان: 5001\n[بنك دال ثلاثمائة وستون]\nمبلغ العملية: SAR $amount\nفي: $at"
+    private fun outgoing(amount: String, at: String, account: String? = "5001", bank: String = "بنك دال ثلاثمائة وستون") =
+        "حوالة مالية صادرة\nمن حساب: 3001\nالى: TEST_OTHER\n" + account?.let { "المعرف البديل \\الايبان: $it\n" }.orEmpty() +
+            "[$bank]\nمبلغ العملية: SAR $amount\nفي: $at"
 
     private fun incoming(amount: String, at: String) =
         "حوالة واردة\nمبلغ: SAR $amount\nمن حساب: 5001\nبنك المرسل: بنك دال ثلاثمائة وستون\nالى حساب: 3001\nفي: $at"
