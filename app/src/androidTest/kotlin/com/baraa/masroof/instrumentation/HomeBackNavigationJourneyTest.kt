@@ -79,7 +79,8 @@ class HomeBackNavigationJourneyTest {
         openPatterns()
 
         // 2 + 15 + 16: a typed approval message survives notifications; a repeated icon tap changes nothing; the toolbar arrow equals Back.
-        click(patternsScreen)
+        // The tag marks the card; the row inside it takes the tap, so this one is a real touch.
+        compose.onNode(patternsScreen).performScrollTo().performClick()
         clickText(text(R.string.pattern_financial_approve))
         val approvalBody = hasTestTag("pattern-financial-body") and isEnabled()
         awaitNode(approvalBody)
