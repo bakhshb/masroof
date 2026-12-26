@@ -157,6 +157,30 @@ class BundledPatternApprovalTest {
         }
     }
 
+    @Test fun messagesThatOnlyLackTheLinkAreCountedAndOfferedAsExamplesButPostOnlyAfterApproval() = runBlocking {
+        fixture { c ->
+            val w = c.patterns.messagePatternsWorkflow
+            c.sms.processRawSmsUseCase.ingest(sms("first", incoming))
+            c.sms.processRawSmsUseCase.ingest(sms("second", incoming.replace("100.00", "40.00")))
+            c.sms.processRawSmsUseCase.ingest(sms("no-amount", incoming.replace("100.00 SAR\n", "")))
+            val generation = w.catalog().generation
+            assertEquals(2, w.previewPending(BARQ, generation).approvableCount("barq.transfer-in"))
+            val examples = w.approvalExamples(BARQ, generation, "barq.transfer-in")
+            assertEquals(setOf(incoming, incoming.replace("100.00", "40.00")), examples.map { it.body }.toSet())
+
+            assertEquals(0, w.applyPending(BARQ, generation).processed)
+            assertTrue(c.storage.financialTransactionRepository.listAll().isEmpty())
+
+            val account = w.confirmPatternAccount(BARQ, "1234")
+            w.saveFinancial(w.previewFinancial(generation, BARQ, "barq.transfer-in", PatternOperation.TRANSFER_IN,
+                account.id, examples.first().body, null, emptySet()))
+            assertTrue(c.storage.financialTransactionRepository.listAll().isEmpty())
+            val approved = w.catalog().generation
+            assertEquals(2, w.previewPending(BARQ, approved).matchingCount("barq.transfer-in"))
+            assertEquals(2, w.applyPending(BARQ, approved, patternId = "barq.transfer-in").posted)
+        }
+    }
+
     private suspend fun detail(c: AppContainer, rawSmsId: String): com.baraa.masroof.presentation.review.ReviewDetailUi {
         val loader = com.baraa.masroof.application.review.ReviewDetailLoader(c.review.reviewWorkflowService, c.storage.rawSmsRepository,
             c.review.effectiveParsedEventProvider, c.storage.userDecisionRepository, provenance = { null })
