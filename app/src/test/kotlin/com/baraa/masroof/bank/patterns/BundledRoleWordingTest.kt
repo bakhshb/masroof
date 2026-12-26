@@ -1,9 +1,12 @@
 package com.baraa.masroof.bank.patterns
 
+import com.baraa.masroof.testsupport.TestSmsBodies.BARQ_MARKETPLACE_PURCHASE
+import com.baraa.masroof.testsupport.TestSmsBodies.VOUCHER_CODE
 import com.baraa.masroof.testsupport.bundledPatterns
 import com.baraa.masroof.engine.bank.Interpretation
 import com.baraa.masroof.engine.bank.MessageFamily
 import com.baraa.masroof.engine.bank.MessageInput
+import com.baraa.masroof.engine.bank.ParseStatus
 import com.baraa.masroof.engine.bank.patterns.PatternFactInterpreter
 import com.baraa.masroof.finance.value.BankId
 import org.junit.Assert.assertEquals
@@ -43,6 +46,34 @@ class BundledRoleWordingTest {
         assertEquals("7271", reversal.facts.card?.last4)
         val purchase = parse("BANK_ALJAZIRA", "AlJazira", "شراء عبر الانترنت\nبطاقة ائتمانية : 7271\nبمبلغ: SAR 30.94\nلدى :UBER\nفي: 2026-11-15 11:24\nالرصيد المتاح : SAR 4686.89")
         assertEquals(MessageFamily.PURCHASE, purchase.facts.family)
+    }
+
+    /** The marketplace purchase is the one message whose «رمز التفعيل» is what he bought, not a sign-in code. */
+    @Test fun onlyBarqsOwnMarketplaceLayoutMayCarryAnActivationCode() {
+        for (body in listOf(BARQ_MARKETPLACE_PURCHASE, BARQ_MARKETPLACE_PURCHASE.replace(Regex(" +\n"), "\n"))) {
+            val voucher = parse("BANK_BARQ", "barq app", body)
+            assertEquals(MessageFamily.PURCHASE, voucher.facts.family)
+            assertEquals("SAMPLE GAMES", voucher.facts.merchant)
+            assertEquals(com.baraa.masroof.finance.value.Money.of("34.5", com.baraa.masroof.finance.value.Currency.SAR), voucher.facts.amount)
+            assertEquals(java.time.LocalDateTime.parse("2026-10-08T17:13:00"), voucher.facts.occurredAtLocal)
+            assertNull(voucher.facts.transactionReference)
+            val code = body.indexOf(VOUCHER_CODE)
+            assertFalse("the code is never evidence", voucher.evidence.any { it.start < code + VOUCHER_CODE.length && it.end > code })
+            // Barq's wallet pays it, so it waits for that account instead of posting without one.
+            assertEquals(ParseStatus.REVIEW_REQUIRED, voucher.status)
+        }
+        val codes = mapOf(
+            "another bank" to ("BANK_ALJAZIRA" to BARQ_MARKETPLACE_PURCHASE),
+            "a short code" to ("BANK_BARQ" to BARQ_MARKETPLACE_PURCHASE.replace(VOUCHER_CODE, "482913")),
+            "no serial" to ("BANK_BARQ" to BARQ_MARKETPLACE_PURCHASE.replace(Regex("Serial.*\n"), "")),
+            "an extra line" to ("BANK_BARQ" to BARQ_MARKETPLACE_PURCHASE + "\nلا تشارك الرمز"),
+            "another code word" to ("BANK_BARQ" to BARQ_MARKETPLACE_PURCHASE.replace("SAMPLE GAMES", "SAMPLE OTP")),
+            "the phrase twice" to ("BANK_BARQ" to BARQ_MARKETPLACE_PURCHASE.replace("SAMPLE GAMES", "رمز التفعيل")),
+            "a plain code" to ("BANK_BARQ" to "عملية شراء\nبمبلغ: 34.5\nرمز التفعيل: 482913"),
+        )
+        codes.forEach { (name, message) ->
+            assertEquals(name, MessageFamily.OTP, parse(message.first, "barq app", message.second).facts.family)
+        }
     }
 
     private fun parse(bank: String, sender: String, body: String): Interpretation {

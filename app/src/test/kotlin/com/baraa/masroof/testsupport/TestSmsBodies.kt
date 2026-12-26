@@ -1,6 +1,6 @@
 package com.baraa.masroof.testsupport
 
-/** AlJazira SMS bodies shared by capture, processing and scan tests. */
+/** SMS bodies shared by capture, processing and scan tests. */
 internal object TestSmsBodies {
     const val OTP_CODE = "482913"
 
@@ -22,4 +22,10 @@ internal object TestSmsBodies {
         مبلغ: SAR 50.00
         في: 2026-08-05 11:00
     """.trimIndent()
+
+    const val VOUCHER_CODE = "60718293041526374"
+
+    /** Barq's marketplace purchase as it arrives, its lines ending in spaces; every value invented. */
+    const val BARQ_MARKETPLACE_PURCHASE = "عملية شراء من خلال منصة التسوق\nلـ SAMPLE GAMES . \nبمبلغ: 34.5 \n2026-10-08 17:13\n" +
+        "رمز التفعيل: \n\n$VOUCHER_CODE\n\nSerial: 102938475610\nExpiration Date: 2028-09-23."
 }

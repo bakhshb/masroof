@@ -69,6 +69,13 @@ class ExampleTemplateTest {
         result.fields.values.forEach { assertEquals(it.raw, body.substring(it.start, it.end)) }
     }
 
+    @Test fun spacesAtTheEndOfALineNeverDecideALayout() {
+        val example = markedExample("PURCHASE", "Voucher\nAmount:[[amount|DECIMAL|12.5]] \nCode:\n\n[[code|TEXT|ABC]]\nEnd")
+        for (body in listOf("Voucher\nAmount:9.75\nCode:\n\nXYZ\nEnd", "Voucher \nAmount:9.75 \nCode: \n \nXYZ\nEnd"))
+            assertEquals("9.75", requireNotNull(example.learn().preview("STC Bank", body)).fields.getValue("amount").raw)
+        assertNull(example.learn().preview("STC Bank", "Voucher Amount:9.75\nCode:\n\nXYZ\nEnd"))
+    }
+
     @Test fun originalSelectionsDisambiguateEqualDigitsInMoneyAndAccount() {
         val example = markedExample("TRANSFER_IN", "Incoming\nAmount:[[amount|MONEY|123SR]]\nAcc:[[account|DIGITS|123]]")
         val result = requireNotNull(example.learn().preview("STC Bank", "Incoming\nAmount:89SR\nAcc:001"))
