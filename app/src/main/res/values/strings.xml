@@ -626,8 +626,8 @@
     <string name="tour_period_body">انتقل بين فترات الرواتب بالأسهم، وغير ما يظهر في الرئيسية من زر التخصيص.</string>
     <string name="tour_transactions_title">كل العمليات</string>
     <string name="tour_transactions_body">كل عملية سجلها مصروف من رسائل البنك، مع البحث والتصفية.</string>
-    <string name="tour_review_title">المراجعة والتعليم</string>
-    <string name="tour_review_body">الرسائل التي لم يفهمها مصروف تنتظرك هنا. افتح رسالة واختر «علم مصروف هذه الرسالة»، وبعد اعتماد النمط يفهم الرسائل المشابهة وحده.</string>
+    <string name="tour_review_title">المراجعة</string>
+    <string name="tour_review_body">الرسائل التي لم يفهمها مصروف تنتظرك هنا. افتح رسالة وصحح المبلغ أو نوع الحركة، أو اربط حسابك إذا طلبه، أو اختر أنها ليست حركة مالية.</string>
     <string name="tour_settings_title">الإعدادات</string>
     <string name="tour_settings_body">البنوك والبطاقات والنسخ الاحتياطي. ويمكنك إعادة هذه الجولة من «حول».</string>
     <string name="tour_next">التالي</string>

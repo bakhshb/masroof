@@ -396,7 +396,7 @@ fun SettingsRoute(
 
         is SettingsDestination.MessagePatterns -> viewModel.messagePatternsWorkflow?.let { workflow ->
             if (current.bankId == null) SettingsBanksScreen(state, { popOrExit() },
-                { navigateTo(SettingsDestination.MessagePatterns(it)) }, title = stringResource(R.string.settings_bank_teaching))
+                { navigateTo(SettingsDestination.MessagePatterns(it)) }, title = stringResource(R.string.settings_bank_patterns))
             else com.baraa.masroof.presentation.patterns.MessagePatternsScreen(workflow, current.bankId,
                 onOpenReview = onOpenReviewExample, onBack = { popOrExit() },
                 onImportBank = { navigateTo(SettingsDestination.SmsImport(it)) }, onOpenAccounts = onOpenAccounts)

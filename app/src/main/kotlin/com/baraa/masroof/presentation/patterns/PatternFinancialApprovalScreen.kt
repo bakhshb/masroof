@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 /** One page: imported example, confirmed account, explicit reference meaning, then approval. */
 @Composable
 internal fun PatternFinancialApprovalScreen(workflow: MessagePatternsWorkflow, generation: Long, pattern: PatternDefinitionView, waitingMessages: Int,
-    initialBody: String, readOnlyBody: Boolean, onSaved: (PatternCatalog) -> Unit, onBack: () -> Unit) {
+    onSaved: (PatternCatalog) -> Unit, onBack: () -> Unit) {
     var accounts by remember { mutableStateOf(emptyList<PatternAccountOption>()) }
     var cards by remember { mutableStateOf(emptyList<PatternAccountOption>()) }
     var examples by remember { mutableStateOf(emptyList<PatternApprovalExample>()) }
@@ -42,7 +42,7 @@ internal fun PatternFinancialApprovalScreen(workflow: MessagePatternsWorkflow, g
     val showCards = "card" in pattern.fields || cardOperation
     val showAccounts = !builtIn || operation !in setOf(PatternOperation.PURCHASE, PatternOperation.REFUND)
     val exampleIndex = examples.indexOfFirst { it.reviewId == exampleId }.takeIf { it >= 0 }
-    val body = if (readOnlyBody) initialBody else exampleIndex?.let { examples[it].body } ?: typedBody
+    val body = exampleIndex?.let { examples[it].body } ?: typedBody
     var reference by rememberSaveable { mutableStateOf(pattern.approval?.referenceField) }
     var referenceChosen by rememberSaveable { mutableStateOf(pattern.referenceFields.isEmpty() || pattern.approval != null) }
     var currency by rememberSaveable { mutableStateOf(pattern.approval?.currency) }
@@ -71,7 +71,7 @@ internal fun PatternFinancialApprovalScreen(workflow: MessagePatternsWorkflow, g
     suspend fun loadOptions() {
         accounts = workflow.patternAccounts(pattern.bankId)
         cards = workflow.patternCards(pattern.bankId)
-        if (!readOnlyBody) examples = workflow.approvalExamples(pattern.bankId, generation, pattern.id)
+        examples = workflow.approvalExamples(pattern.bankId, generation, pattern.id)
         if (prefilled) return
         // A built-in link is always the user's explicit choice: only a previously approved one is shown again.
         accountId = accountId ?: accounts.singleOrNull { it.last4 == pattern.approval?.accountLast4 }?.id
@@ -106,7 +106,7 @@ internal fun PatternFinancialApprovalScreen(workflow: MessagePatternsWorkflow, g
                 MasroofOutlinedButton({ work { loadOptions() } }) { Text(stringResource(R.string.dashboard_retry)) }
             }
             if (waitingMessages > 0) MasroofHintBox(stringResource(R.string.pattern_approval_matching_preview, waitingMessages))
-            PatternApprovalMessage(examples, exampleIndex, body, readOnlyBody, !busy && !loading,
+            PatternApprovalMessage(examples, exampleIndex, body, !busy && !loading,
                 onSelect = { index -> exampleId = examples[index].reviewId },
                 onManual = { exampleId = null; typedBody = "" },
                 onBody = { typedBody = it })

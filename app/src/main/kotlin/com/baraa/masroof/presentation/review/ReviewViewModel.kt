@@ -144,10 +144,10 @@ class ReviewViewModel(
         _uiState.update { it.copy(selectedDetail = null, message = null, error = null, actionErrorDetail = null) }
     }
 
-    /** Reload saved facts after teaching; returning never triggers financial reconciliation. */
-    fun refreshAfterPatternTeaching() {
+    /** Reload saved facts after a pattern approval; returning never triggers financial reconciliation. */
+    fun refreshAfterPatternApproval() {
         val id = _uiState.value.selectedDetail?.id ?: return
-        launchLogged(appLogService, AppLogCategories.REVIEW, "Review refreshAfterPatternTeaching", onError = { _uiState.update { it.copy(error = ReviewError.LOAD_FAILED) } }) {
+        launchLogged(appLogService, AppLogCategories.REVIEW, "Review refreshAfterPatternApproval", onError = { _uiState.update { it.copy(error = ReviewError.LOAD_FAILED) } }) {
             val detail = detailLoader.loadDetail(id)
             val resolved = detail?.review?.status == ReviewStatus.RESOLVED
             val updated = if (detail == null || resolved) null else mapper.toDetailUi(detail, loads.pairCandidatesFor(detail))

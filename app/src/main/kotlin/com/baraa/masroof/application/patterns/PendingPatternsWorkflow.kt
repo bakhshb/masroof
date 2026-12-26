@@ -96,17 +96,16 @@ class PendingPatternsWorkflow(
      * Runs to the end once started: leaving the screen must not stop between the reparse, which
      * stores SUCCESS rows, and the batch finish that posts them or records their retry.
      */
-    suspend fun apply(bankId: String, generation: Long, reviewId: String? = null, patternId: String? = null): PendingPatternApplyReport = withContext(Dispatchers.IO + NonCancellable) {
+    suspend fun apply(bankId: String, generation: Long, patternId: String? = null): PendingPatternApplyReport = withContext(Dispatchers.IO + NonCancellable) {
         accessGate.withAccess {
-            val report = preview(bankId, generation, reviewId)
-            val before = if (reviewId == null) report else preview(bankId, generation)
+            val before = preview(bankId, generation)
             val current = store.load().banks.single { it.bankId == bankId }
             val approved = current.currentPatterns.filter { it.enabled && it.factContract != null }.map { it.id }.toSet()
             val batch = requireNotNull(batches).startBatch(Bank(bankId))
             val processed = mutableListOf<String>()
             var failed = 0
             val derived = try {
-                for (row in report.rows.filter { it.status == PendingPatternStatus.MATCHED && it.matches.single().patternId in approved &&
+                for (row in before.rows.filter { it.status == PendingPatternStatus.MATCHED && it.matches.single().patternId in approved &&
                         (patternId == null || it.matches.single().patternId == patternId) }) {
                     requireNotNull(inTransaction).invoke {
                         val review = reviews.getById(row.reviewId) ?: return@invoke SmsIngestionResult.Duplicate

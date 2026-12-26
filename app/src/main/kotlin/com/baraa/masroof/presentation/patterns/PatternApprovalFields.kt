@@ -23,19 +23,19 @@ import com.baraa.masroof.ui.theme.MasroofSpacing
 
 @Composable
 internal fun PatternApprovalMessage(examples: List<PatternApprovalExample>, selected: Int?, body: String,
-    readOnly: Boolean, enabled: Boolean, onSelect: (Int) -> Unit, onManual: () -> Unit, onBody: (String) -> Unit) {
+    enabled: Boolean, onSelect: (Int) -> Unit, onManual: () -> Unit, onBody: (String) -> Unit) {
     MasroofCard {
-        MasroofSectionHeader(stringResource(if (selected != null || readOnly) R.string.pattern_approval_imported_message else R.string.pattern_message))
-        if (examples.isNotEmpty() && !readOnly) {
+        MasroofSectionHeader(stringResource(if (selected != null) R.string.pattern_approval_imported_message else R.string.pattern_message))
+        if (examples.isNotEmpty()) {
             val names = examples.mapIndexed { index, example -> stringResource(R.string.pattern_approval_example,
                 index + 1, example.fields["amount"]?.text.orEmpty()) }
             PatternChoice(names, selected?.let { names[it] } ?: stringResource(R.string.pattern_approval_choose_imported), enabled, onSelect)
         }
-        if (selected != null || readOnly) {
-            examples.getOrNull(selected ?: -1)?.fields?.get("amount")?.let { Text(it.text, style = MaterialTheme.typography.titleLarge) }
+        if (selected != null) {
+            examples.getOrNull(selected)?.fields?.get("amount")?.let { Text(it.text, style = MaterialTheme.typography.titleLarge) }
             OutlinedTextField(body, {}, readOnly = true, minLines = 3, maxLines = 8,
                 label = { Text(stringResource(R.string.pattern_message)) }, modifier = Modifier.fillMaxWidth().testTag("pattern-financial-body"))
-            if (!readOnly) MasroofOutlinedButton(onManual, enabled = enabled) { Text(stringResource(R.string.pattern_approval_manual_message)) }
+            MasroofOutlinedButton(onManual, enabled = enabled) { Text(stringResource(R.string.pattern_approval_manual_message)) }
         } else OutlinedTextField(body, onBody, label = { Text(stringResource(R.string.pattern_message)) },
             enabled = enabled, modifier = Modifier.fillMaxWidth().testTag("pattern-financial-body"))
     }

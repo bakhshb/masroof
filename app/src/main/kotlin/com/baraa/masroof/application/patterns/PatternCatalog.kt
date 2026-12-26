@@ -10,11 +10,7 @@ import com.baraa.masroof.core.money.Currency
 /** Display values only. Approval and posting are rechecked against durable definitions. */
 data class PatternCatalog(val generation: Long, val banks: List<PatternBankView>)
 data class PatternBankView(val bankId: String, val displayName: String?, val senders: List<String>,
-    val currentPatterns: List<PatternDefinitionView>) {
-    /** Same rule as detection, so a message routed to this bank can be taught for it under its configured sender. */
-    fun configuredSender(sender: String): String? = com.baraa.masroof.engine.bank.patterns.SenderIdentity.configuredSender(senders, sender)
-    fun ownsSender(sender: String): Boolean = configuredSender(sender) != null
-}
+    val currentPatterns: List<PatternDefinitionView>)
 enum class PatternApprovalStatus { BUNDLED, PREVIEW_ONLY, APPROVED }
 data class PatternApprovalSettings(val operation: PatternOperation?, val accountLast4: String?,
     val referenceField: String?, val currency: Currency?, val cardLast4: String? = null)
@@ -25,8 +21,6 @@ data class PatternDefinitionView(val id: String, val bankId: String, val label: 
     /** Built-in rules only: the phrases that recognize a message and, per field, the words its value follows. */
     val recognitionPhrases: List<String> = emptyList(), val fieldLabels: Map<String, List<String>> = emptyMap()) {
     val canApprove: Boolean get() = PatternOperation.entries.any { it.name == label }
-    // Editing teaches a new template under the same id, which would silently replace a bundled role rule.
-    val canEdit: Boolean get() = status != PatternApprovalStatus.BUNDLED && PatternOperation.entries.any { it.name == label }
     /** Movements whose fields cover everything this template captures. */
     val operations: List<PatternOperation> get() = PatternOperation.entries.filter { operation -> fields.all { it in operation.fields } }
     val canApply: Boolean get() = enabled && status != PatternApprovalStatus.PREVIEW_ONLY

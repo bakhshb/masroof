@@ -8,5 +8,5 @@
     <string name="onboarding_discovered_entry">مكتشف من الرسائل</string>
     <string name="onboarding_manual_entry">أضيف يدويا</string>
     <string name="onboarding_no_candidates">لم تكتشف حسابات أو بطاقات بعد. يمكنك إضافتها يدويا أو إكمال إعداد رسائل البنك لاحقا.</string>
-    <string name="onboarding_bank_teach_later">أكمل تعليم رسائل هذا البنك أو اعتمادها من الإعدادات ← البنوك بعد الدخول.</string>
+    <string name="onboarding_bank_not_automatic">مصروف لا يسجل رسائل هذا البنك وحده بعد. إن كانت له أنماط فاعتمدها من الإعدادات ← البنوك بعد الدخول، وإلا تبقى رسائله في المراجعة.</string>
 </resources>
