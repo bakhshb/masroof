@@ -367,7 +367,7 @@ internal fun ReviewDetailScreen(
     var showTypeSheet by androidx.compose.runtime.remember(detail.id) { androidx.compose.runtime.mutableStateOf(false) }
     var showWhy by androidx.compose.runtime.remember(detail.id) { androidx.compose.runtime.mutableStateOf(false) }
     var showReport by androidx.compose.runtime.remember(detail.id) { androidx.compose.runtime.mutableStateOf(false) }
-    val unfamiliar = !detail.showRestoreActions && detail.messageFamily in listOf(null, MessageFamily.UNKNOWN) &&
+    val unfamiliar = !detail.showRestoreActions && ReviewReasonLabels.PATTERN_CONFLICT !in detail.reasonLabels && detail.messageFamily in listOf(null, MessageFamily.UNKNOWN) &&
         detail.reasonLabels.any { it in setOf("unknown_message_family", "unsupported_bank_message_format", "parse_review_required", "parse_partial") }
     // Bound to the values it corrects: a saved correction changes them, which closes the sheet and drops its draft.
     // Keyed by message too: saved state is restored without its inputs being compared.

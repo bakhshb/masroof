@@ -238,7 +238,7 @@ class BundledPatternApprovalTest {
         val loader = com.baraa.masroof.application.review.ReviewDetailLoader(c.review.reviewWorkflowService, c.storage.rawSmsRepository,
             c.review.effectiveParsedEventProvider, c.storage.userDecisionRepository, provenance = { null })
         return com.baraa.masroof.presentation.review.ReviewPresentationMapper(c.review.reviewWorkflowService, c.review.reviewOwnershipWorkflow,
-            emptyList(), c.storage.appLocaleRepository, java.time.ZoneOffset.UTC, c.patterns.messagePatternsWorkflow::patternAwaitingApproval)
+            emptyList(), c.storage.appLocaleRepository, java.time.ZoneOffset.UTC, c.patterns.messagePatternsWorkflow::reviewPatternState)
             .toDetailUi(requireNotNull(loader.loadDetail(c.storage.reviewRepository.findByRawSmsId(rawSmsId)!!.id)), emptyList())
     }
 

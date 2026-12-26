@@ -36,6 +36,7 @@ fun MessagePatternsScreen(workflow: MessagePatternsWorkflow, bankId: String,
     var sender by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
+    var overlapping by remember { mutableStateOf(false) }
     var approving by rememberSaveable { mutableStateOf(approvalPatternId != null) }
     var showPending by rememberSaveable { mutableStateOf(false) }
     var pending by remember { mutableStateOf<PendingPatternReport?>(null) }
@@ -47,13 +48,19 @@ fun MessagePatternsScreen(workflow: MessagePatternsWorkflow, bankId: String,
     val scope = rememberCoroutineScope()
     fun work(action: suspend () -> Unit) {
         if (busy) return
-        busy = true; failed = false
+        busy = true; failed = false; overlapping = false
         scope.launch {
-            try { workflow.attempt("MessagePatternsScreen", { failed = true }, action) } finally { busy = false }
+            try { workflow.attempt("MessagePatternsScreen", { failed = true }) {
+                try { action() } catch (e: PatternApprovalException) {
+                    if (e.problem != PatternApprovalProblem.PATTERN_CONFLICT) throw e
+                    overlapping = true
+                }
+            } } finally { busy = false }
         }
     }
     fun back() {
         if (busy) return
+        overlapping = false
         when {
             history -> history = false
             approving -> { approving = false; if (approvalPatternId != null) onBack() }
@@ -91,7 +98,7 @@ fun MessagePatternsScreen(workflow: MessagePatternsWorkflow, bankId: String,
         return
     }
     if (bank != null && pattern != null && history) {
-        PatternHistoryScreen(bank, pattern, busy, failed, { if (!busy) history = false }) { revision -> work {
+        PatternHistoryScreen(bank, pattern, busy, failed, overlapping, ::back) { revision -> work {
             workflow.restoreRevision(requireNotNull(snapshot).generation, bank.bankId, pattern.id, revision)
             snapshot = workflow.catalog(); savedApproval = false; applied = null; history = false
         } }
@@ -142,6 +149,7 @@ fun MessagePatternsScreen(workflow: MessagePatternsWorkflow, bankId: String,
                     if (bank != null && workflow.canPreviewPending) pending = workflow.previewPending(bank.bankId, requireNotNull(snapshot).generation)
                 } }, enabled = !busy) { Text(stringResource(R.string.dashboard_retry)) }
             }
+            if (overlapping) Text(stringResource(R.string.pattern_enable_conflict), color = MaterialTheme.colorScheme.error)
             val configuration = snapshot
             if (configuration != null) when {
                 bank == null -> {

@@ -71,9 +71,9 @@ class MessagePatternsWorkflow(
     suspend fun previewPending(bankId: String, generation: Long, forceEnabledPatternId: String? = null) =
         requireNotNull(pendingPreview) { "Pending preview is unavailable" }.preview(bankId, generation, forceEnabledPatternId = forceEnabledPatternId)
 
-    /** The pattern whose approval is all this waiting review needs, so Review can open that approval. */
-    suspend fun patternAwaitingApproval(bankId: String, reviewId: String): String? =
-        if (canApprove) pendingPreview?.awaitingApproval(bankId, reviewId) else null
+    /** What the patterns of [bankId] say about one waiting review; null when they have nothing to add. */
+    suspend fun reviewPatternState(bankId: String, reviewId: String): ReviewPatternState? =
+        if (canApprove) pendingPreview?.reviewState(bankId, reviewId) else null
 
     suspend fun catalog(): PatternCatalog = load().toCatalog()
 
@@ -141,6 +141,11 @@ class MessagePatternsWorkflow(
             val bank = snapshot.banks.single { it.bankId == bankId }
             val current = bank.currentPatterns.single { it.id == patternId }
             val next = definition(bank, current).copy(revision = Math.addExact(current.revision, 1))
+            // Two active approved patterns that read the same message would stop it; built-in role rules never collide so.
+            fun SavedMessagePattern.canCollide() = enabled && roleProfile == null && factContract != null
+            if (next.canCollide() && bank.currentPatterns.any { it.id != patternId && it.canCollide() &&
+                    (overlaps(it, next, bankId) || overlaps(next, it, bankId)) })
+                throw PatternApprovalException(PatternApprovalProblem.PATTERN_CONFLICT)
             store.saveBank(generation, bank.copy(patterns = listOf(next)))
         }
     }

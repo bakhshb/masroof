@@ -24,4 +24,5 @@
     <string name="pattern_pending_row">الرسالة %1$d — %2$s</string>
     <string-array name="pattern_pending_statuses"><item>مطابقة واحدة</item><item>غير مطابق</item><item>تعارض الأنماط</item><item>تعارض البنك</item><item>تفاصيلها ناقصة</item><item>ينقصه ربط حسابك</item></string-array>
     <string name="pattern_pending_open">فتح رسالة المراجعة</string>
+    <string name="pattern_enable_conflict">نمط آخر مفعل يقرأ الرسائل نفسها. عطله أولا ثم استخدم هذا النمط.</string>
 </resources>

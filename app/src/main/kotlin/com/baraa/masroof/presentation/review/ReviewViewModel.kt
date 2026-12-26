@@ -45,7 +45,7 @@ class ReviewViewModel(
     private var refreshJob: Job? = null
 
     private val mapper = ReviewPresentationMapper(reviewWorkflowService, reviewOwnershipWorkflow, selectableBanks, appLocaleRepository, zoneId,
-        patternAwaitingApproval = { bankId, reviewId -> messagePatternsWorkflow?.patternAwaitingApproval(bankId, reviewId) })
+        patternState = { bankId, reviewId -> messagePatternsWorkflow?.reviewPatternState(bankId, reviewId) })
     private val loads = ReviewLoads(_uiState, detailLoader, mapper)
     private val actions = ReviewResolveActions(
         scope = viewModelScope,

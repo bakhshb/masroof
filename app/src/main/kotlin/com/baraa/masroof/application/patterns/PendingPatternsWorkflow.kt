@@ -46,6 +46,8 @@ data class PendingPatternReport(val generation: Long, val bankId: String, val ro
 }
 data class PendingPatternApplyReport(val processed: Int, val posted: Int, val failed: Int?, val incomplete: Boolean, val limited: Boolean,
     val reviewsBefore: Int? = null, val reviewsAfter: Int? = null, val pendingAfter: PendingPatternReport? = null)
+/** [awaitingApproval]: the pattern whose approval is all the review needs. [conflict]: two active patterns stopped it. */
+data class ReviewPatternState(val awaitingApproval: String? = null, val conflict: Boolean = false)
 data class PatternApprovalExample(val reviewId: String, val body: String, val fields: Map<String, PatternText>)
 
 /** Read-only preview; explicit apply rechecks eligibility and delegates to the existing batch pipeline. */
@@ -77,16 +79,18 @@ class PendingPatternsWorkflow(
         }
     }
 
-    /** The pattern whose approval is all this waiting review needs to be read; null when approving would not help. */
-    suspend fun awaitingApproval(bankId: String, reviewId: String): String? = withContext(Dispatchers.IO) {
+    /** Why this waiting review was not read, when an approval or switching a pattern off would help; otherwise null. */
+    suspend fun reviewState(bankId: String, reviewId: String): ReviewPatternState? = withContext(Dispatchers.IO) {
         accessGate.withAccess {
             val configuration = store.load()
             val bank = configuration.banks.singleOrNull { it.bankId == bankId } ?: return@withAccess null
             val row = preview(bankId, configuration.generation, reviewId).rows.singleOrNull() ?: return@withAccess null
             val patternId = row.matches.singleOrNull()?.patternId
             when (row.status) {
-                PendingPatternStatus.LINK_NEEDED -> patternId
+                PendingPatternStatus.LINK_NEEDED -> ReviewPatternState(patternId)
                 PendingPatternStatus.MATCHED -> patternId?.takeIf { id -> bank.currentPatterns.single { it.id == id }.factContract == null }
+                    ?.let { ReviewPatternState(it) }
+                PendingPatternStatus.PATTERN_CONFLICT -> ReviewPatternState(conflict = true)
                 else -> null
             }
         }

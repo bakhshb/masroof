@@ -210,29 +210,6 @@ class PatternApprovalWorkflow(private val store: MessagePatternStore, private va
             contextReferences = fields.filter { it in PATTERN_REFERENCE_FIELDS }.toSet())
     }
 
-    /** shortcut: one synthetic sample per pattern; a layout differing only in a field's width can be missed. */
-    private fun overlaps(builtIn: SavedMessagePattern, mine: SavedMessagePattern, bankId: String): Boolean {
-        val body = sampleBody(mine)?.takeIf { mine.copy(enabled = true).preview(bankId, mine.sender, it) != null } ?: return false
-        return builtIn.copy(enabled = true).preview(bankId, builtIn.sender, body) != null
-    }
-
-    private fun sampleBody(pattern: SavedMessagePattern): String? = pattern.parts.joinToString("") { part -> when (part) {
-        is StaticText -> part.value
-        is FieldSlot -> when (part.kind) {
-            FieldKind.MONEY -> "100.00 SAR"
-            FieldKind.DECIMAL -> "100.00"
-            FieldKind.DIGITS -> "5".repeat(part.width.takeIf { it > 0 } ?: 4)
-            FieldKind.TEXT -> if (part.field in PATTERN_REFERENCE_FIELDS || part.field.endsWith("_account")) "**5555" else "TEST PERSON"
-            FieldKind.DATE_DMY_SHORT -> "02/10/26 22:01"
-            FieldKind.DATE_DMY_LONG -> "02-10-2026 22:01"
-            FieldKind.DATE_YMD -> "2026-10-02 22:01"
-            FieldKind.TIME_DMY_LONG -> "22:01 02-10-2026"
-            FieldKind.TIME_YMD -> "22:01 2026-10-02"
-            FieldKind.DATE_DMY_ONLY -> "02/10/2026"
-            FieldKind.DATE_YMD_ONLY -> "2026-10-02"
-        }
-    } }.takeIf { pattern.parts.isNotEmpty() }
-
     private companion object {
         val WALLET_BANKS = setOf("BANK_STC", "BANK_BARQ")
         val OWN_ACCOUNT_FIELDS = setOf("source_account", "destination_account", "account_reference")
@@ -240,3 +217,26 @@ class PatternApprovalWorkflow(private val store: MessagePatternStore, private va
             MessageFamily.BILL_PAYMENT, MessageFamily.FEE, MessageFamily.FINANCING_INSTALLMENT)
     }
 }
+
+/** shortcut: one synthetic sample per pattern; a layout differing only in a field's width can be missed. */
+internal fun overlaps(builtIn: SavedMessagePattern, mine: SavedMessagePattern, bankId: String): Boolean {
+    val body = sampleBody(mine)?.takeIf { mine.copy(enabled = true).preview(bankId, mine.sender, it) != null } ?: return false
+    return builtIn.copy(enabled = true).preview(bankId, builtIn.sender, body) != null
+}
+
+private fun sampleBody(pattern: SavedMessagePattern): String? = pattern.parts.joinToString("") { part -> when (part) {
+    is StaticText -> part.value
+    is FieldSlot -> when (part.kind) {
+        FieldKind.MONEY -> "100.00 SAR"
+        FieldKind.DECIMAL -> "100.00"
+        FieldKind.DIGITS -> "5".repeat(part.width.takeIf { it > 0 } ?: 4)
+        FieldKind.TEXT -> if (part.field in PATTERN_REFERENCE_FIELDS || part.field.endsWith("_account")) "**5555" else "TEST PERSON"
+        FieldKind.DATE_DMY_SHORT -> "02/10/26 22:01"
+        FieldKind.DATE_DMY_LONG -> "02-10-2026 22:01"
+        FieldKind.DATE_YMD -> "2026-10-02 22:01"
+        FieldKind.TIME_DMY_LONG -> "22:01 02-10-2026"
+        FieldKind.TIME_YMD -> "22:01 2026-10-02"
+        FieldKind.DATE_DMY_ONLY -> "02/10/2026"
+        FieldKind.DATE_YMD_ONLY -> "2026-10-02"
+    }
+} }.takeIf { pattern.parts.isNotEmpty() }

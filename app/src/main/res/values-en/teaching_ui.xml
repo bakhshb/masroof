@@ -23,4 +23,5 @@
         <item quantity="one">%1$d pattern</item>
         <item quantity="other">%1$d patterns</item>
     </plurals>
+    <string name="review_reason_pattern_conflict">Two active patterns of this bank read this message, so it was not recorded. Turn one off in Settings → Banks.</string>
 </resources>

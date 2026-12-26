@@ -27,4 +27,5 @@
         <item quantity="many">%1$d نمطا</item>
         <item quantity="other">%1$d نمط</item>
     </plurals>
+    <string name="review_reason_pattern_conflict">نمطان مفعلان لهذا البنك يقرآن هذه الرسالة، فلم تسجل. عطل أحدهما من الإعدادات ← البنوك.</string>
 </resources>
