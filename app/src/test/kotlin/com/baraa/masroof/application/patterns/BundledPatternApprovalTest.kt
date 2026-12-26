@@ -205,6 +205,53 @@ class BundledPatternApprovalTest {
         }
     }
 
+    @Test fun approvingAPatternThatOverlapsAnActiveOneIsRefused() = runBlocking {
+        fixture { c ->
+            val w = c.patterns.messagePatternsWorkflow
+            val account = w.confirmPatternAccount(BARQ, "1234")
+            // The numbered layout reads only digits where the named one reads any text, so the message below fits one of them.
+            val numbered = unusual.replace("TEST PERSON", "5555")
+            for ((id, field, body) in listOf(Triple("numbered", "reference" to "5555", numbered), Triple("named", "counterparty" to "TEST PERSON", unusual)))
+                w.storeTaughtPattern(BARQ, "barq app", PatternOperation.TRANSFER_OUT, body,
+                    listOf("amount" to "250.00 SAR", field, "occurred_at" to "2026-09-26 16:29"), id)
+            suspend fun check(id: String, body: String) = w.previewFinancial(w.load().generation, BARQ, id, PatternOperation.TRANSFER_OUT,
+                account.id, body, null, emptySet())
+            w.saveFinancial(check("numbered", numbered))
+            val preview = check("named", unusual)
+            val before = w.load()
+            val refused = runCatching { w.saveFinancial(preview) }.exceptionOrNull() as? PatternApprovalException
+            assertEquals(PatternApprovalProblem.PATTERN_CONFLICT, refused?.problem)
+            assertEquals(before, w.load())
+        }
+    }
+
+    @Test fun choosingTheCurrencyFromTheMessageClearsTheOneApprovedBefore() = runBlocking {
+        fixture { c ->
+            val w = c.patterns.messagePatternsWorkflow
+            val account = w.confirmPatternAccount(BARQ, "1234")
+            val bare = unusual.replace("250.00 SAR", "250.00")
+            w.storeTaughtPattern(BARQ, "barq app", PatternOperation.TRANSFER_OUT, bare,
+                listOf("amount" to "250.00", "counterparty" to "TEST PERSON", "occurred_at" to "2026-09-26 16:29"), "bare")
+            suspend fun check(currency: com.baraa.masroof.core.money.Currency?) = w.previewFinancial(w.load().generation, BARQ, "bare",
+                PatternOperation.TRANSFER_OUT, account.id, bare, null, emptySet(), currency)
+            w.saveFinancial(check(com.baraa.masroof.core.money.Currency.SAR))
+            val problem = runCatching { check(null) }.exceptionOrNull() as? PatternApprovalException
+            assertEquals(PatternApprovalProblem.CURRENCY_REQUIRED, problem?.problem)
+        }
+    }
+
+    @Test fun theMessageAnApprovalWasOpenedFromIsItsFirstExample() = runBlocking {
+        fixture { c ->
+            val w = c.patterns.messagePatternsWorkflow
+            repeat(12) { c.sms.processRawSmsUseCase.ingest(sms("wait-$it", incoming.replace("100.00", "${it + 1}.00"))) }
+            val generation = w.catalog().generation
+            val listed = w.approvalExamples(BARQ, generation, "barq.transfer-in").map { it.reviewId }
+            val opened = c.storage.reviewRepository.listRequired().map { it.id }.first { it !in listed }
+            val examples = w.approvalExamples(BARQ, generation, "barq.transfer-in", opened).map { it.reviewId }
+            assertEquals(listOf(opened) + listed.take(9), examples)
+        }
+    }
+
     @Test fun aReviewStoppedByTwoOverlappingPatternsSaysSo() = runBlocking {
         fixture { c ->
             val w = c.patterns.messagePatternsWorkflow

@@ -206,6 +206,9 @@ class WalletBuiltInLinksTest {
             w.saveFinancial(w.previewFinancial(w.load().generation, "BANK_BARQ", MARKETPLACE, PatternOperation.PURCHASE,
                 account.id, BARQ_MARKETPLACE_PURCHASE, null, emptySet()))
             assertEquals(PatternApprovalStatus.APPROVED, status())
+            // Approving it again still reads the currency it ships with.
+            assertEquals(Currency.SAR, w.previewFinancial(w.load().generation, "BANK_BARQ", MARKETPLACE, PatternOperation.PURCHASE,
+                account.id, BARQ_MARKETPLACE_PURCHASE, null, emptySet()).amount.currency)
             assertEquals(1, w.applyPending("BANK_BARQ", w.catalog().generation).posted)
             assertEquals("account:BANK_BARQ:1482", c.storage.financialTransactionRepository.findByRawSmsId("voucher")!!.sourceContainerId)
         }
