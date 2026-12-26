@@ -59,12 +59,12 @@ object DashboardSpendingTrendsBuilder {
             trend(rows, outflows).copy(categoryTrends = ChartCategoryTrendsBuilder.build(context, rows,
                 outflows, allowed, creditIds, debitIds))
         val parsedById = parsedRecords.associateBy { it.event.id }
-        val purchaseRows = transactions.filter {
+        val purchaseRows = expenseTransactions.filter {
             DailyPurchasesScope.includes(it, it.id in cardTransactionIds, parsedById)
         }
         val accountTrends = AccountDailySpendingTrendsBuilder.build(context, accounts.transactionAccountInvolvement)
         DashboardSpendingTrends(
-            overall = configurable(transactions, ChartCategoryTrendsBuilder.overall, outflows = true),
+            overall = configurable(expenseTransactions, ChartCategoryTrendsBuilder.overall, outflows = true),
             accounts = accountTrends.aggregate,
             creditCards = configurable(provenCreditKeys.flatMap { cardRows[it].orEmpty() }, ChartCategoryTrendsBuilder.credit),
             byAccount = accountTrends.byAccount,

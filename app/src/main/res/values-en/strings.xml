@@ -285,7 +285,7 @@
     <string name="dashboard_accounts_summary_empty">No accounts added yet</string>
     <string name="dashboard_account_remaining_calculated_hint">In − out (external transfers, card payments, cash, bills, loan repayments, POS, fees)</string>
     <string name="dashboard_accounts_remaining_total_title">Net account movement</string>
-    <string name="dashboard_accounts_fleet_total_hint">Sum of all in − all out across your accounts</string>
+    <string name="dashboard_accounts_fleet_total_hint">Inflow − outflow across your accounts, without transfers between them or top-ups from your cards</string>
     <string name="dashboard_account_linked_mada_label">Linked: %1$s</string>
     <string name="dashboard_summary_transactions_title">Period transactions (%1$d)</string>
     <string name="dashboard_summary_transactions_empty">No transactions in this period</string>
@@ -593,8 +593,8 @@
     <string name="dashboard_daily_purchases">Purchases &amp; cash</string>
     <string name="dashboard_chart_average_value">Avg for this view %1$s</string>
     <string name="dashboard_chart_no_elapsed_days">This period has not started. There are no elapsed days to display expenses or calculate an average.</string>
-    <string name="dashboard_purchases_trend_basis">Includes credit and Mada purchases, cash withdrawals and outgoing external transfers, less card-attributed refunds. Excludes bills, loan repayments, standalone fees, card settlements and transfers between your own accounts. The average uses elapsed period days, including zero-spend days.</string>
-    <string name="dashboard_all_trend_basis">Includes purchases, bills, fees, loan repayments, cash withdrawals and outgoing external transfers, less refunds. Card settlements and transfers between your own accounts are excluded to avoid duplicates. The average uses elapsed period days, including zero-spend days.</string>
+    <string name="dashboard_purchases_trend_basis">Includes credit and Mada purchases, cash withdrawals and outgoing external transfers, less card-attributed refunds. Excludes bills, loan repayments, standalone fees, card settlements and transfers between your own accounts. A card you marked “Not mine” is not counted. The average uses elapsed period days, including zero-spend days.</string>
+    <string name="dashboard_all_trend_basis">Includes purchases, bills, fees, loan repayments, cash withdrawals and outgoing external transfers, less refunds. Card settlements and transfers between your own accounts are excluded to avoid duplicates. A card you marked “Not mine” is not counted. The average uses elapsed period days, including zero-spend days.</string>
     <string name="dashboard_mada_trend_basis">Includes Mada purchases and cash withdrawals confirmed to belong to this card, less refunds. A withdrawal is not assigned to a specific card without confirmed attribution.</string>
     <string name="dashboard_expenses_before_refunds">Expenses before refunds</string>
     <string name="settings_card_setup">Card setup</string>

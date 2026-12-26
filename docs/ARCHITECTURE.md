@@ -511,6 +511,11 @@ ledger or the deduplicated overall Home expense scope.
 - Overall expenses: expenses, bills, fees, loan repayments, external outgoing transfers and
   withdrawals, less refunds. Self-transfers and card settlements are excluded to avoid double
   counting purchases.
+- A card marked not his (`EXTERNAL`, matched by bank and last four): its purchases, refunds, fees and
+  withdrawals stay stored and listed but leave overall expenses, daily purchases, expenses by merchant and
+  the analysis, which read `DashboardProjectionContext.expenseTransactions` (`ExpenseTotalScope`). Unknown
+  ownership stays counted, and so does a row his own account paid: a debit card linked to his account, or a
+  message that names it without being a credit charge. Marking the card his again brings the rows back.
 - Home has one chart with two scopes. Daily purchases (default): attributed credit/Mada
   purchases, cash withdrawals and external outgoing transfers, less card-attributed refunds.
   Bills, repayments and standalone fees appear only in All daily expenses.
@@ -536,7 +541,8 @@ ledger or the deduplicated overall Home expense scope.
 
 Entity summaries share one card shell with type-specific facts:
 
-- Account: calculated inflow/outflow/net movement.
+- Account: calculated inflow/outflow/net movement, transfers between his accounts included. The net across
+  all accounts (Home and the accounts summary) is the shown inflow minus the shown outflow, without them.
 - Credit: recorded available balance, facility amount due and due date from the same
   statement; supplementary cards share the facility due, counted once in totals. A missing
   latest date shows as unavailable, never filled from an older statement.
