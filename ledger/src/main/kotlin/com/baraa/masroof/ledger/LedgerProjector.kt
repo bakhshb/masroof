@@ -9,6 +9,7 @@ import com.baraa.masroof.domain.matching.RefundCandidate
 import com.baraa.masroof.domain.matching.RefundPairMatcher
 import com.baraa.masroof.domain.matching.TransactionMatcher
 import com.baraa.masroof.domain.matching.TransferMatchCandidate
+import com.baraa.masroof.domain.model.AccountReference
 import com.baraa.masroof.domain.model.EffectiveUserDecisions
 import com.baraa.masroof.domain.model.FinancialTransaction
 import com.baraa.masroof.domain.model.FinancialTransactionType
@@ -45,9 +46,19 @@ object LedgerProjector {
         // Stored rows in id order with sorted links, so neither the caller's order nor sorting changes the result.
         val stored = storedFacts.copy(rows = storedFacts.rows.map { it.copy(rawSmsIds = it.rawSmsIds.sorted()) }.sortedBy { it.transaction.id })
         val sorted = events.sortedBy { it.event.id }
-        val released = doublePostedLegs(sorted, decisions, registry, stored) + changedCounterpartyLegs(sorted, decisions, registry, stored)
-        val kept = if (released.isEmpty()) stored else stored.copy(rows = stored.rows - released)
-        return Projection(sorted, decisions, registry, kept).run()
+        val doublePosted = doublePostedLegs(sorted, decisions, registry, stored)
+        // A row whose other account was marked leaves only for a row that takes its place: a leg the pass cannot post
+        // again (an ambiguous pair) is held, and the pass runs again with its stored row. Each round holds more legs.
+        val held = mutableSetOf<String>()
+        while (true) {
+            val remarked = changedCounterpartyLegs(sorted, decisions, registry, stored, held) - doublePosted
+            val projection = Projection(sorted, decisions, registry, stored.copy(rows = stored.rows - doublePosted - remarked), held)
+            val result = projection.run()
+            val posted = result.rows.flatMapTo(mutableSetOf()) { it.rawSmsIds }
+            val lost = remarked.flatMap { it.rawSmsIds } + projection.remarkedRemainders - posted
+            if (lost.isEmpty()) return result
+            held += lost
+        }
     }
 
     /**
@@ -79,17 +90,44 @@ object LedgerProjector {
             .mapTo(mutableSetOf()) { it.first }
     }
 
-    /** The stored rows [StoredFacts.otherAccountChanged] finds, released before the pass like [doublePostedLegs]. */
+    /**
+     * The stored rows of one raw SMS [StoredFacts.otherAccountChanged] finds, for the pass to assemble again, without
+     * the [held] legs an earlier round could not post again.
+     */
     private fun changedCounterpartyLegs(
         events: List<LedgerEvidence>,
         decisions: Map<String, EffectiveUserDecisions>,
         registry: OwnershipFacts,
         stored: StoredFacts,
+        held: Set<String>,
     ): Set<LedgerRow> {
         val byRawSmsId = events.associateBy { it.event.rawSmsId }
         return stored.rows.filterTo(mutableSetOf()) { row ->
-            stored.otherAccountChanged(row.transaction, row.rawSmsIds.singleOrNull()?.let(byRawSmsId::get), decisions, registry)
+            val rawSmsId = row.rawSmsIds.singleOrNull()
+            rawSmsId !in held && stored.otherAccountChanged(row.transaction, rawSmsId?.let(byRawSmsId::get), decisions, registry)
         }
+    }
+
+    /**
+     * The other account of [posted], a transfer the one message [record] posted, when the user's answer about that
+     * account decides its type: no decision of his protects it, its own account is OWNED, and the message may post
+     * automatically with the stored amount (no stored amount changes). Null otherwise.
+     */
+    fun decidingAccount(
+        posted: FinancialTransaction,
+        record: LedgerEvidence,
+        decisions: Map<String, EffectiveUserDecisions>,
+        registry: OwnershipFacts,
+        stored: StoredFacts,
+    ): AccountReference? {
+        val event = record.event
+        val external = posted.type == FinancialTransactionType.EXTERNAL_TRANSFER_OUT || posted.type == FinancialTransactionType.EXTERNAL_TRANSFER_IN
+        if (!external && !posted.isSingleLegSelfTransfer()) return null
+        if (stored.protects(event.rawSmsId, decisions) || event.amount != posted.amount ||
+            !record.isEligibleTransfer(decisions[event.rawSmsId] ?: EffectiveUserDecisions.NONE)) return null
+        val outgoing = event.messageFamily == MessageFamily.TRANSFER_OUT
+        val own = if (outgoing) event.sourceAccountRef else event.destinationAccountRef
+        return (if (outgoing) event.destinationAccountRef else event.sourceAccountRef).takeIf { registry.account(own) == OwnershipStatus.OWNED }
     }
 
     /**
@@ -240,10 +278,9 @@ private fun LedgerEvidence.isEligibleTransfer(decided: EffectiveUserDecisions) =
         TransactionAssembler.isAutomationEligible(event, automationConfirmed || decided.confirmsFinancial)
 
 /**
- * The user marked the other account of [posted], an unprotected stored transfer of the one leg [record], since it was
- * stored: an external transfer of his account whose other side is OWNED now, or a single-leg self-transfer whose other
- * side is EXTERNAL now (owner, 2026-12-26). The leg then takes the type its accounts give it today. Evidence with
- * another amount, or none, never re-posts a stored row (owner rule: no stored amount changes).
+ * The user marked the other account of [posted] ([LedgerProjector.decidingAccount]) since it was stored: an external
+ * transfer whose other side is OWNED now, or a single-leg self-transfer whose other side is EXTERNAL now (owner,
+ * 2026-12-26). The leg then takes the type its accounts give it today.
  */
 private fun StoredFacts.otherAccountChanged(
     posted: FinancialTransaction,
@@ -251,16 +288,8 @@ private fun StoredFacts.otherAccountChanged(
     decisions: Map<String, EffectiveUserDecisions>,
     registry: OwnershipFacts,
 ): Boolean {
-    val event = record?.event ?: return false
-    if (protects(event.rawSmsId, decisions) || event.amount != posted.amount ||
-        !record.isEligibleTransfer(decisions[event.rawSmsId] ?: EffectiveUserDecisions.NONE)) return false
-    val outgoing = event.messageFamily == MessageFamily.TRANSFER_OUT
-    val own = registry.account(if (outgoing) event.sourceAccountRef else event.destinationAccountRef)
-    val other = registry.account(if (outgoing) event.destinationAccountRef else event.sourceAccountRef)
-    return own == OwnershipStatus.OWNED && when (posted.type) {
-        FinancialTransactionType.EXTERNAL_TRANSFER_OUT, FinancialTransactionType.EXTERNAL_TRANSFER_IN -> other == OwnershipStatus.OWNED
-        else -> posted.isSingleLegSelfTransfer() && other == OwnershipStatus.EXTERNAL
-    }
+    val other = record?.let { LedgerProjector.decidingAccount(posted, it, decisions, registry, this) } ?: return false
+    return registry.account(other) == if (posted.type == FinancialTransactionType.SELF_TRANSFER) OwnershipStatus.EXTERNAL else OwnershipStatus.OWNED
 }
 
 /** This leg as a matching candidate, owned per [facts]. */
@@ -290,6 +319,8 @@ private class Projection(
     private val decisions: Map<String, EffectiveUserDecisions>,
     private val registry: OwnershipFacts,
     private val stored: StoredFacts,
+    /** Legs whose other account was marked that could not be posted again: their stored row stays. */
+    private val held: Set<String>,
 ) {
     private val byRawSmsId = records.associateBy { it.event.rawSmsId }
     private val byEventId = records.associateBy { it.event.id }
@@ -329,6 +360,8 @@ private class Projection(
     private val released = mutableSetOf<String>()
     /** A merged row the release left with one leg: a posted single-leg self-transfer the upgrade may join, as before. */
     private val reducedToOneLeg = mutableMapOf<String, FinancialTransaction>()
+    /** The one leg such a row was left with, released too because its other account was marked. */
+    val remarkedRemainders = mutableSetOf<String>()
     private val keptMergedLinks = stored.rows.filter { row -> row.rawSmsIds.size > 2 }.flatMap { row ->
         val stale = staleLegs(row)
         released += stale
@@ -336,8 +369,10 @@ private class Projection(
         if (remaining.isEmpty()) return@flatMap emptyList()
         val releasedEvents = stale.mapNotNull { byRawSmsId[it]?.event?.id }.toSet()
         val transaction = row.transaction.copy(linkedParsedEventIds = row.transaction.linkedParsedEventIds - releasedEvents)
-        if (stored.otherAccountChanged(transaction, remaining.singleOrNull()?.let(byRawSmsId::get), decisions, registry)) {
+        val left = remaining.singleOrNull()?.takeIf { it !in held }?.let(byRawSmsId::get)
+        if (stored.otherAccountChanged(transaction, left, decisions, registry)) {
             released += remaining // In this pass, as the next would release the one leg left.
+            remarkedRemainders += remaining
             return@flatMap emptyList()
         }
         check(save(transaction, remaining)) { "kept stored rows never overlap" }

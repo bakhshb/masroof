@@ -117,7 +117,7 @@ class LedgerProjectorPropertyTest {
      * as a double-posted single-leg self-transfer ([doublePosted], an independent reading of the rule): replaced by a
      * self-transfer pair containing it, or by a lone row of its own leg, or by no row and a PENDING_MATCH candidate, or
      * (e) released because the transfer's other account was marked since ([changedCounterparty]): replaced by such a pair,
-     * by a lone row of its own leg with the type its accounts give it, or by no row and a PENDING_MATCH candidate.
+     * by a lone row of its own leg with the type its accounts give it, or kept verbatim while neither can be posted.
      * A protected row is always verbatim.
      */
     @Test
@@ -125,6 +125,7 @@ class LedgerProjectorPropertyTest {
         var replaced = 0
         var doubles = 0
         var remarked = 0
+        var waiting = 0
         for (seed in seeds) {
             val corpus = corpus(Random(seed))
             val result = corpus.project()
@@ -149,8 +150,10 @@ class LedgerProjectorPropertyTest {
                     val pending = result.reviewCandidates.any { it.rawSmsId == id && it.kind == ReviewKind.PENDING_MATCH }
                     val alone = over.singleOrNull()?.let { it.rawSmsIds == listOf(id) && it.transaction.type == type } == true
                     val pair = over.singleOrNull()?.let { it.rawSmsIds.size == 2 && it.transaction.type == FinancialTransactionType.SELF_TRANSFER } == true
-                    assertTrue(alone || pair || over.isEmpty() && pending, "seed $seed: re-marked $row became $over")
-                    remarked++
+                    assertTrue(alone || pair || row in over && !pending, "seed $seed: re-marked $row became $over")
+                    val again = corpus.project(stored = corpus.stored.copy(rows = result.rows))
+                    assertEquals(over, again.rows.filter { id in it.rawSmsIds }, "seed $seed: a second pass changed re-marked $row")
+                    if (row in over) waiting++ else remarked++
                     continue
                 }
                 if (row in result.rows) continue
@@ -194,6 +197,7 @@ class LedgerProjectorPropertyTest {
         assertTrue(replaced > 100, "corpora must replace some stored rows: $replaced")
         assertTrue(doubles > 10, "corpora must release double-posted legs: $doubles")
         assertTrue(remarked > 10, "corpora must release legs whose other account was marked: $remarked")
+        assertTrue(waiting > 0, "corpora must keep a re-marked row without a replacement: $waiting")
     }
 
     @Test
