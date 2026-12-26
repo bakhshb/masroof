@@ -524,11 +524,11 @@ class HistoricalSmsScannerTest {
     private fun context(): Context = ApplicationProvider.getApplicationContext()
 
     private fun purchaseInbox(): List<ProviderSmsRecord> =
-        listOf("51.99" to "14:32", "20.00" to "15:10", "8.25" to "18:45").mapIndexed { index, (amount, time) ->
+        listOf("46.85" to "14:47", "20.00" to "15:10", "8.25" to "18:45").mapIndexed { index, (amount, time) ->
             ProviderSmsRecord(
                 providerMessageId = "p$index",
                 sender = "AlJazira",
-                body = PURCHASE_BODY.replace("51.99", amount).replace("14:32", time),
+                body = PURCHASE_BODY.replace("46.85", amount).replace("14:47", time),
                 receivedAt = Instant.parse("2026-08-03T${time}:00Z"),
             )
         }
@@ -578,10 +578,10 @@ class HistoricalSmsScannerTest {
         init {
             if (preOwned) {
                 runBlocking {
-                    listOf("3001", "3002", "3003").forEach {
+                    listOf("3401", "3402", "3403").forEach {
                         accounts.setOwnership(AccountReference(Bank.BANK_ALJAZIRA, it), OwnershipStatus.OWNED)
                     }
-                    listOf("7271", "2210", "8219").forEach {
+                    listOf("7384", "2210", "8405").forEach {
                         cards.setOwnership(CardReference(Bank.BANK_ALJAZIRA, it), OwnershipStatus.OWNED)
                     }
                 }

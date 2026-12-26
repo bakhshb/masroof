@@ -45,7 +45,7 @@ class LiveCaptureFailureTest {
     private val processingScheduled = mutableListOf<String>()
     private val recoveryScheduled = mutableListOf<Instant>()
     private val catchUpScheduled = mutableListOf<Instant>()
-    private val now = Instant.parse("2026-08-03T14:40:00Z")
+    private val now = Instant.parse("2026-08-03T14:55:00Z")
 
     @Before
     fun setUp() {
@@ -68,7 +68,7 @@ class LiveCaptureFailureTest {
 
     @Test
     fun routingFailure_schedulesAnInboxReReadThatCoversBothClocks() = runBlocking {
-        val raw = live(at = "2026-08-03T14:32:00Z")
+        val raw = live(at = "2026-08-03T14:47:00Z")
 
         val result = intake(CaptureBankSmsUseCase(rawRepo, BankSmsRegistry(listOf(throwingAdapter())), appLogService = NoOpAppLog)).ingest(raw)
 
@@ -133,11 +133,11 @@ class LiveCaptureFailureTest {
         assertTrue("only a receipt in the future: no anchor", catchUpScheduled.isEmpty())
 
         intake(capture).ingest(live("2026-08-03T14:00:00Z"))
-        intake(capture).ingest(live("2026-08-03T14:32:00Z"))
+        intake(capture).ingest(live("2026-08-03T14:47:00Z"))
         // The receipt hours ahead of the device (stored above) must not hide what arrived before it.
         intake(capture).scheduleMissedSmsCatchUp()
 
-        assertEquals(listOf(Instant.parse("2026-08-02T14:32:00Z")), catchUpScheduled)
+        assertEquals(listOf(Instant.parse("2026-08-02T14:47:00Z")), catchUpScheduled)
         assertTrue(recoveryScheduled.isEmpty())
     }
 
@@ -161,6 +161,6 @@ class LiveCaptureFailureTest {
         }
     }
 
-    private fun live(at: String = "2026-08-03T14:32:00Z"): RawSms =
+    private fun live(at: String = "2026-08-03T14:47:00Z"): RawSms =
         AndroidSmsMapper.toRawSms(ProviderSmsRecord(null, "AlJazira", PURCHASE_BODY, Instant.parse(at)))
 }

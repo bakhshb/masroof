@@ -133,14 +133,14 @@ class MessagePatternStoreTest {
         val stc = loaded.banks.single { it.bankId == "STC" }
         assertEquals(2, stc.patterns.size)
         assertFalse(stc.currentPatterns.single().enabled)
-        assertNull(SavedMessagePattern.unique(stc.currentPatterns, "STC", "STC Bank", BODY))
-        assertNotNull(SavedMessagePattern.unique(loaded.banks.single { it.bankId == "JAZIRA" }.currentPatterns,
+        assertNull(uniqueMatch(stc.currentPatterns, "STC", "STC Bank", BODY))
+        assertNotNull(uniqueMatch(loaded.banks.single { it.bankId == "JAZIRA" }.currentPatterns,
             "JAZIRA", "AlJazira", BODY))
         store.saveBank(loaded.generation, bank(first.copy(revision = 3)))
         val restored = MessagePatternStore(db).load().banks.single { it.bankId == "STC" }
         assertEquals(3, restored.patterns.size)
-        assertNotNull(SavedMessagePattern.unique(restored.currentPatterns, "STC", "STC Bank", BODY))
-        assertNull(SavedMessagePattern.unique(restored.currentPatterns, "JAZIRA", "STC Bank", BODY))
+        assertNotNull(uniqueMatch(restored.currentPatterns, "STC", "STC Bank", BODY))
+        assertNull(uniqueMatch(restored.currentPatterns, "JAZIRA", "STC Bank", BODY))
     }
 
     @Test fun staleEditsRewrittenVersionsAndFailedWritesKeepThePriorDocument() = withPatternDatabase { db ->
@@ -198,7 +198,7 @@ class MessagePatternStoreTest {
     }
 
     private fun bank(pattern: SavedMessagePattern) = BankMessagePatterns(pattern.bankId, listOf(pattern.sender), patterns = listOf(pattern))
-    private fun pattern(bank: String, sender: String): SavedMessagePattern = SavedMessagePattern.fromChoices(
+    private fun pattern(bank: String, sender: String): SavedMessagePattern = taughtPattern(
         "same-id", bank, sender, "PURCHASE", BODY, listOf(FieldChoice("amount", BODY.indexOf("10SAR"), BODY.length)))
 
     companion object { private const val BODY = "Synthetic event\nAmount:10SAR" }

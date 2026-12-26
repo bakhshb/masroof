@@ -13,18 +13,18 @@ import java.time.LocalDate
 class AccountTransactionPresentationTest {
     @Test
     fun selfTransferToAccount_showsIncomingDirection() {
-        val account3002 = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3002")
-        val account3001 = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001")
+        val account3402 = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3402")
+        val account3401 = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401")
         val tx = preview(
             type = FinancialTransactionType.SELF_TRANSFER,
-            source = account3001,
-            destination = account3002,
+            source = account3401,
+            destination = account3402,
             direction = TransactionDirectionUi.NEUTRAL,
         )
 
         val direction = AccountTransactionPresentation.directionForAccount(
             tx = tx,
-            account = EntityTransactionScope.account(Bank.BANK_ALJAZIRA, "3002"),
+            account = EntityTransactionScope.account(Bank.BANK_ALJAZIRA, "3402"),
         )
 
         assertEquals(TransactionDirectionUi.TRANSFER_IN, direction)
@@ -32,18 +32,18 @@ class AccountTransactionPresentationTest {
 
     @Test
     fun selfTransferFromAccount_showsOutgoingDirection() {
-        val account3002 = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3002")
-        val account3001 = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001")
+        val account3402 = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3402")
+        val account3401 = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401")
         val tx = preview(
             type = FinancialTransactionType.SELF_TRANSFER,
-            source = account3002,
-            destination = account3001,
+            source = account3402,
+            destination = account3401,
             direction = TransactionDirectionUi.NEUTRAL,
         )
 
         val direction = AccountTransactionPresentation.directionForAccount(
             tx = tx,
-            account = EntityTransactionScope.account(Bank.BANK_ALJAZIRA, "3002"),
+            account = EntityTransactionScope.account(Bank.BANK_ALJAZIRA, "3402"),
         )
 
         assertEquals(TransactionDirectionUi.OUTWARD, direction)
@@ -51,27 +51,27 @@ class AccountTransactionPresentationTest {
 
     @Test
     fun forAccount_adjustsDirectionsForFilteredRows() {
-        val account3002 = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3002")
-        val account3001 = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001")
+        val account3402 = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3402")
+        val account3401 = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401")
         val incomingSelfTransfer = preview(
             id = "in",
             type = FinancialTransactionType.SELF_TRANSFER,
-            source = account3001,
-            destination = account3002,
+            source = account3401,
+            destination = account3402,
             direction = TransactionDirectionUi.NEUTRAL,
         )
         val outgoingSelfTransfer = preview(
             id = "out",
             type = FinancialTransactionType.SELF_TRANSFER,
-            source = account3002,
-            destination = account3001,
+            source = account3402,
+            destination = account3401,
             direction = TransactionDirectionUi.NEUTRAL,
         )
 
         val filtered = DashboardSummaryTransactionFilter.forAccount(
             transactions = listOf(incomingSelfTransfer, outgoingSelfTransfer),
             bank = Bank.BANK_ALJAZIRA,
-            maskedNumber = "3002",
+            maskedNumber = "3402",
         )
 
         assertEquals(TransactionDirectionUi.TRANSFER_IN, filtered.first { it.id == "in" }.direction)

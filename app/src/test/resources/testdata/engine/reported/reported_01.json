@@ -1,11 +1,11 @@
 {
   "id": "reported_01",
   "sender": "AlJazira",
-  "body": "شراء عبر الانترنت\nبطاقة ائتمانية: 7271\nمبلغ: SAR 60.99\nلدى: Microsoft*Xbox Game Pass\nفي: 2026-10-06 13:57\nالدولة: USA\nرسوم العمليات الدولية: 1.40\nسعر الصرف: 1.0\nالرصيد المتاح: SAR 11691.77\nإجمالي المستحق: SAR 6705.18",
+  "body": "شراء عبر الانترنت\nبطاقة ائتمانية: 7384\nمبلغ: SAR 62.49\nلدى: Microsoft*Xbox Game Pass\nفي: 2026-10-06 14:12\nالدولة: USA\nرسوم العمليات الدولية: 1.44\nسعر الصرف: 1.0\nالرصيد المتاح: SAR 11253.46\nإجمالي المستحق: SAR 6438.71",
   "expected": {
     "bank": "BANK_ALJAZIRA",
     "messageFamily": "PURCHASE",
-    "amount": "60.99",
+    "amount": "62.49",
     "currency": "SAR",
     "parseStatus": "SUCCESS"
   }

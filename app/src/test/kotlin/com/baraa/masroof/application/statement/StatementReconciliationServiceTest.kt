@@ -58,9 +58,9 @@ class StatementReconciliationServiceTest {
     private val zone = ZoneId.of("Asia/Riyadh")
     private val known = setOf("BANK_ALJAZIRA", "D360")
     private val owned = setOf(
-        StatementMatchPolicy.QualifiedAccount(Bank.BANK_ALJAZIRA, "3001"),
-        StatementMatchPolicy.QualifiedAccount(Bank.BANK_ALJAZIRA, "3002"),
-        StatementMatchPolicy.QualifiedAccount(Bank("D360"), "3001"),
+        StatementMatchPolicy.QualifiedAccount(Bank.BANK_ALJAZIRA, "3401"),
+        StatementMatchPolicy.QualifiedAccount(Bank.BANK_ALJAZIRA, "3402"),
+        StatementMatchPolicy.QualifiedAccount(Bank("D360"), "3401"),
     )
     private val parser = CanonicalCsvStatementParser()
     private val ledgerReferences = linkedMapOf<String, Set<String>>()
@@ -117,7 +117,7 @@ class StatementReconciliationServiceTest {
         assertEquals(StatementComparisonStatus.STATEMENT_ONLY, report.line("MISSING ANON").status)
         assertNull(report.line("MISSING ANON").ledgerTransactionId)
 
-        val total = report.total("BANK_ALJAZIRA", "3001", Currency.SAR)
+        val total = report.total("BANK_ALJAZIRA", "3401", Currency.SAR)
         assertEquals(LocalDate.parse("2026-03-01"), total.periodStart)
         assertEquals(LocalDate.parse("2026-03-31"), total.periodEnd)
         assertEquals(LocalDate.parse("2026-03-01"), report.coverage.periodStart)
@@ -143,8 +143,8 @@ class StatementReconciliationServiceTest {
                 type = FinancialTransactionType.SELF_TRANSFER,
                 amount = Money.of("150.00", Currency.SAR),
                 occurredAt = local("2026-03-12T09:30:00"),
-                sourceContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
-                destinationContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3002"),
+                sourceContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
+                destinationContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3402"),
                 merchant = null,
                 counterparty = "OWN",
                 categoryId = null,
@@ -170,10 +170,10 @@ class StatementReconciliationServiceTest {
             StatementComparisonStatus.MATCHED,
             report.statementLines.single { it.entry.direction == StatementDirection.CREDIT }.status,
         )
-        assertMoney("150.00", report.total("BANK_ALJAZIRA", "3001", Currency.SAR).matchedDebit)
-        assertMoney("0.00", report.total("BANK_ALJAZIRA", "3001", Currency.SAR).matchedCredit)
-        assertMoney("0.00", report.total("BANK_ALJAZIRA", "3002", Currency.SAR).matchedDebit)
-        assertMoney("150.00", report.total("BANK_ALJAZIRA", "3002", Currency.SAR).matchedCredit)
+        assertMoney("150.00", report.total("BANK_ALJAZIRA", "3401", Currency.SAR).matchedDebit)
+        assertMoney("0.00", report.total("BANK_ALJAZIRA", "3401", Currency.SAR).matchedCredit)
+        assertMoney("0.00", report.total("BANK_ALJAZIRA", "3402", Currency.SAR).matchedDebit)
+        assertMoney("150.00", report.total("BANK_ALJAZIRA", "3402", Currency.SAR).matchedCredit)
         assertTrue(report.totals.all { it.currency == Currency.SAR })
     }
 
@@ -214,18 +214,18 @@ class StatementReconciliationServiceTest {
         assertTrue(report.ledgerLines.none { it.transactionId == "outside" })
         assertTrue(report.statementLines.none { it.status == StatementComparisonStatus.MATCHED && it.ledgerTransactionId == null })
 
-        val sar = report.total("BANK_ALJAZIRA", "3001", Currency.SAR)
+        val sar = report.total("BANK_ALJAZIRA", "3401", Currency.SAR)
         assertMoney("74.00", sar.matchedDebit)
         assertMoney("8.00", sar.matchedCredit)
         assertMoney("50.00", sar.statementOnlyDebit)
         assertMoney("12.00", sar.statementOnlyCredit)
         assertMoney("77.00", sar.ledgerOnlyDebit)
         assertMoney("0.00", sar.ledgerOnlyCredit)
-        val usd = report.total("BANK_ALJAZIRA", "3001", Currency.USD)
+        val usd = report.total("BANK_ALJAZIRA", "3401", Currency.USD)
         assertMoney("20.00", usd.matchedDebit)
         assertMoney("0.00", usd.matchedCredit)
         assertMoney("0.00", usd.ledgerOnlyDebit)
-        val other = report.total("D360", "3001", Currency.SAR)
+        val other = report.total("D360", "3401", Currency.SAR)
         assertMoney("20.00", other.matchedDebit)
         assertMoney("0.00", other.ledgerOnlyDebit)
         assertEquals(7, report.matchedFleetPaymentCount)
@@ -241,10 +241,10 @@ class StatementReconciliationServiceTest {
             # periodStart=2026-04-01
             # periodEnd=2026-04-30
             bankId,accountMasked,bookedAt,direction,amount,currency,description,reference
-            BANK_ALJAZIRA,3001,2026-04-02,DEBIT,12.00,SAR,MATCHED ANON,REF-M
-            BANK_ALJAZIRA,3001,2026-04-10,DEBIT,5.00,SAR,AMBIGUOUS ANON A,
-            BANK_ALJAZIRA,3001,2026-04-10,DEBIT,5.00,SAR,AMBIGUOUS ANON B,
-            BANK_ALJAZIRA,3001,2026-04-11,DEBIT,4.00,SAR,STATEMENT ONLY ANON,REF-S
+            BANK_ALJAZIRA,3401,2026-04-02,DEBIT,12.00,SAR,MATCHED ANON,REF-M
+            BANK_ALJAZIRA,3401,2026-04-10,DEBIT,5.00,SAR,AMBIGUOUS ANON A,
+            BANK_ALJAZIRA,3401,2026-04-10,DEBIT,5.00,SAR,AMBIGUOUS ANON B,
+            BANK_ALJAZIRA,3401,2026-04-11,DEBIT,4.00,SAR,STATEMENT ONLY ANON,REF-S
         """.trimIndent() + "\n"
         val rows = listOf(
             posted("m19-matched", FinancialTransactionType.EXPENSE, "12.00", local("2026-04-02T12:00:00"), StatementDirection.DEBIT, reference = "REF-M"),
@@ -279,7 +279,7 @@ class StatementReconciliationServiceTest {
     fun everyBankIsReadInRiyadhWhateverTheStoredZone() = runBlocking {
         val entry = BankStatementEntry(
             bank = Bank("D360"),
-            accountMasked = "3001",
+            accountMasked = "3401",
             bookedDate = LocalDate.parse("2026-05-01"),
             bookedAtTime = null,
             direction = StatementDirection.DEBIT,
@@ -326,7 +326,7 @@ class StatementReconciliationServiceTest {
 
     @Test
     fun twoIdenticalRowsWithoutAReference_areComparedAndLeftUnsettled() = runBlocking {
-        val row = "BANK_ALJAZIRA,3001,2026-04-02,DEBIT,12.00,SAR,PARKING ANON"
+        val row = "BANK_ALJAZIRA,3401,2026-04-02,DEBIT,12.00,SAR,PARKING ANON"
         val ledger = RecordingLedger(
             listOf(posted("parking", FinancialTransactionType.EXPENSE, "12.00", local("2026-04-02T09:00:00"), StatementDirection.DEBIT)),
         )
@@ -340,7 +340,7 @@ class StatementReconciliationServiceTest {
 
     @Test
     fun movementStoredOnACard_isComparedOnTheAccountItsMadaMessageNames_andACreditChargeStaysOut() = runBlocking {
-        val card = FinancialContainerIdFactory.cardId(Bank.BANK_ALJAZIRA, "7271")
+        val card = FinancialContainerIdFactory.cardId(Bank.BANK_ALJAZIRA, "7384")
         val at = local("2026-04-02T09:00:00")
         fun onCard(id: String, type: FinancialTransactionType, amount: String) =
             posted(id, type, amount, at, StatementDirection.DEBIT)
@@ -370,7 +370,7 @@ class StatementReconciliationServiceTest {
                         direction = null,
                         amount = null,
                         purchaseChannel = null,
-                        sourceAccountRef = AccountReference(Bank.BANK_ALJAZIRA, "3001").takeIf { "credit" in id },
+                        sourceAccountRef = AccountReference(Bank.BANK_ALJAZIRA, "3401").takeIf { "credit" in id },
                         destinationAccountRef = null,
                         cardRef = CardReference(Bank.BANK_ALJAZIRA, "9999").takeIf { id == "registered-credit-bill" },
                         merchant = null,
@@ -383,7 +383,7 @@ class StatementReconciliationServiceTest {
                     details = when {
                         id == "registered-credit-bill" -> ParsedEventDetails()
                         "credit" in id -> ParsedEventDetails(cardSmsChannel = CardSmsChannel.CREDIT)
-                        else -> ParsedEventDetails(cardSmsChannel = CardSmsChannel.DEBIT, debitSourceAccountLast4 = "3001")
+                        else -> ParsedEventDetails(cardSmsChannel = CardSmsChannel.DEBIT, debitSourceAccountLast4 = "3401")
                     },
                 )
             }
@@ -392,8 +392,8 @@ class StatementReconciliationServiceTest {
             .compare(
                 acceptedText(
                     statementCsv(
-                        "BANK_ALJAZIRA,3001,2026-04-02,DEBIT,12.00,SAR,MADA ANON",
-                        "BANK_ALJAZIRA,3001,2026-04-02,CREDIT,4.00,SAR,REFUND ANON",
+                        "BANK_ALJAZIRA,3401,2026-04-02,DEBIT,12.00,SAR,MADA ANON",
+                        "BANK_ALJAZIRA,3401,2026-04-02,CREDIT,4.00,SAR,REFUND ANON",
                     ),
                 ),
             )
@@ -405,7 +405,7 @@ class StatementReconciliationServiceTest {
     @Test
     fun sameDayAmount_withDistantBookingTime_isNotMatched() = runBlocking {
         val csv = statementCsv(
-            "BANK_ALJAZIRA,3001,2026-04-02T09:00:00,DEBIT,12.00,SAR,MORNING ANON",
+            "BANK_ALJAZIRA,3401,2026-04-02T09:00:00,DEBIT,12.00,SAR,MORNING ANON",
         )
         val ledger = RecordingLedger(
             listOf(
@@ -428,7 +428,7 @@ class StatementReconciliationServiceTest {
     @Test
     fun referenceMismatch_isNotMatched() = runBlocking {
         val csv = statementCsv(
-            "BANK_ALJAZIRA,3001,2026-04-02T09:00:00,DEBIT,12.00,SAR,REF ANON,REF-1",
+            "BANK_ALJAZIRA,3401,2026-04-02T09:00:00,DEBIT,12.00,SAR,REF ANON,REF-1",
         )
         val ledger = RecordingLedger(
             listOf(
@@ -451,7 +451,7 @@ class StatementReconciliationServiceTest {
     @Test
     fun suppliedReference_withoutLedgerReference_isNotMatched() = runBlocking {
         val csv = statementCsv(
-            "BANK_ALJAZIRA,3001,2026-04-02,DEBIT,12.00,SAR,UNBACKED ANON,REF-1",
+            "BANK_ALJAZIRA,3401,2026-04-02,DEBIT,12.00,SAR,UNBACKED ANON,REF-1",
         )
         val ledger = RecordingLedger(
             listOf(
@@ -473,7 +473,7 @@ class StatementReconciliationServiceTest {
     @Test
     fun closeBookingTime_andSameReference_stillMatch() = runBlocking {
         val csv = statementCsv(
-            "BANK_ALJAZIRA,3001,2026-04-02T09:00:00,DEBIT,12.00,SAR,CLOSE ANON,REF-1",
+            "BANK_ALJAZIRA,3401,2026-04-02T09:00:00,DEBIT,12.00,SAR,CLOSE ANON,REF-1",
         )
         val ledger = RecordingLedger(
             listOf(
@@ -495,7 +495,7 @@ class StatementReconciliationServiceTest {
     @Test
     fun externalAccount_isRejectedBeforeTheLedgerIsRead() = runBlocking {
         val csv = statementCsv(
-            "BANK_ALJAZIRA,3001,2026-04-02,DEBIT,12.00,SAR,EXTERNAL ANON",
+            "BANK_ALJAZIRA,3401,2026-04-02,DEBIT,12.00,SAR,EXTERNAL ANON",
         )
         val ledger = RecordingLedger(emptyList())
         val result = ImportStatementUseCase(parser, StatementReconciliationService(ledger))
@@ -508,30 +508,30 @@ class StatementReconciliationServiceTest {
     @Test
     fun sameSuffixOnAnotherBank_doesNotAuthorizeTheAccount() = runBlocking {
         val aljazira = statementCsv(
-            "BANK_ALJAZIRA,3001,2026-04-02,DEBIT,12.00,SAR,ALJAZIRA ANON",
+            "BANK_ALJAZIRA,3401,2026-04-02,DEBIT,12.00,SAR,ALJAZIRA ANON",
         )
         val otherLedger = RecordingLedger(emptyList())
         val otherBank = ImportStatementUseCase(parser, StatementReconciliationService(otherLedger))
             .import(
                 ByteArrayInputStream(aljazira.toByteArray()),
                 known,
-                setOf(StatementMatchPolicy.QualifiedAccount(Bank("D360"), "3001")),
+                setOf(StatementMatchPolicy.QualifiedAccount(Bank("D360"), "3401")),
             )
         val longerLedger = RecordingLedger(emptyList())
         val longer = ImportStatementUseCase(parser, StatementReconciliationService(longerLedger))
             .import(
                 ByteArrayInputStream(aljazira.toByteArray()),
                 known,
-                setOf(StatementMatchPolicy.QualifiedAccount(Bank.BANK_ALJAZIRA, "99883001")),
+                setOf(StatementMatchPolicy.QualifiedAccount(Bank.BANK_ALJAZIRA, "99883401")),
             )
         assertEquals(StatementImportResult.Rejected(StatementRejection.UNOWNED_ACCOUNT), otherBank)
         assertEquals(StatementImportResult.Rejected(StatementRejection.UNOWNED_ACCOUNT), longer)
         assertEquals(0, otherLedger.rangeReads)
         assertEquals(0, longerLedger.rangeReads)
 
-        val ownedExact = setOf(StatementMatchPolicy.QualifiedAccount(Bank("D360"), "3001"))
+        val ownedExact = setOf(StatementMatchPolicy.QualifiedAccount(Bank("D360"), "3401"))
         val d360 = statementCsv(
-            "D360,3001,2026-04-02,DEBIT,12.00,SAR,D360 ANON",
+            "D360,3401,2026-04-02,DEBIT,12.00,SAR,D360 ANON",
         )
         val ledger = RecordingLedger(emptyList())
         val accepted = ImportStatementUseCase(parser, StatementReconciliationService(ledger))
@@ -582,7 +582,7 @@ class StatementReconciliationServiceTest {
     @Test
     fun statementRowOutsideDeclaredCoverage_isRejectedBeforeTheLedgerIsRead() = runBlocking {
         val csv = statementCsv(
-            "BANK_ALJAZIRA,3001,2026-04-02,DEBIT,10.00,SAR,OUTSIDE",
+            "BANK_ALJAZIRA,3401,2026-04-02,DEBIT,10.00,SAR,OUTSIDE",
             periodStart = "2026-03-01",
             periodEnd = "2026-03-31",
         )
@@ -627,7 +627,7 @@ class StatementReconciliationServiceTest {
         assertEquals(1, ledger.rangeReads)
         assertEquals(StatementComparisonStatus.LEDGER_ONLY, report.ledger("march-15").status)
         assertEquals(1, report.counts.ledgerOnly)
-        assertMoney("250.00", report.total("BANK_ALJAZIRA", "3001", Currency.SAR).ledgerOnlyDebit)
+        assertMoney("250.00", report.total("BANK_ALJAZIRA", "3401", Currency.SAR).ledgerOnlyDebit)
         assertEquals(LocalDate.parse("2026-03-01"), report.coverage.periodStart)
         assertEquals(LocalDate.parse("2026-03-31"), report.coverage.periodEnd)
     }
@@ -678,7 +678,7 @@ class StatementReconciliationServiceTest {
         )
         assertEquals(LocalDate.parse("2026-03-01"), report.coverage.periodStart)
         assertEquals(LocalDate.parse("2026-03-31"), report.coverage.periodEnd)
-        val total = report.total("BANK_ALJAZIRA", "3001", Currency.SAR)
+        val total = report.total("BANK_ALJAZIRA", "3401", Currency.SAR)
         assertEquals(LocalDate.parse("2026-03-01"), total.periodStart)
         assertEquals(LocalDate.parse("2026-03-31"), total.periodEnd)
         assertEquals(StatementComparisonStatus.LEDGER_ONLY, report.ledger("march-27").status)
@@ -686,7 +686,7 @@ class StatementReconciliationServiceTest {
 
     @Test
     fun thousandsOfEqualRows_areAllUnsettled_withoutKeepingAnObjectPerPair() = runBlocking {
-        val row = acceptedText(statementCsv("BANK_ALJAZIRA,3001,2026-03-05,DEBIT,10.00,SAR,SAME"))
+        val row = acceptedText(statementCsv("BANK_ALJAZIRA,3401,2026-03-05,DEBIT,10.00,SAR,SAME"))
         val statement = row.copy(entries = List(5_000) { row.entries.single() })
         val purchases = List(1_000) {
             posted("same-$it", FinancialTransactionType.EXPENSE, "10.00", local("2026-03-05T12:00:00"), StatementDirection.DEBIT)
@@ -704,14 +704,14 @@ class StatementReconciliationServiceTest {
     private fun zeroRowStatement(): String = """
         # masroof-statement-v1
         # bankId=BANK_ALJAZIRA
-        # accountMasked=3001
+        # accountMasked=3401
         # periodStart=2026-03-01
         # periodEnd=2026-03-31
     """.trimIndent() + "\n"
 
     private fun marchStatement(): String = statementCsv(
-        "BANK_ALJAZIRA,3001,2026-03-05,DEBIT,10.00,SAR,EARLY",
-        "BANK_ALJAZIRA,3001,2026-03-20,DEBIT,11.00,SAR,LATE",
+        "BANK_ALJAZIRA,3401,2026-03-05,DEBIT,10.00,SAR,EARLY",
+        "BANK_ALJAZIRA,3401,2026-03-20,DEBIT,11.00,SAR,LATE",
         periodStart = "2026-03-01",
         periodEnd = "2026-03-31",
     )
@@ -790,7 +790,7 @@ class StatementReconciliationServiceTest {
         direction: StatementDirection,
         currency: Currency = Currency.SAR,
         bank: Bank = Bank.BANK_ALJAZIRA,
-        accountMasked: String = "3001",
+        accountMasked: String = "3401",
         zoneId: String? = zone.id,
         merchant: String? = "DIFFERENT",
         reference: String? = null,

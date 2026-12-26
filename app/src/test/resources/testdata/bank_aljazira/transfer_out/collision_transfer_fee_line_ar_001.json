@@ -1,7 +1,7 @@
 {
   "id": "collision_transfer_fee_line_ar_001",
   "sender": "AlJazira",
-  "body": "حوالة مالية صادرة\nخصمت من حساب: 3002\nالى: TEST_BENEFICIARY\nمبلغ العملية: 1,000.00 SAR\nرسوم: 5.75 SAR\n[البنك الأهلي السعودي]\nفي: 2026-08-02 09:15\nرقم المعاملة: TEST_REFERENCE_COLLISION_1",
+  "body": "حوالة مالية صادرة\nخصمت من حساب: 3402\nالى: TEST_BENEFICIARY\nمبلغ العملية: 1,000.00 SAR\nرسوم: 5.75 SAR\n[البنك الأهلي السعودي]\nفي: 2026-08-02 09:15\nرقم المعاملة: TEST_REFERENCE_COLLISION_1",
   "expected": {
     "bank": "BANK_ALJAZIRA",
     "messageFamily": "TRANSFER_OUT",
@@ -9,7 +9,7 @@
     "amount": "1000.00",
     "currency": "SAR",
     "bankNetworkType": "INTER_BANK",
-    "sourceAccountLast4": "3002",
+    "sourceAccountLast4": "3402",
     "counterparty": "TEST_BENEFICIARY",
     "occurredAt": "2026-08-02T09:15:00",
     "parseStatus": "SUCCESS",

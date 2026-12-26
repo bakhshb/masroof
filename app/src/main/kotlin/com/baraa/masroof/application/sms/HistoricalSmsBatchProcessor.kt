@@ -129,6 +129,7 @@ class HistoricalSmsBatchProcessor(
         }
 
         private suspend fun runDerivedPass(): HistoricalBatchDerivedResult {
+            val marks = processingRecovery.marks(storedEvents.map { it.event.rawSmsId })
             if (!discoverOwnership()) {
                 markAffected()
                 return HistoricalBatchDerivedResult.Incomplete(DerivedProcessingStage.OWNERSHIP_DISCOVERY)
@@ -177,7 +178,7 @@ class HistoricalSmsBatchProcessor(
                 )
                 return HistoricalBatchDerivedResult.Incomplete(DerivedProcessingStage.RECONCILIATION)
             }
-            clearRecovered()
+            processingRecovery.clear(marks)
             return HistoricalBatchDerivedResult.Succeeded(report.summary)
         }
 
@@ -214,10 +215,6 @@ class HistoricalSmsBatchProcessor(
             processingRecovery.retryLater(
                 storedEvents.filter { it.event.parseStatus != ParseStatus.NON_FINANCIAL }.map { it.event.rawSmsId },
             )
-        }
-
-        private suspend fun clearRecovered() {
-            processingRecovery.clear(storedEvents.map { it.event.rawSmsId })
         }
 
         private fun affectedRawSmsIds(): List<String> =

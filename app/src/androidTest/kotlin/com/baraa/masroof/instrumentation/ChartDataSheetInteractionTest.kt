@@ -85,7 +85,7 @@ class ChartDataSheetInteractionTest {
                     "homePurchases" -> "home:purchases"
                     "homeOverall", "daily" -> "home:overall"
                     "accounts" -> "accounts"
-                    "accountDetail" -> "account:BANK_ALJAZIRA:3001"
+                    "accountDetail" -> "account:BANK_ALJAZIRA:3401"
                     "credit" -> "credit"
                     "primary" -> "card:${CardOwnershipKey.of(facility.primary)}"
                     "supplementary" -> "card:${CardOwnershipKey.of(facility.supplementaries.first())}"
@@ -95,7 +95,7 @@ class ChartDataSheetInteractionTest {
                     "homePurchases" -> trends.purchases
                     "homeOverall", "daily" -> trends.overall
                     "accounts" -> trends.accounts
-                    "accountDetail" -> trends.byAccount.getValue("BANK_ALJAZIRA:3001")
+                    "accountDetail" -> trends.byAccount.getValue("BANK_ALJAZIRA:3401")
                     "credit" -> trends.creditCards
                     "primary" -> trends.byCard.getValue(CardOwnershipKey.of(facility.primary))
                     "supplementary" -> trends.byCard.getValue(CardOwnershipKey.of(facility.supplementaries.first()))

@@ -26,9 +26,9 @@ class ProductionEnginePreservationTest {
         val context = TestStorageContext(ApplicationProvider.getApplicationContext<Context>(), "engine-preservation")
         val c = AppContainer(context)
         try {
-            c.review.onboardingOwnershipWorkflow.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7271"))
+            c.review.onboardingOwnershipWorkflow.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7384"))
             fun raw(id: String, body: String) = RawSms(id, "AlJazira", body, Instant.now(), id, SmsBodyHasher.sha256Hex(body))
-            c.sms.processRawSmsUseCase.ingest(raw("posted", "شراء عبر الانترنت\nبطاقة ائتمانية: 7271\nمبلغ: SAR 12\nلدى: TEST_SHOP"))
+            c.sms.processRawSmsUseCase.ingest(raw("posted", "شراء عبر الانترنت\nبطاقة ائتمانية: 7384\nمبلغ: SAR 12\nلدى: TEST_SHOP"))
             val service = requireNotNull(c.learning.interpretationService)
             assertNotNull(c.storage.financialTransactionRepository.findByRawSmsId("posted"))
             assertFalse(service.mayRefresh("posted"))

@@ -1,5 +1,7 @@
 package com.baraa.masroof.application.patterns
 
+import com.baraa.masroof.application.review.ReviewWorkflowService
+import com.baraa.masroof.application.transaction.ReconciliationIncompleteException
 import com.baraa.masroof.bank.InterpretationDraftMapper
 import com.baraa.masroof.core.money.Money
 import com.baraa.masroof.data.patterns.MessagePatternStore
@@ -31,7 +33,8 @@ class PatternFinancialPreview internal constructor(internal val generation: Long
 /** Explicit approval writes configuration only. Account identity and ownership stay in the existing registry. */
 class PatternApprovalWorkflow(private val store: MessagePatternStore, private val gate: DatabaseAccessGate,
     private val accounts: AccountRegistryRepository, private val ownership: OwnershipConfirmationService,
-    private val cards: CardRegistryRepository) {
+    private val cards: CardRegistryRepository,
+    private val reconcileOwnershipChange: suspend (suspend () -> ReviewWorkflowService.OwnershipChange) -> Unit) {
 
     suspend fun accounts(bankId: String): List<PatternAccountOption> = withContext(Dispatchers.IO) {
         gate.withAccess { ownedAccounts(bankId).map { PatternAccountOption(it.id, it.displayName, it.maskedNumber) } }
@@ -48,10 +51,18 @@ class PatternApprovalWorkflow(private val store: MessagePatternStore, private va
     }
 
     suspend fun confirmAccount(bankId: String, last4: String): PatternAccountOption = withContext(Dispatchers.IO) {
+        val canonical = com.baraa.masroof.application.settings.canonicalLast4(last4)
+        gate.withAccess { require(store.load().banks.any { it.bankId == bankId }) }
+        val reference = AccountReference(Bank(bankId), canonical)
+        try {
+            reconcileOwnershipChange {
+                ownership.confirmAccountOwned(reference)
+                ReviewWorkflowService.OwnershipChange.Account(reference)
+            }
+        } catch (_: ReconciliationIncompleteException) {
+            // The account is his and its messages wait for recovery; neither stops the approval.
+        }
         gate.withAccess {
-            require(store.load().banks.any { it.bankId == bankId })
-            val canonical = com.baraa.masroof.application.settings.canonicalLast4(last4)
-            ownership.confirmAccountOwned(AccountReference(Bank(bankId), canonical))
             val account = ownedAccounts(bankId).single { it.maskedNumber == canonical }
             PatternAccountOption(account.id, account.displayName, account.maskedNumber)
         }
@@ -138,36 +149,7 @@ class PatternApprovalWorkflow(private val store: MessagePatternStore, private va
         }
     }
 
-    /** Re-runs approval with a prior contract's settings on an edited pattern; null when any check fails. */
-    internal suspend fun reapprove(generation: Long, pattern: SavedMessagePattern, prior: PatternFactContract,
-        body: String): MessagePatternConfiguration? {
-        val operation = PatternOperation.entries.firstOrNull { it.name == prior.family.name }
-        if (operation?.name != pattern.label) return null
-        val bankId = pattern.bankId
-        val binding = prior.accountBindings.singleOrNull { it.role != PatternAccountRole.CARD }
-        val cardLink = prior.accountBindings.singleOrNull { it.role == PatternAccountRole.CARD }
-        val (accountId, cardIds) = withContext(Dispatchers.IO) { gate.withAccess {
-            binding?.let { b -> ownedAccounts(bankId).singleOrNull { it.maskedNumber == b.last4 }?.id } to when {
-                cardLink != null -> listOfNotNull(ownedCards(bankId).singleOrNull { it.last4 == cardLink.last4 }?.id)
-                prior.cardBank == null -> listOf(null)
-                else -> ownedCards(bankId).map { it.id }
-            }
-        } }
-        if (binding != null && accountId == null) return null
-        for (cardId in cardIds) {
-            val preview = try {
-                preview(generation, bankId, pattern.id, operation, accountId, body, binding?.field,
-                    prior.contextReferences, prior.currency, cardId)
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { continue }
-            // The edit message must carry the same account key the user approved, or another account's money moves here.
-            if (preview.pattern.factContract?.accountBindings?.singleOrNull { it.role != PatternAccountRole.CARD }?.observedValue != binding?.observedValue) return null
-            return try { save(preview, enable = pattern.enabled) }
-            catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
-        }
-        return null
-    }
-
-    suspend fun save(preview: PatternFinancialPreview, enable: Boolean = true) = withContext(Dispatchers.IO) {
+    suspend fun save(preview: PatternFinancialPreview) = withContext(Dispatchers.IO) {
         gate.withExclusiveAccess {
             val current = store.load()
             check(current.generation == preview.generation && PatternFactInterpreter(current).fingerprint == preview.priorFingerprint) { "Preview expired" }
@@ -183,7 +165,9 @@ class PatternApprovalWorkflow(private val store: MessagePatternStore, private va
             }
             val bank = current.banks.single { it.bankId == preview.pattern.bankId }
             // Approval is the last human gate; an approved pattern that still had to be switched on was a third gate without extra safety.
-            store.saveBank(current.generation, bank.copy(patterns = listOf(preview.pattern.copy(enabled = enable || preview.pattern.enabled))))
+            val next = preview.pattern.copy(enabled = true)
+            bank.requireNoOverlap(next)
+            store.saveBank(current.generation, bank.copy(patterns = listOf(next)))
         }
     }
 
@@ -229,38 +213,19 @@ class PatternApprovalWorkflow(private val store: MessagePatternStore, private va
     private fun walletLink(pattern: SavedMessagePattern, bankId: String, last4: String): PatternFactContract? {
         val family = pattern.factContract?.family ?: MessageFamily.entries.firstOrNull { it.name == pattern.label } ?: return null
         val fields = pattern.parts.filterIsInstance<FieldSlot>().filterNot { it.ignored }.map { it.field }
+        // Card purchases never take the account; a layout shipped as a purchase that names no card is paid by the wallet.
+        val fromWallet = family in WALLET_ACCOUNT_FAMILIES ||
+            family == MessageFamily.PURCHASE && pattern.roleProfile == null && pattern.factContract != null
         // A number that may name one of the user's own accounts needs the user's own reading of it.
-        if (family !in WALLET_ACCOUNT_FAMILIES || "card" in fields || fields.any { it in OWN_ACCOUNT_FIELDS }) return null
+        if (!fromWallet || "card" in fields || fields.any { it in OWN_ACCOUNT_FIELDS }) return null
         val incoming = family == MessageFamily.TRANSFER_IN
-        return PatternFactContract(family, if (incoming) MoneyDirection.INCOMING else MoneyDirection.OUTGOING, version = 2,
+        return PatternFactContract(family, if (incoming) MoneyDirection.INCOMING else MoneyDirection.OUTGOING,
+            currency = pattern.factContract?.currency, version = 2,
             accountBindings = listOf(PatternAccountBinding(if (incoming) PatternAccountRole.DESTINATION else PatternAccountRole.SOURCE,
                 BankId(bankId), last4)),
             // The remaining references (funding source, counterparty bank) name the other party; the linked account is the user's.
             contextReferences = fields.filter { it in PATTERN_REFERENCE_FIELDS }.toSet())
     }
-
-    /** shortcut: one synthetic sample per pattern; a layout differing only in a field's width can be missed. */
-    private fun overlaps(builtIn: SavedMessagePattern, mine: SavedMessagePattern, bankId: String): Boolean {
-        val body = sampleBody(mine)?.takeIf { mine.copy(enabled = true).preview(bankId, mine.sender, it) != null } ?: return false
-        return builtIn.copy(enabled = true).preview(bankId, builtIn.sender, body) != null
-    }
-
-    private fun sampleBody(pattern: SavedMessagePattern): String? = pattern.parts.joinToString("") { part -> when (part) {
-        is StaticText -> part.value
-        is FieldSlot -> when (part.kind) {
-            FieldKind.MONEY -> "100.00 SAR"
-            FieldKind.DECIMAL -> "100.00"
-            FieldKind.DIGITS -> "5".repeat(part.width.takeIf { it > 0 } ?: 4)
-            FieldKind.TEXT -> if (part.field in PATTERN_REFERENCE_FIELDS || part.field.endsWith("_account")) "**5555" else "TEST PERSON"
-            FieldKind.DATE_DMY_SHORT -> "02/10/26 22:01"
-            FieldKind.DATE_DMY_LONG -> "02-10-2026 22:01"
-            FieldKind.DATE_YMD -> "2026-10-02 22:01"
-            FieldKind.TIME_DMY_LONG -> "22:01 02-10-2026"
-            FieldKind.TIME_YMD -> "22:01 2026-10-02"
-            FieldKind.DATE_DMY_ONLY -> "02/10/2026"
-            FieldKind.DATE_YMD_ONLY -> "2026-10-02"
-        }
-    } }.takeIf { pattern.parts.isNotEmpty() }
 
     private companion object {
         val WALLET_BANKS = setOf("BANK_STC", "BANK_BARQ")
@@ -269,3 +234,34 @@ class PatternApprovalWorkflow(private val store: MessagePatternStore, private va
             MessageFamily.BILL_PAYMENT, MessageFamily.FEE, MessageFamily.FINANCING_INSTALLMENT)
     }
 }
+
+/** Two active approved templates that read the same message would stop it; built-in role rules never collide so. */
+internal fun BankMessagePatterns.requireNoOverlap(next: SavedMessagePattern) {
+    fun SavedMessagePattern.canCollide() = enabled && roleProfile == null && factContract != null
+    if (next.canCollide() && currentPatterns.any { it.id != next.id && it.canCollide() &&
+            (overlaps(it, next, bankId) || overlaps(next, it, bankId)) })
+        throw PatternApprovalException(PatternApprovalProblem.PATTERN_CONFLICT)
+}
+
+/** shortcut: one synthetic sample per pattern; a layout differing only in a field's width can be missed. */
+private fun overlaps(builtIn: SavedMessagePattern, mine: SavedMessagePattern, bankId: String): Boolean {
+    val body = sampleBody(mine)?.takeIf { mine.copy(enabled = true).preview(bankId, mine.sender, it) != null } ?: return false
+    return builtIn.copy(enabled = true).preview(bankId, builtIn.sender, body) != null
+}
+
+private fun sampleBody(pattern: SavedMessagePattern): String? = pattern.parts.joinToString("") { part -> when (part) {
+    is StaticText -> part.value
+    is FieldSlot -> when (part.kind) {
+        FieldKind.MONEY -> "100.00 SAR"
+        FieldKind.DECIMAL -> "100.00"
+        FieldKind.DIGITS -> "5".repeat(part.width.takeIf { it > 0 } ?: 4)
+        FieldKind.TEXT -> if (part.field in PATTERN_REFERENCE_FIELDS || part.field.endsWith("_account")) "**5555" else "TEST PERSON"
+        FieldKind.DATE_DMY_SHORT -> "02/10/26 22:16"
+        FieldKind.DATE_DMY_LONG -> "02-10-2026 22:16"
+        FieldKind.DATE_YMD -> "2026-10-02 22:16"
+        FieldKind.TIME_DMY_LONG -> "22:16 02-10-2026"
+        FieldKind.TIME_YMD -> "22:16 2026-10-02"
+        FieldKind.DATE_DMY_ONLY -> "02/10/2026"
+        FieldKind.DATE_YMD_ONLY -> "2026-10-02"
+    }
+} }.takeIf { pattern.parts.isNotEmpty() }

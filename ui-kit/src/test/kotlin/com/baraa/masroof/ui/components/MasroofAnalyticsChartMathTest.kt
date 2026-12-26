@@ -6,7 +6,7 @@ import org.junit.Test
 
 class MasroofAnalyticsChartMathTest {
     @Test fun signedBarsPreserveDirectionAndClampWithoutOverflow() {
-        assertEquals(-1f, MasroofAnalyticsChartMath.signedFraction(BigDecimal("-2224.60"), BigDecimal("2000")), 0f)
+        assertEquals(-1f, MasroofAnalyticsChartMath.signedFraction(BigDecimal("-2318.40"), BigDecimal("2000")), 0f)
         assertEquals(0.5f, MasroofAnalyticsChartMath.signedFraction(BigDecimal("100"), BigDecimal("200")), 0f)
         assertEquals(0f, MasroofAnalyticsChartMath.signedFraction(BigDecimal.TEN, BigDecimal.ZERO), 0f)
         assertEquals(-1f, MasroofAnalyticsChartMath.signedFraction(BigDecimal.valueOf(Long.MIN_VALUE), BigDecimal.ONE), 0f)

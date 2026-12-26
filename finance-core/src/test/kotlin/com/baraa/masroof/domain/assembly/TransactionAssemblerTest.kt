@@ -34,11 +34,11 @@ class TransactionAssemblerTest {
     fun singleEventConstructionPreservesExplicitResolutionAndEvidence() {
         val evidence = event(
             family = MessageFamily.UNKNOWN,
-            amount = money("51.99"),
-            source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-            card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+            amount = money("46.85"),
+            source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+            card = CardReference(Bank.BANK_ALJAZIRA, "7384"),
         ).copy(merchant = "Shop", counterparty = "Party", parseStatus = ParseStatus.REVIEW_REQUIRED)
-        val cardId = FinancialContainerIdFactory.cardId(Bank.BANK_ALJAZIRA, "7271")
+        val cardId = FinancialContainerIdFactory.cardId(Bank.BANK_ALJAZIRA, "7384")
         val transaction = FinancialTransaction.fromSingleEvent(
             event = evidence,
             type = FinancialTransactionType.EXPENSE,
@@ -87,8 +87,8 @@ class TransactionAssemblerTest {
         val outcome = TransactionAssembler.assembleSingle(
             event = event(
                 family = MessageFamily.PURCHASE,
-                amount = money("51.99"),
-                card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+                amount = money("46.85"),
+                card = CardReference(Bank.BANK_ALJAZIRA, "7384"),
                 channel = PurchaseChannel.ONLINE,
             ),
             receivedAt = receivedAt,
@@ -99,7 +99,7 @@ class TransactionAssemblerTest {
 
         assertEquals(FinancialTransactionType.EXPENSE, outcome.transaction.type)
         assertEquals(
-            FinancialContainerIdFactory.cardId(Bank.BANK_ALJAZIRA, "7271"),
+            FinancialContainerIdFactory.cardId(Bank.BANK_ALJAZIRA, "7384"),
             outcome.transaction.sourceContainerId,
         )
         assertNull(outcome.transaction.destinationContainerId)
@@ -111,7 +111,7 @@ class TransactionAssemblerTest {
             event = event(
                 family = MessageFamily.PURCHASE,
                 amount = money("120.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
                 card = CardReference(Bank.BANK_ALJAZIRA, "2210"),
                 channel = PurchaseChannel.POS,
             ),
@@ -123,7 +123,7 @@ class TransactionAssemblerTest {
 
         assertEquals(FinancialTransactionType.EXPENSE, outcome.transaction.type)
         assertEquals(
-            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
+            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
             outcome.transaction.sourceContainerId,
         )
         assertNull(outcome.transaction.destinationContainerId)
@@ -135,8 +135,8 @@ class TransactionAssemblerTest {
             event = event(
                 family = MessageFamily.CARD_PAYMENT,
                 amount = money("200.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                card = CardReference(Bank.BANK_ALJAZIRA, "7384"),
             ),
             receivedAt = receivedAt,
             sourceOwnership = OwnershipStatus.OWNED,
@@ -146,11 +146,11 @@ class TransactionAssemblerTest {
 
         assertEquals(FinancialTransactionType.CREDIT_CARD_PAYMENT, outcome.transaction.type)
         assertEquals(
-            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
+            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
             outcome.transaction.sourceContainerId,
         )
         assertEquals(
-            FinancialContainerIdFactory.cardId(Bank.BANK_ALJAZIRA, "7271"),
+            FinancialContainerIdFactory.cardId(Bank.BANK_ALJAZIRA, "7384"),
             outcome.transaction.destinationContainerId,
         )
     }
@@ -161,7 +161,7 @@ class TransactionAssemblerTest {
             event = event(
                 family = MessageFamily.REFUND,
                 amount = money("10.00"),
-                destination = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+                destination = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
             ),
             receivedAt = receivedAt,
             sourceOwnership = OwnershipStatus.UNKNOWN,
@@ -172,7 +172,7 @@ class TransactionAssemblerTest {
         assertEquals(FinancialTransactionType.REFUND, outcome.transaction.type)
         assertNull(outcome.transaction.sourceContainerId)
         assertEquals(
-            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
+            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
             outcome.transaction.destinationContainerId,
         )
     }
@@ -183,7 +183,7 @@ class TransactionAssemblerTest {
             event = event(
                 family = MessageFamily.REFUND,
                 amount = money("10.00"),
-                card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+                card = CardReference(Bank.BANK_ALJAZIRA, "7384"),
             ),
             receivedAt = receivedAt,
             sourceOwnership = OwnershipStatus.UNKNOWN,
@@ -194,7 +194,7 @@ class TransactionAssemblerTest {
         assertEquals(FinancialTransactionType.REFUND, outcome.transaction.type)
         assertNull(outcome.transaction.sourceContainerId)
         assertEquals(
-            FinancialContainerIdFactory.cardId(Bank.BANK_ALJAZIRA, "7271"),
+            FinancialContainerIdFactory.cardId(Bank.BANK_ALJAZIRA, "7384"),
             outcome.transaction.destinationContainerId,
         )
     }
@@ -205,8 +205,8 @@ class TransactionAssemblerTest {
             event = event(
                 family = MessageFamily.REFUND,
                 amount = money("10.00"),
-                destination = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+                destination = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                card = CardReference(Bank.BANK_ALJAZIRA, "7384"),
             ),
             receivedAt = receivedAt,
             sourceOwnership = OwnershipStatus.UNKNOWN,
@@ -216,7 +216,7 @@ class TransactionAssemblerTest {
 
         assertNull(withAccount.transaction.sourceContainerId)
         assertEquals(
-            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
+            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
             withAccount.transaction.destinationContainerId,
         )
         assertTrue(withAccount.transaction.type == FinancialTransactionType.REFUND)
@@ -247,7 +247,7 @@ class TransactionAssemblerTest {
             val endpoints = listOf(
                 null to "missing_$side",
                 AccountReference(Bank.BANK_ALJAZIRA, " ") to "${side}_not_durable",
-                AccountReference(Bank.UNKNOWN, "3001") to "${side}_not_durable",
+                AccountReference(Bank.UNKNOWN, "3401") to "${side}_not_durable",
             )
             for ((reference, reason) in endpoints) {
                 val outcome = TransactionAssembler.assembleUnmatchedOwnedTransfer(
@@ -273,8 +273,8 @@ class TransactionAssemblerTest {
             event = event(
                 family = MessageFamily.TRANSFER_OUT,
                 amount = money("2000.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                destination = AccountReference(Bank.BANK_ALJAZIRA, "3002"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                destination = AccountReference(Bank.BANK_ALJAZIRA, "3402"),
                 bankNetworkType = BankNetworkType.INTRA_BANK,
             ),
             receivedAt = receivedAt,
@@ -293,8 +293,8 @@ class TransactionAssemblerTest {
                 rawSmsId = "sms-out",
                 family = MessageFamily.TRANSFER_OUT,
                 amount = money("2000.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                destination = AccountReference(Bank.BANK_ALJAZIRA, "3002"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                destination = AccountReference(Bank.BANK_ALJAZIRA, "3402"),
                 bankNetworkType = BankNetworkType.INTRA_BANK,
             ),
             sourceOwnership = OwnershipStatus.OWNED,
@@ -306,8 +306,8 @@ class TransactionAssemblerTest {
                 rawSmsId = "sms-in",
                 family = MessageFamily.TRANSFER_IN,
                 amount = money("2000.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                destination = AccountReference(Bank.BANK_ALJAZIRA, "3002"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                destination = AccountReference(Bank.BANK_ALJAZIRA, "3402"),
                 bankNetworkType = BankNetworkType.INTRA_BANK,
             ),
             sourceOwnership = OwnershipStatus.OWNED,
@@ -330,13 +330,13 @@ class TransactionAssemblerTest {
         val riyadh = java.time.ZoneId.of("Asia/Riyadh")
         val snb = Bank("BANK_SNB")
         val out = transferCandidate(
-            event(MessageFamily.TRANSFER_OUT, money("100.00"), source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+            event(MessageFamily.TRANSFER_OUT, money("100.00"), source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
                 destination = AccountReference(snb, "4001"), bankNetworkType = BankNetworkType.INTER_BANK)
                 .copy(occurredAt = null, counterparty = "FIRST PERS**"),
             OwnershipStatus.OWNED, OwnershipStatus.OWNED,
         ).copy(occurredAtLocal = local.plusMinutes(5))
         val incoming = transferCandidate(
-            event(MessageFamily.TRANSFER_IN, money("100.00"), source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+            event(MessageFamily.TRANSFER_IN, money("100.00"), source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
                 destination = AccountReference(snb, "4001"), id = "pe-2", rawSmsId = "sms-2",
                 bankNetworkType = BankNetworkType.INTER_BANK).copy(occurredAt = null, bank = snb, counterparty = "FIRST PERSON"),
             OwnershipStatus.OWNED, OwnershipStatus.OWNED,
@@ -360,12 +360,12 @@ class TransactionAssemblerTest {
         val inReceived = java.time.LocalDateTime.parse("2026-08-27T00:04:00").atZone(riyadh).toInstant()
         val snb = Bank("BANK_SNB")
         val out = transferCandidate(
-            event(MessageFamily.TRANSFER_OUT, money("100.00"), source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+            event(MessageFamily.TRANSFER_OUT, money("100.00"), source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
                 destination = AccountReference(snb, "4001"), bankNetworkType = BankNetworkType.INTER_BANK).copy(occurredAt = null),
             OwnershipStatus.OWNED, OwnershipStatus.OWNED,
         ).copy(occurredAtLocal = outLocal)
         val incoming = transferCandidate(
-            event(MessageFamily.TRANSFER_IN, money("100.00"), source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+            event(MessageFamily.TRANSFER_IN, money("100.00"), source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
                 destination = AccountReference(snb, "4001"), id = "pe-2", rawSmsId = "sms-2",
                 bankNetworkType = BankNetworkType.INTER_BANK).copy(occurredAt = inReceived, bank = snb),
             OwnershipStatus.OWNED, OwnershipStatus.OWNED,
@@ -387,8 +387,8 @@ class TransactionAssemblerTest {
                 event = event(
                     family = MessageFamily.TRANSFER_OUT,
                     amount = money("2000.00"),
-                    source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                    destination = AccountReference(Bank.BANK_ALJAZIRA, "3002"),
+                    source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                    destination = AccountReference(Bank.BANK_ALJAZIRA, "3402"),
                     bankNetworkType = BankNetworkType.INTRA_BANK,
                     status = ParseStatus.REVIEW_REQUIRED,
                 ),
@@ -410,8 +410,8 @@ class TransactionAssemblerTest {
                 event = event(
                     family = MessageFamily.TRANSFER_OUT,
                     amount = money("2000.00"),
-                    source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                    destination = AccountReference(Bank.BANK_ALJAZIRA, "3002"),
+                    source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                    destination = AccountReference(Bank.BANK_ALJAZIRA, "3402"),
                     bankNetworkType = BankNetworkType.INTRA_BANK,
                 ),
                 sourceOwnership = OwnershipStatus.OWNED,
@@ -421,11 +421,11 @@ class TransactionAssemblerTest {
 
         assertEquals(FinancialTransactionType.SELF_TRANSFER, outcome.transaction.type)
         assertEquals(
-            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
+            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
             outcome.transaction.sourceContainerId,
         )
         assertEquals(
-            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3002"),
+            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3402"),
             outcome.transaction.destinationContainerId,
         )
     }
@@ -437,8 +437,8 @@ class TransactionAssemblerTest {
                 event = event(
                     family = MessageFamily.TRANSFER_OUT,
                     amount = money("500.00"),
-                    source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                    destination = AccountReference(Bank.UNKNOWN, "0593"),
+                    source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                    destination = AccountReference(Bank.UNKNOWN, "0684"),
                 ),
                 sourceOwnership = OwnershipStatus.OWNED,
                 destinationOwnership = OwnershipStatus.UNKNOWN,
@@ -447,7 +447,7 @@ class TransactionAssemblerTest {
 
         assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, outcome.transaction.type)
         assertEquals(
-            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
+            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
             outcome.transaction.sourceContainerId,
         )
         assertNull(outcome.transaction.destinationContainerId)
@@ -462,7 +462,7 @@ class TransactionAssemblerTest {
                     family = MessageFamily.TRANSFER_IN,
                     amount = money("200.00"),
                     source = AccountReference(Bank.UNKNOWN, "9999"),
-                    destination = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+                    destination = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
                 ),
                 sourceOwnership = OwnershipStatus.UNKNOWN,
                 destinationOwnership = OwnershipStatus.OWNED,
@@ -471,7 +471,7 @@ class TransactionAssemblerTest {
 
         assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_IN, outcome.transaction.type)
         assertEquals(
-            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
+            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
             outcome.transaction.destinationContainerId,
         )
         assertNull(outcome.transaction.sourceContainerId)
@@ -485,8 +485,8 @@ class TransactionAssemblerTest {
                 event = event(
                     family = MessageFamily.TRANSFER_OUT,
                     amount = money("500.00"),
-                    source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                    destination = AccountReference(Bank.UNKNOWN, "0593"),
+                    source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                    destination = AccountReference(Bank.UNKNOWN, "0684"),
                 ),
                 sourceOwnership = OwnershipStatus.UNKNOWN,
                 destinationOwnership = OwnershipStatus.UNKNOWN,
@@ -501,7 +501,7 @@ class TransactionAssemblerTest {
             event = event(
                 family = MessageFamily.FEE,
                 amount = money("1.00"),
-                source = AccountReference(Bank.UNKNOWN, "6810"),
+                source = AccountReference(Bank.UNKNOWN, "6724"),
             ),
             receivedAt = receivedAt,
             sourceOwnership = OwnershipStatus.UNKNOWN,
@@ -524,8 +524,8 @@ class TransactionAssemblerTest {
         val outcome = TransactionAssembler.assembleSingle(
             event = event(
                 family = MessageFamily.PURCHASE,
-                amount = money("51.99"),
-                card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+                amount = money("46.85"),
+                card = CardReference(Bank.BANK_ALJAZIRA, "7384"),
                 status = ParseStatus.REVIEW_REQUIRED,
             ),
             receivedAt = receivedAt,
@@ -552,7 +552,7 @@ class TransactionAssemblerTest {
                 event = event(
                     family = MessageFamily.FEE,
                     amount = if (status == ParseStatus.REVIEW_REQUIRED) null else money("1.00"),
-                    source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+                    source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
                     status = status,
                 ),
                 receivedAt = receivedAt,
@@ -570,8 +570,8 @@ class TransactionAssemblerTest {
             event = event(
                 family = MessageFamily.TRANSFER_OUT,
                 amount = money("500.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                destination = AccountReference(Bank.UNKNOWN, "6810"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                destination = AccountReference(Bank.UNKNOWN, "6724"),
                 status = ParseStatus.REVIEW_REQUIRED,
             ),
             receivedAt = receivedAt,
@@ -587,8 +587,8 @@ class TransactionAssemblerTest {
         val outcome = TransactionAssembler.assembleSingle(
             event = event(
                 family = MessageFamily.PURCHASE,
-                amount = money("51.99"),
-                card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+                amount = money("46.85"),
+                card = CardReference(Bank.BANK_ALJAZIRA, "7384"),
                 status = ParseStatus.NON_FINANCIAL,
             ),
             receivedAt = receivedAt,
@@ -604,8 +604,8 @@ class TransactionAssemblerTest {
         val outcome = TransactionAssembler.assembleSingle(
             event = event(
                 family = MessageFamily.PURCHASE,
-                amount = money("51.99"),
-                card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+                amount = money("46.85"),
+                card = CardReference(Bank.BANK_ALJAZIRA, "7384"),
                 status = ParseStatus.REVIEW_REQUIRED,
             ),
             receivedAt = receivedAt,

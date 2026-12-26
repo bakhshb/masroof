@@ -32,18 +32,18 @@ class DashboardTransactionFactsTest {
 
     @Test
     fun cardContainer_winsOverParsedCardRef() {
-        val tx = tx(source = FinancialContainerIdFactory.cardId(bank, "7271"))
+        val tx = tx(source = FinancialContainerIdFactory.cardId(bank, "7384"))
 
         val facts = single(tx, cardInvolvement = mapOf(tx.id to setOf("${bank.id}:2210")))
 
-        assertEquals("7271", facts.primaryCardLast4)
+        assertEquals("7384", facts.primaryCardLast4)
     }
 
     @Test
     fun withoutCardContainer_usesSmallestParsedCardKey() {
-        val tx = tx(source = FinancialContainerIdFactory.accountId(bank, "3001"))
+        val tx = tx(source = FinancialContainerIdFactory.accountId(bank, "3401"))
 
-        val facts = single(tx, cardInvolvement = mapOf(tx.id to setOf("${bank.id}:8219", "${bank.id}:2210")))
+        val facts = single(tx, cardInvolvement = mapOf(tx.id to setOf("${bank.id}:8405", "${bank.id}:2210")))
 
         assertEquals("2210", facts.primaryCardLast4)
         assertNull(single(tx).primaryCardLast4)

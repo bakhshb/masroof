@@ -32,36 +32,36 @@ class DeviceReportedMessagesTest {
             assertNotNull(success.details.occurredAtLocal)
         }
         val transfer=parse(body("device_instant_transfer"))
-        assertEquals("3001",transfer.facts.sourceAccount!!.maskedNumber)
-        assertEquals("9466",transfer.facts.destinationAccount!!.maskedNumber)
+        assertEquals("3401",transfer.facts.sourceAccount!!.maskedNumber)
+        assertEquals("9358",transfer.facts.destinationAccount!!.maskedNumber)
         assertNull(transfer.facts.destinationAccount!!.bank) // Never infer local ownership for an unnamed external bank.
         assertEquals(BankNetwork.INTER_BANK,transfer.facts.bankNetwork)
-        assertEquals(LocalDateTime.of(2026,10,5,20,4),transfer.facts.occurredAtLocal)
+        assertEquals(LocalDateTime.of(2026,10,5,20,19),transfer.facts.occurredAtLocal)
         assertNull(transfer.facts.occurredAt)
         assertEquals(CardChannel.DEBIT,parse(body("device_google_pay")).facts.cardChannel)
         val bill=parse(body("device_water_bill"))
-        assertEquals("3001",bill.facts.sourceAccount!!.maskedNumber)
+        assertEquals("3401",bill.facts.sourceAccount!!.maskedNumber)
         assertEquals("138",bill.facts.billerCode)
         assertEquals("شركة المياه الوطنية",bill.facts.biller)
-        assertEquals("8714347961",bill.facts.transactionReference)
+        assertEquals("9025618374",bill.facts.transactionReference)
     }
 
     @Test fun separateCurrencyNeverInventsCurrencyOrAcceptsConflictsInvalidPrecisionOrBalanceAsPrincipal() {
         val original=body("device_instant_transfer")
         val unsafe=listOf(original.replace("العملة: SAR",""),original.replace("العملة: SAR","العملة: JPY"),
-            original+"\nالعملة: USD",original.replace("100.00","100.001"),original.replace("100.00","-100.00"),
-            original.replace("100.00","0.00"),original.replace("100.00","100.00 USD"),
-            original.replace("مبلغ العملية: 100.00","الرصيد المتاح: 100.00"))
+            original+"\nالعملة: USD",original.replace("110.00","110.001"),original.replace("110.00","-110.00"),
+            original.replace("110.00","0.00"),original.replace("110.00","110.00 USD"),
+            original.replace("مبلغ العملية: 110.00","الرصيد المتاح: 110.00"))
         unsafe.forEach {assertNotEquals(it,ParseStatus.SUCCESS,parse(it).status)}
     }
 
     @Test fun dateAndTimeOrdersHaveEqualMeaningAndInvalidOrUnboundTimeCannotFallBackToReceipt() {
         val original=body("device_instant_transfer")
         val expected=parse(original).facts.occurredAtLocal
-        assertEquals(expected,parse(original.replace("05-10-2026 20:04","20:04 05-10-2026")).facts.occurredAtLocal)
+        assertEquals(expected,parse(original.replace("05-10-2026 20:19","20:19 05-10-2026")).facts.occurredAtLocal)
         assertEquals(expected,parse(original.replace("05-10-2026","05/10/2026")).facts.occurredAtLocal)
-        for(body in listOf(original.replace("05-10-2026","31-02-2026"),original.replace("20:04","25:04"),
-            original.replace("التاريخ:","انتهاء الصلاحية:"),original+"\nفي: 06-10-2026 20:04")) {
+        for(body in listOf(original.replace("05-10-2026","31-02-2026"),original.replace("20:19","25:19"),
+            original.replace("التاريخ:","انتهاء الصلاحية:"),original+"\nفي: 06-10-2026 20:19")) {
             val result=parse(body)
             assertEquals(body,ParseStatus.REVIEW_REQUIRED,result.status)
             assertNull(result.facts.occurredAt)
@@ -71,7 +71,7 @@ class DeviceReportedMessagesTest {
     @Test fun titlesAndRoleCollisionsStillRequireReview() {
         for(body in listOf(body("device_google_pay")+"\nبطاقة مدى رقم: 9999",
             body("device_instant_transfer").replace("حوالة فورية صادرة","حوالة فورية صادرة وحوالة واردة"),
-            body("device_water_bill")+"\nمن: 5001"))
+            body("device_water_bill")+"\nمن: 5107"))
             assertNotEquals(body,ParseStatus.SUCCESS,parse(body).status)
     }
 }

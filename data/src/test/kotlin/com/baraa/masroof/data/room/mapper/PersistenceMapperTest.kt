@@ -29,7 +29,7 @@ class PersistenceMapperTest {
             id = "sms-1",
             sender = "AlJazira",
             body = "  keep\nexact  body  ",
-            receivedAt = Instant.parse("2026-08-03T14:32:00Z"),
+            receivedAt = Instant.parse("2026-08-03T14:47:00Z"),
             deviceMessageId = "dev-42",
             bodyHash = "hash-abc",
         )
@@ -52,7 +52,7 @@ class PersistenceMapperTest {
 
     @Test
     fun money_roundTripsWithoutDoubleLoss() {
-        listOf("51.99", "13258.00", "4445.67", "0.01", "99999999.99", "100.00").forEach { decimal ->
+        listOf("46.85", "12846.00", "4218.93", "0.01", "99999999.99", "100.00").forEach { decimal ->
             val money = Money.of(decimal, Currency.SAR)
             val (d, c) = MoneyPersistence.toColumns(money)
             assertEquals(money, MoneyPersistence.fromColumns(d, c))
@@ -67,11 +67,11 @@ class PersistenceMapperTest {
             bank = Bank.BANK_ALJAZIRA,
             messageFamily = MessageFamily.PURCHASE,
             direction = MoneyDirection.OUTGOING,
-            amount = Money.of("51.99", Currency.SAR),
+            amount = Money.of("46.85", Currency.SAR),
             purchaseChannel = PurchaseChannel.ONLINE,
-            sourceAccountRef = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-            destinationAccountRef = AccountReference(Bank.UNKNOWN, "0593"),
-            cardRef = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+            sourceAccountRef = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+            destinationAccountRef = AccountReference(Bank.UNKNOWN, "0684"),
+            cardRef = CardReference(Bank.BANK_ALJAZIRA, "7384"),
             merchant = "Keeta",
             counterparty = null,
             occurredAt = null,
@@ -81,23 +81,23 @@ class PersistenceMapperTest {
         )
         val details = ParsedEventDetails(
             transactionReference = "TEST_REFERENCE_1",
-            availableBalance = Money.of("17230.03", Currency.SAR),
-            outstandingBalance = Money.of("802.62", Currency.SAR),
+            availableBalance = Money.of("16482.57", Currency.SAR),
+            outstandingBalance = Money.of("764.38", Currency.SAR),
             biller = "TEST_BILLER",
             billerCode = "B1",
-            occurredAtLocal = LocalDateTime.parse("2026-08-03T14:32:00"),
+            occurredAtLocal = LocalDateTime.parse("2026-08-03T14:47:00"),
         )
         val entity = ParsedEventMapper.toEntity(event, details)
         val record = ParsedEventMapper.toRecord(entity)
         assertEquals(event, record.event)
         assertEquals(details, record.details)
         assertNull(record.event.occurredAt)
-        assertEquals(LocalDateTime.parse("2026-08-03T14:32:00"), record.details.occurredAtLocal)
+        assertEquals(LocalDateTime.parse("2026-08-03T14:47:00"), record.details.occurredAtLocal)
         assertEquals("Keeta", record.event.merchant)
         assertEquals("TEST_BILLER", record.details.biller)
-        assertEquals(Money.of("51.99", Currency.SAR), record.event.amount)
-        assertEquals(Money.of("17230.03", Currency.SAR), record.details.availableBalance)
-        assertEquals(Money.of("802.62", Currency.SAR), record.details.outstandingBalance)
+        assertEquals(Money.of("46.85", Currency.SAR), record.event.amount)
+        assertEquals(Money.of("16482.57", Currency.SAR), record.details.availableBalance)
+        assertEquals(Money.of("764.38", Currency.SAR), record.details.outstandingBalance)
     }
 
     @Test
@@ -112,34 +112,34 @@ class PersistenceMapperTest {
     @Test
     fun accountReference_preservesBankScope() {
         val event = minimalEvent().copy(
-            sourceAccountRef = AccountReference(Bank.BANK_ALJAZIRA, "3002"),
-            destinationAccountRef = AccountReference(Bank.UNKNOWN, "0593"),
+            sourceAccountRef = AccountReference(Bank.BANK_ALJAZIRA, "3402"),
+            destinationAccountRef = AccountReference(Bank.UNKNOWN, "0684"),
         )
         val back = ParsedEventMapper.toDomainEvent(ParsedEventMapper.toEntity(event, ParsedEventDetails()))
         assertEquals(Bank.BANK_ALJAZIRA, back.sourceAccountRef?.bank)
-        assertEquals("3002", back.sourceAccountRef?.maskedNumber)
+        assertEquals("3402", back.sourceAccountRef?.maskedNumber)
         assertEquals(Bank.UNKNOWN, back.destinationAccountRef?.bank)
-        assertEquals("0593", back.destinationAccountRef?.maskedNumber)
+        assertEquals("0684", back.destinationAccountRef?.maskedNumber)
     }
 
     @Test
     fun occurredAtInstant_roundTripsIndependentlyOfLocal() {
-        val instant = Instant.parse("2026-08-03T14:32:00Z")
+        val instant = Instant.parse("2026-08-03T14:47:00Z")
         val event = minimalEvent().copy(occurredAt = instant)
-        val details = ParsedEventDetails(occurredAtLocal = LocalDateTime.parse("2026-08-03T14:32:00"))
+        val details = ParsedEventDetails(occurredAtLocal = LocalDateTime.parse("2026-08-03T14:47:00"))
         val record = ParsedEventMapper.toRecord(ParsedEventMapper.toEntity(event, details))
         assertEquals(instant, record.event.occurredAt)
-        assertEquals(LocalDateTime.parse("2026-08-03T14:32:00"), record.details.occurredAtLocal)
+        assertEquals(LocalDateTime.parse("2026-08-03T14:47:00"), record.details.occurredAtLocal)
     }
 
     @Test
     fun localDateTime_doesNotBecomeZuluInstant() {
-        val details = ParsedEventDetails(occurredAtLocal = LocalDateTime.parse("2026-08-03T14:32:00"))
+        val details = ParsedEventDetails(occurredAtLocal = LocalDateTime.parse("2026-08-03T14:47:00"))
         val entity = ParsedEventMapper.toEntity(minimalEvent(), details)
         assertNull(entity.occurredAtEpochMillis)
         assertNull(ParsedEventMapper.toDomainEvent(entity).occurredAt)
         assertEquals(
-            LocalDateTime.parse("2026-08-03T14:32:00"),
+            LocalDateTime.parse("2026-08-03T14:47:00"),
             ParsedEventMapper.toDetails(entity).occurredAtLocal,
         )
     }
@@ -147,9 +147,9 @@ class PersistenceMapperTest {
     @Test
     fun localDateTime_preservesFractionalSecondsAndShortForms() {
         listOf(
-            "2026-08-03T14:32",
-            "2026-08-03T14:32:00",
-            "2026-08-03T14:32:00.123456789",
+            "2026-08-03T14:47",
+            "2026-08-03T14:47:00",
+            "2026-08-03T14:47:00.123456789",
         ).forEach { text ->
             val original = LocalDateTime.parse(text)
             val entity = ParsedEventMapper.toEntity(

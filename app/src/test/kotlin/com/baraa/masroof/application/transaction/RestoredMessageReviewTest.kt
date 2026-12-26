@@ -47,7 +47,7 @@ import java.time.Instant
 @Config(sdk = [28])
 class RestoredMessageReviewTest : ReconciliationTestFixture() {
     private val clock = InstantClock { Instant.parse("2026-08-05T10:00:00Z") }
-    private val mine = AccountReference(Bank.BANK_ALJAZIRA, "3001")
+    private val mine = AccountReference(Bank.BANK_ALJAZIRA, "3401")
     private val reviews by lazy { RoomReviewRepository(db.reviewItemDao()) }
     private val retries by lazy { RoomProcessingRetryRepository(db.processingRetryDao()) }
 

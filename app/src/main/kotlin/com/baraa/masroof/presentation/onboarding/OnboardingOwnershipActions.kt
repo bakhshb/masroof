@@ -19,7 +19,7 @@ internal class OnboardingOwnershipActions(
     private val onboardingPrefs: OnboardingPreferencesRepository,
     private val onboardingOwnershipWorkflow: OnboardingOwnershipWorkflow,
     private val refreshReviewQueue: suspend () -> Unit,
-    private val reconcileOwnershipChange: suspend (ReviewWorkflowService.OwnershipChange) -> Unit,
+    private val reconcileOwnershipChange: suspend (suspend () -> ReviewWorkflowService.OwnershipChange) -> Unit,
     private val isBusy: () -> Boolean,
     private val appLogService: com.baraa.masroof.application.logging.AppLogService?,
 ) {
@@ -53,7 +53,7 @@ internal class OnboardingOwnershipActions(
             reloadAfterOwnershipFailure()
             uiState.update { it.copy(error = OnboardingError.OWNERSHIP_UPDATE_FAILED) }
         }, onFinally = { uiState.update { it.copy(updatingOwnership = false) } }) {
-            reconcileOwnershipChange(change())
+            reconcileOwnershipChange(change)
             loadCandidatesAndCounts()
         }
     }

@@ -23,7 +23,7 @@ class MessagePatternRoutingTest {
     private val body = "Pay qattah\nAmount: 10SAR\nTo: TEST\nAt: 15/10/26 12:30"
     private fun definition(sender: String = "STC Bank"): BankMessagePatterns {
         val fields = listOf("amount" to "10SAR", "counterparty" to "TEST", "occurred_at" to "15/10/26 12:30")
-        val pattern = SavedMessagePattern.fromChoices("qattah", "BANK_STC", sender, "TRANSFER_OUT", body,
+        val pattern = taughtPattern("qattah", "BANK_STC", sender, "TRANSFER_OUT", body,
             fields.map { (role, value) -> FieldChoice(role, body.indexOf(value), body.indexOf(value) + value.length) })
         return BankMessagePatterns("BANK_STC", listOf(sender), patterns = listOf(pattern))
     }
@@ -65,7 +65,7 @@ class MessagePatternRoutingTest {
         val ruleMessage = text(rows.first { text(it, "bankId") == "BANK_BARQ" && text(it, "status") == "SUCCESS" }, "body")
         val newWording = "Barq split bill\nAmount: 10SAR\nTo: TEST"
         val fields = listOf("amount" to "10SAR", "counterparty" to "TEST")
-        val taught = SavedMessagePattern.fromChoices("barq-split", "BANK_BARQ", sender, "TRANSFER_OUT", newWording,
+        val taught = taughtPattern("barq-split", "BANK_BARQ", sender, "TRANSFER_OUT", newWording,
             fields.map { (role, value) -> FieldChoice(role, newWording.indexOf(value), newWording.indexOf(value) + value.length) })
             .copy(enabled = true, factContract = PatternFactContract(MessageFamily.TRANSFER_OUT, MoneyDirection.OUTGOING))
         val bank = bundled.copy(patterns = bundled.patterns + taught)

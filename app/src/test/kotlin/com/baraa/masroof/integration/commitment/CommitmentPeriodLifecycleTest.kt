@@ -26,9 +26,9 @@ class CommitmentPeriodLifecycleTest {
         val context = uniqueStorageContext("commitment-lifecycle")
         var c = AppContainer(context)
         try {
-            c.review.onboardingOwnershipWorkflow.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7271"))
+            c.review.onboardingOwnershipWorkflow.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7384"))
             suspend fun ingest(id: String, day: String, amount: String) {
-                val body = "شراء عبر الانترنت\nبطاقة ائتمانية: 7271\nمبلغ: SAR $amount\nلدى: SYNTHETIC_PROVIDER\nفي: $day 12:00"
+                val body = "شراء عبر الانترنت\nبطاقة ائتمانية: 7384\nمبلغ: SAR $amount\nلدى: SYNTHETIC_PROVIDER\nفي: $day 12:00"
                 c.sms.processRawSmsUseCase.ingest(RawSms(id, "AlJazira", body, Instant.parse("${day}T09:01:00Z"), id, SmsBodyHasher.sha256Hex(body)))
             }
             ingest("commitment-old", "2026-07-28", "100")

@@ -67,8 +67,8 @@ class OwnershipDiscoveryServiceTest {
 
     @Test
     fun transferOut_discoversSourceOnly() = runBlocking {
-        val source = AccountReference(Bank.BANK_ALJAZIRA, "3001")
-        val dest = AccountReference(Bank.UNKNOWN, "0593")
+        val source = AccountReference(Bank.BANK_ALJAZIRA, "3401")
+        val dest = AccountReference(Bank.UNKNOWN, "0684")
         discovery.observe(
             event(
                 family = MessageFamily.TRANSFER_OUT,
@@ -86,7 +86,7 @@ class OwnershipDiscoveryServiceTest {
     @Test
     fun transferIn_discoversDestinationOnly() = runBlocking {
         val source = AccountReference(Bank.BANK_ALJAZIRA, "8888")
-        val dest = AccountReference(Bank.BANK_ALJAZIRA, "3003")
+        val dest = AccountReference(Bank.BANK_ALJAZIRA, "3403")
         discovery.observe(
             event(
                 family = MessageFamily.TRANSFER_IN,
@@ -103,7 +103,7 @@ class OwnershipDiscoveryServiceTest {
     @Test
     fun intraBankIncomingWifeScenario_onlyDestinationCandidate() = runBlocking {
         val wife = AccountReference(Bank.BANK_ALJAZIRA, "wife1")
-        val user = AccountReference(Bank.BANK_ALJAZIRA, "3001")
+        val user = AccountReference(Bank.BANK_ALJAZIRA, "3401")
         discovery.observe(
             event(
                 family = MessageFamily.TRANSFER_IN,
@@ -120,8 +120,8 @@ class OwnershipDiscoveryServiceTest {
 
     @Test
     fun purchase_discoversCardAndLocalAccount() = runBlocking {
-        val account = AccountReference(Bank.BANK_ALJAZIRA, "3001")
-        val card = CardReference(Bank.BANK_ALJAZIRA, "7271")
+        val account = AccountReference(Bank.BANK_ALJAZIRA, "3401")
+        val card = CardReference(Bank.BANK_ALJAZIRA, "7384")
         discovery.observe(
             event(
                 family = MessageFamily.PURCHASE,
@@ -137,7 +137,7 @@ class OwnershipDiscoveryServiceTest {
 
     @Test
     fun billPayment_discoversDebitedAccount() = runBlocking {
-        val account = AccountReference(Bank.BANK_ALJAZIRA, "3001")
+        val account = AccountReference(Bank.BANK_ALJAZIRA, "3401")
         discovery.observe(
             event(
                 family = MessageFamily.BILL_PAYMENT,
@@ -150,8 +150,8 @@ class OwnershipDiscoveryServiceTest {
 
     @Test
     fun cardPayment_discoversSourceAndCard() = runBlocking {
-        val account = AccountReference(Bank.BANK_ALJAZIRA, "3001")
-        val card = CardReference(Bank.BANK_ALJAZIRA, "7271")
+        val account = AccountReference(Bank.BANK_ALJAZIRA, "3401")
+        val card = CardReference(Bank.BANK_ALJAZIRA, "7384")
         val other = AccountReference(Bank.BANK_ALJAZIRA, "9999")
         discovery.observe(
             event(
@@ -169,7 +169,7 @@ class OwnershipDiscoveryServiceTest {
 
     @Test
     fun withdrawal_discoversSourceOnly() = runBlocking {
-        val source = AccountReference(Bank.BANK_ALJAZIRA, "3001")
+        val source = AccountReference(Bank.BANK_ALJAZIRA, "3401")
         val dest = AccountReference(Bank.BANK_ALJAZIRA, "atm")
         discovery.observe(
             event(
@@ -186,8 +186,8 @@ class OwnershipDiscoveryServiceTest {
 
     @Test
     fun withdrawal_discoversMadaCardWhenPresent() = runBlocking {
-        val source = AccountReference(Bank.BANK_ALJAZIRA, "3001")
-        val card = CardReference(Bank.BANK_ALJAZIRA, "8219")
+        val source = AccountReference(Bank.BANK_ALJAZIRA, "3401")
+        val card = CardReference(Bank.BANK_ALJAZIRA, "8405")
         discovery.observe(
             event(
                 family = MessageFamily.WITHDRAWAL,
@@ -207,10 +207,10 @@ class OwnershipDiscoveryServiceTest {
         assertEquals(CardSmsChannel.DEBIT, parsed.details.cardSmsChannel)
         discovery.observe(parsed.event)
 
-        assertEquals(OwnershipStatus.UNKNOWN, accounts.resolve(AccountReference(Bank.BANK_ALJAZIRA, "3001")))
-        assertEquals(OwnershipStatus.UNKNOWN, cards.resolve(CardReference(Bank.BANK_ALJAZIRA, "8219")))
-        assertNull(cards.get(CardReference(Bank.BANK_ALJAZIRA, "3001")))
-        assertNull(accounts.get(AccountReference(Bank.BANK_ALJAZIRA, "8219")))
+        assertEquals(OwnershipStatus.UNKNOWN, accounts.resolve(AccountReference(Bank.BANK_ALJAZIRA, "3401")))
+        assertEquals(OwnershipStatus.UNKNOWN, cards.resolve(CardReference(Bank.BANK_ALJAZIRA, "8405")))
+        assertNull(cards.get(CardReference(Bank.BANK_ALJAZIRA, "3401")))
+        assertNull(accounts.get(AccountReference(Bank.BANK_ALJAZIRA, "8405")))
         assertEquals(1, accounts.listAll().size)
         assertEquals(1, cards.listAll().size)
     }
@@ -218,9 +218,9 @@ class OwnershipDiscoveryServiceTest {
     @Test
     fun rejectedFalseAtmCard_staysRejectedWithoutStoppingAccountOrWithdrawal() = runBlocking {
         val parsed = parsedAtmWithdrawal()
-        val account = AccountReference(Bank.BANK_ALJAZIRA, "3001")
-        val falseCard = CardReference(Bank.BANK_ALJAZIRA, "3001")
-        val realCard = CardReference(Bank.BANK_ALJAZIRA, "8219")
+        val account = AccountReference(Bank.BANK_ALJAZIRA, "3401")
+        val falseCard = CardReference(Bank.BANK_ALJAZIRA, "3401")
+        val realCard = CardReference(Bank.BANK_ALJAZIRA, "8405")
         val legacyEvent = parsed.event.copy(cardRef = falseCard)
         discovery.observe(legacyEvent)
         val confirmation = OwnershipConfirmationService(accounts, cards, NoOpLoanRegistryRepository)
@@ -239,7 +239,7 @@ class OwnershipDiscoveryServiceTest {
         val outcomes = listOf(legacyEvent, parsed.event).map { evidence ->
             TransactionAssembler.assembleSingle(
                 event = evidence,
-                receivedAt = Instant.parse("2026-10-22T02:26:00Z"),
+                receivedAt = Instant.parse("2026-10-22T02:41:00Z"),
                 sourceOwnership = accounts.resolve(account),
                 destinationOwnership = OwnershipStatus.UNKNOWN,
                 cardOwnership = cards.resolve(requireNotNull(evidence.cardRef)),
@@ -248,12 +248,12 @@ class OwnershipDiscoveryServiceTest {
         assertEquals(outcomes.first(), outcomes.last())
         assertEquals(FinancialTransactionType.CASH_WITHDRAWAL, outcomes.last().transaction.type)
         assertEquals(FinancialContainerIdFactory.accountId(account), outcomes.last().transaction.sourceContainerId)
-        assertEquals(Money.of("100.00", Currency.SAR), outcomes.last().transaction.amount)
+        assertEquals(Money.of("150.00", Currency.SAR), outcomes.last().transaction.amount)
     }
 
     @Test
     fun balanceNotice_prefersSourceThenDestination() = runBlocking {
-        val source = AccountReference(Bank.BANK_ALJAZIRA, "3001")
+        val source = AccountReference(Bank.BANK_ALJAZIRA, "3401")
         discovery.observe(
             event(
                 family = MessageFamily.BALANCE_NOTICE,
@@ -265,7 +265,7 @@ class OwnershipDiscoveryServiceTest {
         assertEquals(OwnershipStatus.UNKNOWN, accounts.resolve(source))
         assertNull(accounts.get(AccountReference(Bank.BANK_ALJAZIRA, "ignored")))
 
-        val destOnly = AccountReference(Bank.BANK_ALJAZIRA, "3002")
+        val destOnly = AccountReference(Bank.BANK_ALJAZIRA, "3402")
         discovery.observe(
             event(
                 family = MessageFamily.BALANCE_NOTICE,
@@ -279,8 +279,8 @@ class OwnershipDiscoveryServiceTest {
     @Test
     fun refund_discoversDestinationAndCard_notSourceFallback() = runBlocking {
         val source = AccountReference(Bank.BANK_ALJAZIRA, "ext-src")
-        val dest = AccountReference(Bank.BANK_ALJAZIRA, "3001")
-        val card = CardReference(Bank.BANK_ALJAZIRA, "7271")
+        val dest = AccountReference(Bank.BANK_ALJAZIRA, "3401")
+        val card = CardReference(Bank.BANK_ALJAZIRA, "7384")
         discovery.observe(
             event(
                 family = MessageFamily.REFUND,
@@ -309,8 +309,8 @@ class OwnershipDiscoveryServiceTest {
 
     @Test
     fun fee_discoversSourceAndCard() = runBlocking {
-        val source = AccountReference(Bank.BANK_ALJAZIRA, "3001")
-        val card = CardReference(Bank.BANK_ALJAZIRA, "7271")
+        val source = AccountReference(Bank.BANK_ALJAZIRA, "3401")
+        val card = CardReference(Bank.BANK_ALJAZIRA, "7384")
         discovery.observe(
             event(
                 family = MessageFamily.FEE,
@@ -329,15 +329,15 @@ class OwnershipDiscoveryServiceTest {
             event(
                 family = MessageFamily.OTP,
                 rawSmsId = "otp-1",
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
             ),
         )
         discovery.observe(
             event(
                 family = MessageFamily.NON_FINANCIAL,
                 rawSmsId = "nf-1",
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                card = CardReference(Bank.BANK_ALJAZIRA, "7384"),
             ),
         )
         assertEquals(0, accounts.listAll().size)
@@ -350,7 +350,7 @@ class OwnershipDiscoveryServiceTest {
             event(
                 family = MessageFamily.UNKNOWN,
                 rawSmsId = "unk-1",
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
             ),
         )
         assertEquals(0, accounts.listAll().size)
@@ -362,22 +362,22 @@ class OwnershipDiscoveryServiceTest {
             event(
                 family = MessageFamily.TRANSFER_OUT,
                 rawSmsId = "unk-bank",
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3002"),
-                destination = AccountReference(Bank.UNKNOWN, "0593"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3402"),
+                destination = AccountReference(Bank.UNKNOWN, "0684"),
                 network = BankNetworkType.INTER_BANK,
             ),
         )
         assertEquals(1, accounts.listAll().size)
-        assertNull(accounts.get(AccountReference(Bank.UNKNOWN, "0593")))
-        assertNull(accounts.get(AccountReference(Bank("D360"), "0593")))
+        assertNull(accounts.get(AccountReference(Bank.UNKNOWN, "0684")))
+        assertNull(accounts.get(AccountReference(Bank("D360"), "0684")))
     }
 
     private fun parsedAtmWithdrawal(): ParseResult.Success = EngineFixtureParser().parse(
         SmsParseInput(
             rawSmsId = "wd-parenthesized-mada",
             sender = "AlJazira",
-            body = "سحب نقدي داخلي صراف الي\nمكان السحب: JEDDAH-بنك الرياض\nبطاقة (مدى):8219 \nحساب رقم: 3001\nبمبلغ: SAR 100.00\nفي: 2026-10-22 05:26",
-            receivedAt = Instant.parse("2026-10-22T02:26:00Z"),
+            body = "سحب نقدي داخلي صراف الي\nمكان السحب: DAMMAM-بنك الرياض\nبطاقة (مدى):8405 \nحساب رقم: 3401\nبمبلغ: SAR 150.00\nفي: 2026-10-22 05:41",
+            receivedAt = Instant.parse("2026-10-22T02:41:00Z"),
         ),
     ) as ParseResult.Success
 

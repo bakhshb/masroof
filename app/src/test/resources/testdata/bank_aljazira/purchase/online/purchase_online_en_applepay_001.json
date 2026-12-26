@@ -1,20 +1,20 @@
 {
   "id": "purchase_online_en_applepay_001",
   "sender": "AlJazira",
-  "body": "Online Purchase Apple Pay Credit Card: 8332 at :TEST_SHOP_B of : 34.25 SAR on : 2026-08-02 12:31 Available Balance is: 17339.02 SAR Due Amount: 1826.12 SAR",
+  "body": "Online Purchase Apple Pay Credit Card: 8516 at :TEST_SHOP_B of : 37.60 SAR on : 2026-08-02 12:46 Available Balance is: 16607.38 SAR Due Amount: 1739.55 SAR",
   "expected": {
     "bank": "BANK_ALJAZIRA",
     "messageFamily": "PURCHASE",
     "direction": "OUTGOING",
-    "amount": "34.25",
+    "amount": "37.60",
     "currency": "SAR",
     "purchaseChannel": "ONLINE",
-    "cardLast4": "8332",
+    "cardLast4": "8516",
     "merchant": "TEST_SHOP_B",
-    "occurredAt": "2026-08-02T12:31:00",
+    "occurredAt": "2026-08-02T12:46:00",
     "parseStatus": "SUCCESS",
-    "availableBalance": "17339.02",
-    "outstandingBalance": "1826.12",
+    "availableBalance": "16607.38",
+    "outstandingBalance": "1739.55",
     "cardSmsChannel": "CREDIT"
   },
   "notes": "Irregular spacing preserved. PurchaseChannel stays ONLINE (Apple Pay not a separate channel in accepted decisions)."

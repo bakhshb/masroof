@@ -19,6 +19,7 @@ import com.baraa.masroof.application.dashboard.DashboardSectionId
 import com.baraa.masroof.application.dashboard.TransactionSmsEvidenceLoader
 import com.baraa.masroof.application.transaction.TransactionIgnoreService
 import com.baraa.masroof.application.transaction.TransactionReclassificationService
+import com.baraa.masroof.domain.model.AccountReference
 import com.baraa.masroof.domain.model.FinancialTransactionType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -42,6 +43,8 @@ class DashboardViewModel(
     private val ignoreService: TransactionIgnoreService,
     private val dashboardCommitmentsWorkflow: DashboardCommitmentsWorkflow,
     private val smsEvidenceLoader: TransactionSmsEvidenceLoader,
+    private val ownAccountCandidate: suspend (String) -> AccountReference?,
+    private val confirmOwnAccount: suspend (String, AccountReference) -> Boolean,
     private val permissionStateProvider: () -> Boolean,
     private val appContext: Context,
     private val appLocaleRepository: AppLocaleRepository,
@@ -89,6 +92,8 @@ class DashboardViewModel(
         ignoreService = ignoreService,
         dashboardCommitmentsWorkflow = dashboardCommitmentsWorkflow,
         smsEvidenceLoader = smsEvidenceLoader,
+        ownAccountCandidate = ownAccountCandidate,
+        confirmOwnAccount = confirmOwnAccount,
         analytics = analytics,
         appLogService = appLogService,
         toPreview = { tx, facts -> transactionPreview(tx, facts, languageTag, dateFormatter) },
@@ -176,6 +181,8 @@ class DashboardViewModel(
         transactionDetail.reclassifySelectedTransaction(newType)
 
     fun markSelectedTransactionAsCommitment() = transactionDetail.markSelectedTransactionAsCommitment()
+
+    fun confirmSelectedTransactionAccountOwned() = transactionDetail.confirmSelectedTransactionAccountOwned()
 
     fun ignoreSelectedTransaction() = transactionDetail.ignoreSelectedTransaction()
 

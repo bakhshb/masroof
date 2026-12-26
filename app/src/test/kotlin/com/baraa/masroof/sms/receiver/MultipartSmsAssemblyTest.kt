@@ -13,13 +13,13 @@ class MultipartSmsAssemblyTest {
         val assembled = ReceivedSmsAssembler.assemble(
             listOf(
                 ReceivedSmsAssembler.Part("AlJazira", "شراء عبر الانترنت\n"),
-                ReceivedSmsAssembler.Part("AlJazira", "بطاقة: 7271\n"),
-                ReceivedSmsAssembler.Part("AlJazira", "بمبلغ: 51.99 SAR"),
+                ReceivedSmsAssembler.Part("AlJazira", "بطاقة: 7384\n"),
+                ReceivedSmsAssembler.Part("AlJazira", "بمبلغ: 46.85 SAR"),
             ),
         )!!
         assertEquals("AlJazira", assembled.sender)
         assertEquals(
-            "شراء عبر الانترنت\nبطاقة: 7271\nبمبلغ: 51.99 SAR",
+            "شراء عبر الانترنت\nبطاقة: 7384\nبمبلغ: 46.85 SAR",
             assembled.body,
         )
     }

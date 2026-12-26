@@ -22,7 +22,7 @@ internal class SettingsRegistryActions(
     private val scope: CoroutineScope,
     private val settingsState: MutableStateFlow<SettingsUiState>,
     private val settingsRegistryWorkflow: SettingsRegistryWorkflow,
-    private val reconcileOwnershipChange: suspend (ReviewWorkflowService.OwnershipChange) -> Unit,
+    private val reconcileOwnershipChange: suspend (suspend () -> ReviewWorkflowService.OwnershipChange) -> Unit,
     private val appLogService: AppLogService,
 ) {
     fun requestStopTracking(card: ManagedCardUi) {
@@ -235,7 +235,7 @@ internal class SettingsRegistryActions(
         if (settingsState.value.bankCatalog != null && settingsState.value.bankSummaries.none { it.bank.id == bankId }) {
             settingsState.update { it.copy(error = SettingsError.UPDATE_FAILED) }; return
         }
-        updateRegistry(onSaved) { reconcileOwnershipChange(add()) }
+        updateRegistry(onSaved) { reconcileOwnershipChange(add) }
     }
 
     private fun updateCardOwnership(card: ManagedCardUi, owned: Boolean, openSetup: Boolean = false) {
@@ -244,24 +244,30 @@ internal class SettingsRegistryActions(
                 ?.let(::openCardNetworkPicker)
         }) {
             val ref = CardReference(card.bank, card.last4)
-            if (owned) settingsRegistryWorkflow.confirmCardOwned(ref) else settingsRegistryWorkflow.markCardExternal(ref)
-            reconcileOwnershipChange(ReviewWorkflowService.OwnershipChange.Card(ref))
+            reconcileOwnershipChange {
+                if (owned) settingsRegistryWorkflow.confirmCardOwned(ref) else settingsRegistryWorkflow.markCardExternal(ref)
+                ReviewWorkflowService.OwnershipChange.Card(ref)
+            }
         }
     }
 
     private fun updateAccountOwnership(account: ManagedAccountUi, owned: Boolean) {
         updateRegistry {
             val ref = AccountReference(account.bank, account.maskedNumber)
-            if (owned) settingsRegistryWorkflow.confirmAccountOwned(ref) else settingsRegistryWorkflow.markAccountExternal(ref)
-            reconcileOwnershipChange(ReviewWorkflowService.OwnershipChange.Account(ref))
+            reconcileOwnershipChange {
+                if (owned) settingsRegistryWorkflow.confirmAccountOwned(ref) else settingsRegistryWorkflow.markAccountExternal(ref)
+                ReviewWorkflowService.OwnershipChange.Account(ref)
+            }
         }
     }
 
     private fun updateLoanOwnership(loan: ManagedLoanUi, owned: Boolean) {
         updateRegistry {
             val ref = LoanReference(loan.bank, loan.loanType)
-            if (owned) settingsRegistryWorkflow.confirmLoanOwned(ref) else settingsRegistryWorkflow.markLoanExternal(ref)
-            reconcileOwnershipChange(ReviewWorkflowService.OwnershipChange.Loan(ref))
+            reconcileOwnershipChange {
+                if (owned) settingsRegistryWorkflow.confirmLoanOwned(ref) else settingsRegistryWorkflow.markLoanExternal(ref)
+                ReviewWorkflowService.OwnershipChange.Loan(ref)
+            }
         }
     }
 
@@ -281,9 +287,11 @@ internal class SettingsRegistryActions(
     fun setAccountType(account: ManagedAccountUi, accountType: AccountType) {
         updateRegistry {
             val reference = AccountReference(account.bank, account.maskedNumber)
-            settingsRegistryWorkflow.updateAccountType(reference, accountType)
             // Only this account's evidence can change; a full-history pass is not needed.
-            reconcileOwnershipChange(ReviewWorkflowService.OwnershipChange.Account(reference))
+            reconcileOwnershipChange {
+                settingsRegistryWorkflow.updateAccountType(reference, accountType)
+                ReviewWorkflowService.OwnershipChange.Account(reference)
+            }
         }
         dismissAccountTypePicker()
     }

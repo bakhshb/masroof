@@ -93,7 +93,7 @@ class CaptureBankSmsUseCaseTest {
 
     @Test
     fun bankSms_isPersistedDurably_withoutParsingOrDerivedWork() = runBlocking {
-        val raw = live(PURCHASE_BODY, "2026-08-03T14:32:00Z")
+        val raw = live(PURCHASE_BODY, "2026-08-03T14:47:00Z")
 
         val result = capture().capture(raw)
 
@@ -122,7 +122,7 @@ class CaptureBankSmsUseCaseTest {
 
     @Test
     fun recapture_isDuplicate_andIdempotent() = runBlocking {
-        val raw = live(PURCHASE_BODY, "2026-08-03T14:32:00Z")
+        val raw = live(PURCHASE_BODY, "2026-08-03T14:47:00Z")
         val useCase = capture()
 
         assertTrue(useCase.capture(raw) is BankSmsCaptureResult.Captured)
@@ -133,9 +133,9 @@ class CaptureBankSmsUseCaseTest {
 
     @Test
     fun crossSourceTwinWithinTolerance_isDuplicate() = runBlocking {
-        val live = live(PURCHASE_BODY, "2026-08-03T14:32:00.000Z")
+        val live = live(PURCHASE_BODY, "2026-08-03T14:47:00.000Z")
         val historical = AndroidSmsMapper.toRawSms(
-            ProviderSmsRecord("42", "AlJazira", PURCHASE_BODY, Instant.parse("2026-08-03T14:32:03.000Z")),
+            ProviderSmsRecord("42", "AlJazira", PURCHASE_BODY, Instant.parse("2026-08-03T14:47:03.000Z")),
         )
         val useCase = capture()
 
@@ -146,9 +146,9 @@ class CaptureBankSmsUseCaseTest {
 
     @Test
     fun crossSourceTwinOutsideFiveSeconds_dedupesWhenUniquelyCompatible() = runBlocking {
-        val liveRow = live(PURCHASE_BODY, "2026-08-03T14:32:00.000Z")
+        val liveRow = live(PURCHASE_BODY, "2026-08-03T14:47:00.000Z")
         val historical = AndroidSmsMapper.toRawSms(
-            ProviderSmsRecord("42", "AlJazira", PURCHASE_BODY, Instant.parse("2026-08-03T14:33:30.000Z")),
+            ProviderSmsRecord("42", "AlJazira", PURCHASE_BODY, Instant.parse("2026-08-03T14:48:30.000Z")),
         )
         val useCase = capture()
 
@@ -176,7 +176,7 @@ class CaptureBankSmsUseCaseTest {
 
     @Test
     fun liveThenInbox_exactProviderInstant_isOneRow() = runBlocking {
-        val at = "2026-08-03T14:32:00.000Z"
+        val at = "2026-08-03T14:47:00.000Z"
         val liveRow = live(PURCHASE_BODY, at)
         val historical = inbox("42", at)
         val useCase = capture()
@@ -200,7 +200,7 @@ class CaptureBankSmsUseCaseTest {
             listOf("10", "live", "11"),
             listOf("11", "live", "10"),
         )
-        val base = Instant.parse("2026-08-03T14:32:00.000Z")
+        val base = Instant.parse("2026-08-03T14:47:00.000Z")
         orders.forEachIndexed { index, order ->
             val at = base.plusSeconds(index * 3_600L).toString()
             val providerA = "a$index"
@@ -234,7 +234,7 @@ class CaptureBankSmsUseCaseTest {
     @Test
     fun threeLiveTwins_thirdInboxCopyClaimsTheThirdLiveRow() = runBlocking {
         val useCase = capture()
-        val times = listOf("2026-08-03T14:32:00Z", "2026-08-03T14:32:01Z", "2026-08-03T14:32:02Z")
+        val times = listOf("2026-08-03T14:47:00Z", "2026-08-03T14:47:01Z", "2026-08-03T14:47:02Z")
         val liveRows = times.map { live(PURCHASE_BODY, it) }
         liveRows.forEach { assertTrue(useCase.capture(it) is BankSmsCaptureResult.Captured) }
 
@@ -250,7 +250,7 @@ class CaptureBankSmsUseCaseTest {
 
     @Test
     fun inboxThenLive_exactProviderInstant_isOneRow() = runBlocking {
-        val at = "2026-08-03T14:32:00.000Z"
+        val at = "2026-08-03T14:47:00.000Z"
         val historical = inbox("42", at)
         val liveRow = live(PURCHASE_BODY, at)
         val useCase = capture()
@@ -263,8 +263,8 @@ class CaptureBankSmsUseCaseTest {
 
     @Test
     fun inboxThenLive_withinFiveSeconds_isOneRow() = runBlocking {
-        val historical = inbox("42", "2026-08-03T14:32:00.000Z")
-        val liveRow = live(PURCHASE_BODY, "2026-08-03T14:32:05.000Z")
+        val historical = inbox("42", "2026-08-03T14:47:00.000Z")
+        val liveRow = live(PURCHASE_BODY, "2026-08-03T14:47:05.000Z")
         val useCase = capture()
 
         assertTrue(useCase.capture(historical) is BankSmsCaptureResult.Captured)
@@ -274,7 +274,7 @@ class CaptureBankSmsUseCaseTest {
 
     @Test
     fun crossSourceTwin_atTwoMinuteSkew_isDuplicate_andOneMillisecondBeyondStaysSeparate() = runBlocking {
-        val base = Instant.parse("2026-08-03T14:32:00.000Z")
+        val base = Instant.parse("2026-08-03T14:47:00.000Z")
         val useCase = capture()
         val liveRow = live(PURCHASE_BODY, base.toString())
         val atBoundary = inbox("42", base.plusSeconds(120).toString())
@@ -291,8 +291,8 @@ class CaptureBankSmsUseCaseTest {
 
     @Test
     fun inboxThenLive_uniqueSkewWithinTwoMinutes_isOneRow() = runBlocking {
-        val historical = inbox("42", "2026-08-03T14:32:00.000Z")
-        val liveRow = live(PURCHASE_BODY, "2026-08-03T14:33:30.000Z")
+        val historical = inbox("42", "2026-08-03T14:47:00.000Z")
+        val liveRow = live(PURCHASE_BODY, "2026-08-03T14:48:30.000Z")
         val useCase = capture()
 
         assertTrue(useCase.capture(historical) is BankSmsCaptureResult.Captured)
@@ -302,8 +302,8 @@ class CaptureBankSmsUseCaseTest {
 
     @Test
     fun twoIdentifiedNotices_oneSecondApart_bothPersist() = runBlocking {
-        val first = inbox("10", "2026-08-03T14:32:00.000Z")
-        val second = inbox("11", "2026-08-03T14:32:01.000Z")
+        val first = inbox("10", "2026-08-03T14:47:00.000Z")
+        val second = inbox("11", "2026-08-03T14:47:01.000Z")
         val useCase = capture()
 
         assertTrue(useCase.capture(first) is BankSmsCaptureResult.Captured)
@@ -315,7 +315,7 @@ class CaptureBankSmsUseCaseTest {
 
     @Test
     fun twoIdentifiedNotices_sameInstant_bothPersist() = runBlocking {
-        val at = "2026-08-03T14:32:00.000Z"
+        val at = "2026-08-03T14:47:00.000Z"
         val first = inbox("10", at)
         val second = inbox("11", at)
         val useCase = capture()
@@ -334,10 +334,10 @@ class CaptureBankSmsUseCaseTest {
 
     @Test
     fun twoIdentifiedNotices_andTheirLiveCopies_withinFiveSeconds_remainTwoRows() = runBlocking {
-        val firstInbox = inbox("10", "2026-08-03T14:32:00.000Z")
-        val secondInbox = inbox("11", "2026-08-03T14:32:04.000Z")
-        val firstLive = live(PURCHASE_BODY, "2026-08-03T14:32:00.000Z")
-        val secondLive = live(PURCHASE_BODY, "2026-08-03T14:32:04.000Z")
+        val firstInbox = inbox("10", "2026-08-03T14:47:00.000Z")
+        val secondInbox = inbox("11", "2026-08-03T14:47:04.000Z")
+        val firstLive = live(PURCHASE_BODY, "2026-08-03T14:47:00.000Z")
+        val secondLive = live(PURCHASE_BODY, "2026-08-03T14:47:04.000Z")
         val useCase = capture()
 
         assertTrue(useCase.capture(firstLive) is BankSmsCaptureResult.Captured)
@@ -349,8 +349,8 @@ class CaptureBankSmsUseCaseTest {
 
     @Test
     fun twoLiveNotices_oneSecondApart_bothPersist() = runBlocking {
-        val first = live(PURCHASE_BODY, "2026-08-03T14:32:00.000Z")
-        val second = live(PURCHASE_BODY, "2026-08-03T14:32:01.000Z")
+        val first = live(PURCHASE_BODY, "2026-08-03T14:47:00.000Z")
+        val second = live(PURCHASE_BODY, "2026-08-03T14:47:01.000Z")
         val useCase = capture()
 
         assertTrue(useCase.capture(first) is BankSmsCaptureResult.Captured)
@@ -360,9 +360,9 @@ class CaptureBankSmsUseCaseTest {
 
     @Test
     fun differentSenders_sameBodyWithinFiveSeconds_staySeparate() = runBlocking {
-        val aljazira = live(PURCHASE_BODY, "2026-08-03T14:32:00.000Z")
+        val aljazira = live(PURCHASE_BODY, "2026-08-03T14:47:00.000Z")
         val bankAljazira = AndroidSmsMapper.toRawSms(
-            ProviderSmsRecord("77", "BankAlJazira", PURCHASE_BODY, Instant.parse("2026-08-03T14:32:02.000Z")),
+            ProviderSmsRecord("77", "BankAlJazira", PURCHASE_BODY, Instant.parse("2026-08-03T14:47:02.000Z")),
         )
         val useCase = capture()
 
@@ -373,7 +373,7 @@ class CaptureBankSmsUseCaseTest {
 
     @Test
     fun multipartLiveAndInbox_withinPartSkew_isOneRow() = runBlocking {
-        val earliest = Instant.parse("2026-08-03T14:32:00.000Z")
+        val earliest = Instant.parse("2026-08-03T14:47:00.000Z")
         val laterPart = earliest.plusSeconds(30)
         val liveRow = multipartLive(earliest.toEpochMilli(), laterPart.toEpochMilli())
         val historical = AndroidSmsMapper.toRawSms(
@@ -391,7 +391,7 @@ class CaptureBankSmsUseCaseTest {
 
     @Test
     fun twoMultipartNotices_differentProviderIds_nearInTime_bothPersist() = runBlocking {
-        val earliest = Instant.parse("2026-08-03T14:32:00.000Z")
+        val earliest = Instant.parse("2026-08-03T14:47:00.000Z")
         val assembled = multipartLive(earliest.toEpochMilli(), earliest.plusSeconds(1).toEpochMilli())
         val first = AndroidSmsMapper.toRawSms(
             ProviderSmsRecord("11", "AlJazira", assembled.body, earliest),
@@ -410,7 +410,7 @@ class CaptureBankSmsUseCaseTest {
 
     @Test
     fun multipartReplay_andRestartedCapture_stayOneRow() = runBlocking {
-        val earliest = Instant.parse("2026-08-03T14:32:00.000Z")
+        val earliest = Instant.parse("2026-08-03T14:47:00.000Z")
         val liveRow = multipartLive(earliest.toEpochMilli(), earliest.plusMillis(400).toEpochMilli())
         assertTrue(capture().capture(liveRow) is BankSmsCaptureResult.Captured)
 
@@ -426,11 +426,11 @@ class CaptureBankSmsUseCaseTest {
 
     @Test
     fun aReusedProviderId_isADuplicateOnlyForTheSameMessage_andKeepsOriginalEvidence() = runBlocking {
-        val original = inbox("42", "2026-08-03T14:32:00.000Z")
+        val original = inbox("42", "2026-08-03T14:47:00.000Z")
         val useCase = capture()
 
         assertTrue(useCase.capture(original) is BankSmsCaptureResult.Captured)
-        val another = inbox("42", "2026-08-03T14:32:30.000Z", body = original.body + "\nchanged")
+        val another = inbox("42", "2026-08-03T14:47:30.000Z", body = original.body + "\nchanged")
         assertEquals("android-sms:42#2", (useCase.capture(another) as BankSmsCaptureResult.Captured).rawSmsId)
         val laterRepeat = inbox("42", "2026-08-03T15:32:00.000Z")
         assertEquals("android-sms:42#3", (useCase.capture(laterRepeat) as BankSmsCaptureResult.Captured).rawSmsId)
@@ -441,8 +441,8 @@ class CaptureBankSmsUseCaseTest {
 
     @Test
     fun differentProviderIds_areNotReplaysOfEachOther() = runBlocking {
-        val first = inbox("42", "2026-08-03T14:32:00.000Z")
-        val second = inbox("43", "2026-08-03T14:32:00.000Z").copy(body = first.body + "\nsecond")
+        val first = inbox("42", "2026-08-03T14:47:00.000Z")
+        val second = inbox("43", "2026-08-03T14:47:00.000Z").copy(body = first.body + "\nsecond")
         val useCase = capture()
 
         assertTrue(useCase.capture(first) is BankSmsCaptureResult.Captured)
@@ -453,7 +453,7 @@ class CaptureBankSmsUseCaseTest {
     @Test
     fun ambiguousRoute_isCapturedWithItsRoute_andLeftForProcessing() = runBlocking {
         val registry = BankSmsRegistry(listOf(engineFixtureAdapter(), LookalikeBankAdapter()))
-        val raw = live(PURCHASE_BODY, "2026-08-03T14:32:00Z")
+        val raw = live(PURCHASE_BODY, "2026-08-03T14:47:00Z")
 
         val result = CaptureBankSmsUseCase(rawRepo, registry, appLogService = NoOpAppLog).capture(raw)
 
@@ -469,7 +469,7 @@ class CaptureBankSmsUseCaseTest {
             override suspend fun insertIfAbsent(rawSms: RawSms): RawSmsInsertResult =
                 throw IllegalStateException("disk-full")
         }
-        val raw = live(PURCHASE_BODY, "2026-08-03T14:32:00Z")
+        val raw = live(PURCHASE_BODY, "2026-08-03T14:47:00Z")
 
         val result = CaptureBankSmsUseCase(failingRepo, registry(), appLogService = NoOpAppLog).capture(raw)
 

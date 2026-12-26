@@ -28,7 +28,7 @@ object FinancialContainerIdParser {
 
     /**
      * `account:<bankId>:<masked>` is bank-qualified. A suffix with no bank segment,
-     * such as `account:3001`, is a legacy unqualified id.
+     * such as `account:3401`, is a legacy unqualified id.
      */
     fun accountBankId(containerId: String?): String? {
         if (containerId.isNullOrBlank() || !containerId.startsWith("account:")) return null

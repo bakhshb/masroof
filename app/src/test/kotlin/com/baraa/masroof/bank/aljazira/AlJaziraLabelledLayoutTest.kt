@@ -43,31 +43,31 @@ class AlJaziraLabelledLayoutTest {
 
     @Test
     fun transferBetweenYourAccounts_isAnIntraBankTransfer() = senders.forEach { sender ->
-        val result = success("حوالة صادرة بين حساباتك\nمن: 3002\nمبلغ: SAR 6,000.00\nإلى: 3001\nفي: 15-07-2026 09:38", sender)
+        val result = success("حوالة صادرة بين حساباتك\nمن: 3402\nمبلغ: SAR 5,800.00\nإلى: 3401\nفي: 15-07-2026 09:53", sender)
         assertEquals(MessageFamily.TRANSFER_OUT, result.event.messageFamily)
-        assertEquals(Money.of("6000.00", Currency.SAR), result.event.amount)
-        assertEquals(AccountReference(Bank.BANK_ALJAZIRA, "3002"), result.event.sourceAccountRef)
-        assertEquals(AccountReference(Bank.BANK_ALJAZIRA, "3001"), result.event.destinationAccountRef)
+        assertEquals(Money.of("5800.00", Currency.SAR), result.event.amount)
+        assertEquals(AccountReference(Bank.BANK_ALJAZIRA, "3402"), result.event.sourceAccountRef)
+        assertEquals(AccountReference(Bank.BANK_ALJAZIRA, "3401"), result.event.destinationAccountRef)
         assertEquals(BankNetworkType.INTRA_BANK, result.event.bankNetworkType)
-        assertEquals(LocalDateTime.parse("2026-07-15T09:38"), result.details.occurredAtLocal)
+        assertEquals(LocalDateTime.parse("2026-07-15T09:53"), result.details.occurredAtLocal)
     }
 
     @Test
     fun creditPurchase_readsTheDueAmountWrittenUnderItsLabel() = senders.forEach { sender ->
         listOf(
-            Triple("MEED SAQR 2115", "75.00", "2026-07-27 09:32" to "19369.57"),
-            Triple("THE SMOKED RIBS OF THE TR", "542.00", "2026-08-28 14:50" to "19880.34"),
+            Triple("NOOR MART 4160", "70.00", "2026-07-27 09:47" to "18746.32"),
+            Triple("THE GOLDEN GRILL OF THE T", "527.00", "2026-08-28 15:05" to "19253.81"),
         ).forEach { (merchant, amount, rest) ->
             val (time, available) = rest
             val result = success(
-                "شراء عبر نقاط البيع (Google Pay)\nبطاقة ائتمانية: 7271\nلدى: $merchant\nبمبلغ: SAR $amount\nفي: $time\n" +
+                "شراء عبر نقاط البيع (Google Pay)\nبطاقة ائتمانية: 7384\nلدى: $merchant\nبمبلغ: SAR $amount\nفي: $time\n" +
                     "الرصيد المتاح: SAR $available\nإجمالي المبلغ المستحق:\n0 SAR",
                 sender,
             )
             assertEquals(MessageFamily.PURCHASE, result.event.messageFamily)
             assertEquals(Money.of(amount, Currency.SAR), result.event.amount)
             assertEquals(merchant, result.event.merchant)
-            assertEquals("7271", result.event.cardRef?.last4)
+            assertEquals("7384", result.event.cardRef?.last4)
             assertEquals(CardSmsChannel.CREDIT, result.details.cardSmsChannel)
             assertEquals(Money.of(available, Currency.SAR), result.details.availableBalance)
             assertEquals(Money.of("0", Currency.SAR), result.details.outstandingBalance)
@@ -78,8 +78,8 @@ class AlJaziraLabelledLayoutTest {
     @Test
     fun dueLabelFollowedByAnotherLabel_isStillUnread() {
         val result = parse(
-            "شراء عبر نقاط البيع (Google Pay)\nبطاقة ائتمانية: 7271\nلدى: MEED SAQR 2115\nبمبلغ: SAR 75.00\nفي: 2026-07-27 09:32\n" +
-                "إجمالي المبلغ المستحق:\nالرصيد المتاح: SAR 19369.57",
+            "شراء عبر نقاط البيع (Google Pay)\nبطاقة ائتمانية: 7384\nلدى: NOOR MART 4160\nبمبلغ: SAR 70.00\nفي: 2026-07-27 09:47\n" +
+                "إجمالي المبلغ المستحق:\nالرصيد المتاح: SAR 18746.32",
             "AlJazira",
         )
         assertTrue("a label under the due label is not its value: $result", result is ParseResult.ReviewRequired)
@@ -87,31 +87,31 @@ class AlJaziraLabelledLayoutTest {
 
     @Test
     fun localTransferNamingOnlyTheReceivingBank_staysInReviewWithItsFacts() = senders.forEach { sender ->
-        val result = parse("حوالة صادرة محلية\nمن: 3003\nالبنك المستقبل: البنك العربي الوطني\nمبلغ: SAR 32,539.33\nفي: 03-08-2026 11:26", sender)
+        val result = parse("حوالة صادرة محلية\nمن: 3403\nالبنك المستقبل: البنك العربي الوطني\nمبلغ: SAR 31,874.26\nفي: 03-08-2026 11:41", sender)
         // No receiving account or name in the message: the user decides whose money it was.
         assertTrue("$sender: $result", result is ParseResult.ReviewRequired)
         val draft = requireNotNull((result as ParseResult.ReviewRequired).draft)
         assertEquals(MessageFamily.TRANSFER_OUT, draft.messageFamily)
-        assertEquals(Money.of("32539.33", Currency.SAR), draft.amount)
-        assertEquals(AccountReference(Bank.BANK_ALJAZIRA, "3003"), draft.sourceAccountRef)
+        assertEquals(Money.of("31874.26", Currency.SAR), draft.amount)
+        assertEquals(AccountReference(Bank.BANK_ALJAZIRA, "3403"), draft.sourceAccountRef)
         assertNull(draft.destinationAccountRef)
         assertEquals(listOf("ENGINE_VALIDATION_ERROR"), result.findings.map { it.code }.filter { it.startsWith("ENGINE_") })
     }
 
     @Test
     fun refundToMadaCard_isAnIncomingRefund() = senders.forEach { sender ->
-        val result = success("عملية استرجاع\nبطاقة مدى رقم: 8219\nحساب رقم: 3001\nبمبلغ: SAR 1.00\nلدى: HUNGERSTATION\nفي: 09-08-2026 10:02", sender)
-        assertRefund(result, "1.00", LocalDateTime.parse("2026-08-09T10:02"))
+        val result = success("عملية استرجاع\nبطاقة مدى رقم: 8405\nحساب رقم: 3401\nبمبلغ: SAR 3.00\nلدى: HUNGERSTATION\nفي: 09-08-2026 10:17", sender)
+        assertRefund(result, "3.00", LocalDateTime.parse("2026-08-09T10:17"))
     }
 
     /** The same refund in the wordings and layouts AlJazira uses for its other messages. */
     @Test
     fun refundVariants_allParse() {
         for (title in listOf("عملية استرجاع", "عملية استرداد", "استرجاع مبلغ", "استرداد مبلغ", "استرجاع مبلغ عملية شراء عبر نقاط البيع", "استرداد مبلغ عملية شراء عبر نقاط البيع"))
-            for (card in listOf("بطاقة مدى رقم: 8219", "بطاقة (مدى):8219", "بطاقة مدى رقم:8219"))
+            for (card in listOf("بطاقة مدى رقم: 8405", "بطاقة (مدى):8405", "بطاقة مدى رقم:8405"))
                 for (amount in listOf("بمبلغ: SAR 12.50", "بمبلغ: 12.50 SAR", "بمبلغ : SAR 12.50"))
-                    for ((time, local) in listOf("09-08-2026 10:02" to "2026-08-09T10:02", "2026-08-09 10:02" to "2026-08-09T10:02")) {
-                        val body = "$title\n$card\nحساب رقم: 3001\n$amount\nلدى: HUNGERSTATION\nفي: $time"
+                    for ((time, local) in listOf("09-08-2026 10:17" to "2026-08-09T10:17", "2026-08-09 10:17" to "2026-08-09T10:17")) {
+                        val body = "$title\n$card\nحساب رقم: 3401\n$amount\nلدى: HUNGERSTATION\nفي: $time"
                         assertRefund(success(body, "Jazira Bank"), "12.50", LocalDateTime.parse(local))
                     }
     }
@@ -119,8 +119,8 @@ class AlJaziraLabelledLayoutTest {
     private fun assertRefund(result: ParseResult.Success, amount: String, time: LocalDateTime) {
         assertEquals(MessageFamily.REFUND, result.event.messageFamily)
         assertEquals(Money.of(amount, Currency.SAR), result.event.amount)
-        assertEquals("8219", result.event.cardRef?.last4)
-        assertEquals(AccountReference(Bank.BANK_ALJAZIRA, "3001"), result.event.destinationAccountRef)
+        assertEquals("8405", result.event.cardRef?.last4)
+        assertEquals(AccountReference(Bank.BANK_ALJAZIRA, "3401"), result.event.destinationAccountRef)
         assertNull(result.event.sourceAccountRef)
         assertEquals("HUNGERSTATION", result.event.merchant)
         assertEquals(CardSmsChannel.DEBIT, result.details.cardSmsChannel)
@@ -130,8 +130,8 @@ class AlJaziraLabelledLayoutTest {
     @Test
     fun rejectedRefundAndRefundCode_areNotRefunds() {
         listOf(
-            "عملية استرجاع مرفوضة\nبطاقة مدى رقم: 8219\nحساب رقم: 3001\nبمبلغ: SAR 1.00\nلدى: HUNGERSTATION\nفي: 09-08-2026 10:02",
-            "رمز التحقق لعملية استرجاع: 482913\nبمبلغ: SAR 1.00\nلدى: HUNGERSTATION\nلا تشارك الرمز",
+            "عملية استرجاع مرفوضة\nبطاقة مدى رقم: 8405\nحساب رقم: 3401\nبمبلغ: SAR 3.00\nلدى: HUNGERSTATION\nفي: 09-08-2026 10:17",
+            "رمز التحقق لعملية استرجاع: 482913\nبمبلغ: SAR 3.00\nلدى: HUNGERSTATION\nلا تشارك الرمز",
         ).forEach { body ->
             val result = parse(body, "Jazira Bank")
             assertFalse("never posted: $result", result is ParseResult.Success)
@@ -140,30 +140,30 @@ class AlJaziraLabelledLayoutTest {
 
     @Test
     fun cashbackWording_isNotARefund() {
-        val result = parse("استرجاع نقدي\nبطاقة ائتمانية: 7271\nبمبلغ: SAR 15.00\nفي: 09-08-2026 10:02", "Jazira Bank")
+        val result = parse("استرجاع نقدي\nبطاقة ائتمانية: 7384\nبمبلغ: SAR 15.00\nفي: 09-08-2026 10:17", "Jazira Bank")
         assertFalse("cashback is not a refund: $result", result is ParseResult.Success && result.event.messageFamily == MessageFamily.REFUND)
     }
 
     @Test
     fun madaPurchaseWithAccountLine_readsTheAccount() {
-        val result = success("شراء عبر نقاط البيع\nبطاقة مدى رقم: 8219\nحساب رقم: 3001\nلدى: HUNGERSTATION\nبمبلغ: SAR 20.00\nفي: 09-08-2026 10:02", "Jazira Bank")
+        val result = success("شراء عبر نقاط البيع\nبطاقة مدى رقم: 8405\nحساب رقم: 3401\nلدى: HUNGERSTATION\nبمبلغ: SAR 20.00\nفي: 09-08-2026 10:17", "Jazira Bank")
         assertEquals(MessageFamily.PURCHASE, result.event.messageFamily)
         assertEquals(Money.of("20.00", Currency.SAR), result.event.amount)
-        assertEquals("8219", result.event.cardRef?.last4)
-        assertEquals(AccountReference(Bank.BANK_ALJAZIRA, "3001"), result.event.sourceAccountRef)
+        assertEquals("8405", result.event.cardRef?.last4)
+        assertEquals(AccountReference(Bank.BANK_ALJAZIRA, "3401"), result.event.sourceAccountRef)
     }
 
     @Test
     fun oneLineWalletPurchase_readsEveryRole() = senders.forEach { sender ->
         val result = success(
-            "Online Purchase (Samsung Pay) credit card: 3478 at: ananinja.com of: 87.65 SAR on: 2026-08-16 21:46 " +
-                "Available Balance is 11445.02 SAR Due Amount: 7039.74 SAR",
+            "Online Purchase (Samsung Pay) credit card: 3592 at: ananinja.com of: 92.35 SAR on: 2026-08-16 22:01 " +
+                "Available Balance is 10962.77 SAR Due Amount: 6851.90 SAR",
             sender,
         )
-        assertWalletPurchase(result, "ananinja.com", "87.65")
-        assertEquals(Money.of("11445.02", Currency.SAR), result.details.availableBalance)
-        assertEquals(Money.of("7039.74", Currency.SAR), result.details.outstandingBalance)
-        assertEquals(LocalDateTime.parse("2026-08-16T21:46"), result.details.occurredAtLocal)
+        assertWalletPurchase(result, "ananinja.com", "92.35")
+        assertEquals(Money.of("10962.77", Currency.SAR), result.details.availableBalance)
+        assertEquals(Money.of("6851.90", Currency.SAR), result.details.outstandingBalance)
+        assertEquals(LocalDateTime.parse("2026-08-16T22:01"), result.details.occurredAtLocal)
     }
 
     /** Every wallet name, bare or in brackets, with each colon spacing AlJazira writes, on one line or several. */
@@ -173,9 +173,9 @@ class AlJaziraLabelledLayoutTest {
             for (wallet in listOf("", " Apple Pay", " (Apple Pay)", " Samsung Pay", " (Samsung Pay)", " (Google Pay)", " Google Pay", " (mada Pay)"))
                 for (colon in listOf(": ", " : ", " :"))
                     for (separator in listOf(" ", "\n")) {
-                        val body = listOf("$kind Purchase$wallet credit card${colon}3478", "at${colon}ananinja.com", "of${colon}87.65 SAR",
-                            "on${colon}2026-08-16 21:46", "Available Balance is 11445.02 SAR", "Due Amount: 7039.74 SAR").joinToString(separator)
-                        assertWalletPurchase(success(body, "Jazira Bank"), "ananinja.com", "87.65")
+                        val body = listOf("$kind Purchase$wallet credit card${colon}3592", "at${colon}ananinja.com", "of${colon}92.35 SAR",
+                            "on${colon}2026-08-16 22:01", "Available Balance is 10962.77 SAR", "Due Amount: 6851.90 SAR").joinToString(separator)
+                        assertWalletPurchase(success(body, "Jazira Bank"), "ananinja.com", "92.35")
                     }
     }
 
@@ -183,26 +183,26 @@ class AlJaziraLabelledLayoutTest {
     fun walletPurchase_merchantNamedWithOfOrOn_staysWhole() {
         for (merchant in listOf("HOUSE OF DONUTS", "CARRY ON CAFE"))
             for (separator in listOf(" ", "\n")) {
-                val body = listOf("Online Purchase (Google Pay) credit card: 3478", "at: $merchant", "of: 87.65 SAR", "on: 2026-08-16 21:46",
-                    "Available Balance is 11445.02 SAR", "Due Amount: 7039.74 SAR").joinToString(separator)
-                assertWalletPurchase(success(body, "Jazira Bank"), merchant, "87.65")
+                val body = listOf("Online Purchase (Google Pay) credit card: 3592", "at: $merchant", "of: 92.35 SAR", "on: 2026-08-16 22:01",
+                    "Available Balance is 10962.77 SAR", "Due Amount: 6851.90 SAR").joinToString(separator)
+                assertWalletPurchase(success(body, "Jazira Bank"), merchant, "92.35")
             }
     }
 
     @Test
     fun creditCardRefundTitle_withEitherWord() = listOf("استرجاع", "استرداد").forEach { word ->
-        val result = success("بطاقة ائتمانية: $word مبلغ\nبطاقة: Credit\nرقم: 7271\nمن: TEST_SHOP\nمبلغ: 6.51 SAR\nرصيد: 11303.00 SAR\n" +
-            "في: 18:23 17-08-2026\nإجمالي المبلغ المستحق:7683.86 SAR", "Jazira Bank")
+        val result = success("بطاقة ائتمانية: $word مبلغ\nبطاقة: Credit\nرقم: 7384\nمن: TEST_SHOP\nمبلغ: 7.24 SAR\nرصيد: 10874.00 SAR\n" +
+            "في: 18:38 17-08-2026\nإجمالي المبلغ المستحق:7319.52 SAR", "Jazira Bank")
         assertEquals(MessageFamily.REFUND, result.event.messageFamily)
-        assertEquals(Money.of("6.51", Currency.SAR), result.event.amount)
-        assertEquals("7271", result.event.cardRef?.last4)
+        assertEquals(Money.of("7.24", Currency.SAR), result.event.amount)
+        assertEquals("7384", result.event.cardRef?.last4)
     }
 
     private fun assertWalletPurchase(result: ParseResult.Success, merchant: String, amount: String) {
         assertEquals(MessageFamily.PURCHASE, result.event.messageFamily)
         assertEquals(Money.of(amount, Currency.SAR), result.event.amount)
         assertEquals(merchant, result.event.merchant)
-        assertEquals("3478", result.event.cardRef?.last4)
+        assertEquals("3592", result.event.cardRef?.last4)
         assertEquals(CardSmsChannel.CREDIT, result.details.cardSmsChannel)
     }
 
@@ -210,11 +210,11 @@ class AlJaziraLabelledLayoutTest {
     fun aliasTransferWithoutName_staysInReviewWithItsFacts() = senders.forEach { sender ->
         // Placeholder alias with the real shape: a phone alias is a full number, never shortened to four digits.
         val result = parse(
-            "عملية حوالة مالية صادرة مقبولة\nخصمت من حساب: 3001\nالى:\nمبلغ العملية: SAR 500.00\nالمعرف البديل \\الايبان : 966500000001\n" +
-                "[البنك الأهلي السعودي]\nفي: 11-07-2026 17:37\nرقم المعاملة: 2BTMS11737234336",
+            "عملية حوالة مالية صادرة مقبولة\nخصمت من حساب: 3401\nالى:\nمبلغ العملية: SAR 520.00\nالمعرف البديل \\الايبان : 966500000001\n" +
+                "[البنك الأهلي السعودي]\nفي: 11-07-2026 17:52\nرقم المعاملة: 2BTMS10648193527",
             sender,
         )
-        assertAliasTransferInReview(result, "500.00")
+        assertAliasTransferInReview(result, "520.00")
     }
 
     /** Recipient name present or not, a phone or IBAN alias, either currency position: the bank line under the alias binds. */
@@ -222,17 +222,17 @@ class AlJaziraLabelledLayoutTest {
     fun aliasTransferVariants() {
         for (to in listOf("الى:", "إلى:", "الى: TEST BENEFICIARY"))
             for (alias in listOf("966500000001", "0500000001", "SA0000000000000000000001", "****1234", "1234"))
-                for (amount in listOf("SAR 500.00", "500.00 SAR")) {
-                    val body = "عملية حوالة مالية صادرة مقبولة\nخصمت من حساب: 3001\n$to\nمبلغ العملية: $amount\n" +
-                        "المعرف البديل \\الايبان : $alias\n[البنك الأهلي السعودي]\nفي: 11-07-2026 17:37\nرقم المعاملة: 2BTMS11737234336"
+                for (amount in listOf("SAR 520.00", "520.00 SAR")) {
+                    val body = "عملية حوالة مالية صادرة مقبولة\nخصمت من حساب: 3401\n$to\nمبلغ العملية: $amount\n" +
+                        "المعرف البديل \\الايبان : $alias\n[البنك الأهلي السعودي]\nفي: 11-07-2026 17:52\nرقم المعاملة: 2BTMS10648193527"
                     val result = parse(body, "Jazira Bank")
-                    if (to.endsWith(":")) assertAliasTransferInReview(result, "500.00")
+                    if (to.endsWith(":")) assertAliasTransferInReview(result, "520.00")
                     else {
                         assertTrue("$body: $result", result is ParseResult.Success)
                         result as ParseResult.Success
                         assertEquals(MessageFamily.TRANSFER_OUT, result.event.messageFamily)
-                        assertEquals(Money.of("500.00", Currency.SAR), result.event.amount)
-                        assertEquals(AccountReference(Bank.BANK_ALJAZIRA, "3001"), result.event.sourceAccountRef)
+                        assertEquals(Money.of("520.00", Currency.SAR), result.event.amount)
+                        assertEquals(AccountReference(Bank.BANK_ALJAZIRA, "3401"), result.event.sourceAccountRef)
                         assertEquals("TEST BENEFICIARY", result.event.counterparty)
                         assertEquals(BankNetworkType.INTER_BANK, result.event.bankNetworkType)
                     }
@@ -246,7 +246,7 @@ class AlJaziraLabelledLayoutTest {
         val draft = requireNotNull(result.draft)
         assertEquals(MessageFamily.TRANSFER_OUT, draft.messageFamily)
         assertEquals(Money.of(amount, Currency.SAR), draft.amount)
-        assertEquals(AccountReference(Bank.BANK_ALJAZIRA, "3001"), draft.sourceAccountRef)
+        assertEquals(AccountReference(Bank.BANK_ALJAZIRA, "3401"), draft.sourceAccountRef)
         assertEquals(BankNetworkType.INTER_BANK, draft.bankNetworkType)
         assertEquals(listOf("ENGINE_VALIDATION_ERROR"), result.findings.map { it.code }.filter { it.startsWith("ENGINE_") })
     }
@@ -254,15 +254,15 @@ class AlJaziraLabelledLayoutTest {
     @Test
     fun bankBracketNotUnderTheRecipient_staysUnbound() {
         val result = parse(
-            "عملية حوالة مالية صادرة مقبولة\nخصمت من حساب: 3001\nالى:\nمبلغ العملية: SAR 500.00\n[البنك الأهلي السعودي]\n" +
-                "المعرف البديل \\الايبان : 966500000001\nفي: 11-07-2026 17:37",
+            "عملية حوالة مالية صادرة مقبولة\nخصمت من حساب: 3401\nالى:\nمبلغ العملية: SAR 520.00\n[البنك الأهلي السعودي]\n" +
+                "المعرف البديل \\الايبان : 966500000001\nفي: 11-07-2026 17:52",
             "Jazira Bank",
         )
         assertTrue("$result", result is ParseResult.ReviewRequired)
         assertNotEquals(BankNetworkType.INTER_BANK, requireNotNull((result as ParseResult.ReviewRequired).draft).bankNetworkType)
     }
 
-    /** AlJazira's credit-card top-up of a Barq wallet as the owner received it (Dec 2026): wording, spelling and spacing kept; card, amount and time invented. */
+    /** AlJazira's credit-card top-up of a Barq wallet (Dec 2026 wording); invented card, amount and time. */
     private val visaBalanceTransfer = "تحويل رصيد فيزا\nبطاقة إئتمانية: 4821\nمن: barq\nبمبلغ: 180.00 SAR \nفي: 21:40 03-12-2026"
 
     @Test

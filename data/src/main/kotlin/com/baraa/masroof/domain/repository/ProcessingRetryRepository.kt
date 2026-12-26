@@ -22,6 +22,12 @@ interface ProcessingRetryRepository {
     /** Deletes every id in one transaction. */
     suspend fun clear(rawSmsIds: List<String>)
 
+    /** When each of [rawSmsIds] that waits was marked: what a pass reads before it starts and [clear]s when it ends. */
+    suspend fun marks(rawSmsIds: List<String>): Map<String, Instant>
+
+    /** Deletes, in one transaction, the rows still marked at these times; a row marked again since stays. */
+    suspend fun clear(marks: Map<String, Instant>)
+
     /** Oldest RawSms receipt first. Excludes a non-financial resolution. */
     suspend fun listRetryableRawSmsIds(): List<String> = emptyList()
 

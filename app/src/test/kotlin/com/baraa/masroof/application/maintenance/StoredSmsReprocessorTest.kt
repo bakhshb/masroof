@@ -97,7 +97,7 @@ class StoredSmsReprocessorTest {
         reviewRepo = RoomReviewRepository(db.reviewItemDao())
         correctionRepo = com.baraa.masroof.data.repository.RoomUserDecisionRepository(db)
         cards = RoomCardRegistryRepository.from(db)
-        cards.setOwnership(CardReference(Bank.BANK_ALJAZIRA, "7271"), OwnershipStatus.OWNED)
+        cards.setOwnership(CardReference(Bank.BANK_ALJAZIRA, "7384"), OwnershipStatus.OWNED)
         reconciliation = TransactionReconciliationService(
             rawSmsRepository = rawRepo,
             financialTransactionRepository = ftRepo,
@@ -133,7 +133,7 @@ class StoredSmsReprocessorTest {
         assertEquals(ReparseAllStoredEventsResult(refreshedCount = 1, failedCount = 0), result)
         val record = parsedRepo.findByRawSmsId(raw.id)!!
         assertEquals(ParseStatus.SUCCESS, record.event.parseStatus)
-        assertEquals(Money.of("51.99", Currency.SAR), record.event.amount)
+        assertEquals(Money.of("46.85", Currency.SAR), record.event.amount)
         assertEquals(1, db.rawSmsDao().listIdsByReceivedAt().size)
         assertEquals(FinancialTransactionType.EXPENSE, ftRepo.findByRawSmsId(raw.id)!!.type)
     }
@@ -324,7 +324,7 @@ class StoredSmsReprocessorTest {
         appLogService = NoOpAppLog,
     )
 
-    private fun purchase(id: String, at: Instant = Instant.parse("2026-08-03T14:32:00Z")): RawSms {
+    private fun purchase(id: String, at: Instant = Instant.parse("2026-08-03T14:47:00Z")): RawSms {
         val body = PURCHASE_BODY
         return RawSms(
             id = id,

@@ -45,7 +45,7 @@ class AlJaziraVisaTopUpUpgradeJourneyTest {
     private val title = "تحويل رصيد فيزا"
     private val visaBalanceTransfer = "تحويل رصيد فيزا\nبطاقة إئتمانية: 4821\nمن: barq\nبمبلغ: 180.00 SAR \nفي: 21:40 03-12-2026"
     private val moneyAdded = "Money Added to your Barq wallet\namount: 180.0 SAR\nvia: Card\ncard number: **4821, visa\n2026-12-03 21:40"
-    private val arabicTopUp = "إضافة اموال لمحفظة برق\nالمبلغ: 300.0 SAR\nالبطاقة: **4821\nفي: 2026-11-26 18:18"
+    private val arabicTopUp = "إضافة اموال لمحفظة برق\nالمبلغ: 320.0 SAR\nالبطاقة: **4821\nفي: 2026-11-26 18:33"
 
     @Before fun workManager() {
         WorkManagerTestInitHelper.initializeTestWorkManager(ApplicationProvider.getApplicationContext<Context>(),

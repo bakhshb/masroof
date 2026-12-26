@@ -33,14 +33,13 @@ class SettingsRegistryWorkflow(
     private val patternBoundCards: suspend () -> Set<CardReference> = { emptySet() },
     private val ioDispatcher: kotlinx.coroutines.CoroutineDispatcher = kotlinx.coroutines.Dispatchers.IO,
 ) {
+    /** Several writes: run it, like [addCard], inside `ReviewWorkflowService.reconcileOwnershipChange`, whose transaction holds them. */
     suspend fun addAccount(bankId: String, last4: String, name: String?): AccountReference {
         val ref = AccountReference(Bank(bankId), canonicalLast4(last4))
         require(ref.bank != Bank.UNKNOWN)
-        inTransaction {
-            require(accountRegistryRepository.get(ref) == null) { "Account already exists" }
-            ownershipConfirmationService.confirmAccountOwned(ref)
-            accountRegistryRepository.updateDisplayName(ref, name?.trim()?.ifEmpty { null })
-        }
+        require(accountRegistryRepository.get(ref) == null) { "Account already exists" }
+        ownershipConfirmationService.confirmAccountOwned(ref)
+        accountRegistryRepository.updateDisplayName(ref, name?.trim()?.ifEmpty { null })
         return ref
     }
 
@@ -48,12 +47,10 @@ class SettingsRegistryWorkflow(
         val ref = CardReference(Bank(bankId), canonicalLast4(last4))
         require(ref.bank != Bank.UNKNOWN)
         configuration.validate(ref.bank, requireNotNull(ref.last4))
-        inTransaction {
-            require(cardRegistryRepository.get(ref) == null) { "Card already exists" }
-            ownershipConfirmationService.confirmCardOwned(ref)
-            cardRegistryRepository.configure(ref, configuration)
-            cardRegistryRepository.updateDisplayName(ref, name?.trim()?.ifEmpty { null })
-        }
+        require(cardRegistryRepository.get(ref) == null) { "Card already exists" }
+        ownershipConfirmationService.confirmCardOwned(ref)
+        cardRegistryRepository.configure(ref, configuration)
+        cardRegistryRepository.updateDisplayName(ref, name?.trim()?.ifEmpty { null })
         return ref
     }
 

@@ -696,7 +696,7 @@ class AnalyticsJourneyTest {
         try {
             runBlocking {
                 c.maintenance.awaitStartupMaintenance(); c.maintenance.awaitPostStartupBackgroundWorkForTesting()
-                val loan = "سداد تمويل خاص\nمن: 3001\nالقسط: SAR 20\nالمبلغ المتبقي: SAR 300\nلـ: تمويل شخصي\nفي: 2026-10-06 09:00"
+                val loan = "سداد تمويل خاص\nمن: 3401\nالقسط: SAR 20\nالمبلغ المتبقي: SAR 300\nلـ: تمويل شخصي\nفي: 2026-10-06 09:00"
                 listOf(loan, loan.replace("SAR 20", "SAR 21"), "صيغة اختبار جديدة\nمبلغ: SAR 20", "صيغة اختبار أخرى\nمبلغ: SAR 30").forEachIndexed { index, body ->
                     c.sms.processRawSmsUseCase.ingest(com.baraa.masroof.domain.model.RawSms("review-pattern-$index", "AlJazira", body,
                         Instant.now(), "review-pattern-$index", com.baraa.masroof.sms.hash.SmsBodyHasher.sha256Hex(body)))

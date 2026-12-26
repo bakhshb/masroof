@@ -1,5 +1,6 @@
 package com.baraa.masroof.application.transaction
 
+import androidx.room.withTransaction
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -61,21 +62,21 @@ class IntraBankSelfTransferIngestionTest {
     private val outgoingBody =
         """
         حوالة صادرة الى حسابك الجاري
-        من: 3001
-        مبلغ: SAR 5,500.00
-        إلى: 3002
-        في: 2026-08-27 07:36
+        من: 3401
+        مبلغ: SAR 5,350.00
+        إلى: 3402
+        في: 2026-08-27 07:51
         """.trimIndent()
 
     private val incomingBody =
         """
         حوالة واردة داخلية
-        مبلغ: SAR 5,500.00
-        إلى: 3002
-        اسم المرسل: براء بخش
-        رقم حساب المرسل: 3001
+        مبلغ: SAR 5,350.00
+        إلى: 3402
+        اسم المرسل: سامي نور
+        رقم حساب المرسل: 3401
         البنك المرسل: بنك الجزيرة
-        في: 2026-08-27 07:36
+        في: 2026-08-27 07:51
         """.trimIndent()
 
   private lateinit var db: MasroofDatabase
@@ -147,6 +148,7 @@ class IntraBankSelfTransferIngestionTest {
       clock = InstantClock.System,
       appLogService = NoOpAppLog,
       processingRecovery = noOpProcessingRecovery(),
+      inTransaction = { write -> db.withTransaction(write) },
     )
   }
 
@@ -157,8 +159,8 @@ class IntraBankSelfTransferIngestionTest {
 
   @Test
   fun ingest_exactBugSms_bothOwned_selfTransferInSalaryPeriod() = runBlocking {
-    confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-    confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3002"))
+    confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+    confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3402"))
 
     val receivedAt = Instant.parse("2026-08-26T20:00:00Z") // inbox DATE before SMS body local time
     ingest("sms-out", outgoingBody, receivedAt)
@@ -168,14 +170,14 @@ class IntraBankSelfTransferIngestionTest {
     val tx = ftRepo.listAll().single()
     assertEquals(FinancialTransactionType.SELF_TRANSFER, tx.type)
     assertEquals(
-      FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
+      FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
       tx.sourceContainerId,
     )
     assertEquals(
-      FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3002"),
+      FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3402"),
       tx.destinationContainerId,
     )
-    assertEquals(Money.of("5500.00", Currency.SAR), tx.amount)
+    assertEquals(Money.of("5350.00", Currency.SAR), tx.amount)
     assertEquals(setOf("sms-in", "sms-out"), ftRepo.listRawSmsIds(tx.id).toSet())
 
     val period = FinancialPeriodPolicy.periodContaining(LocalDate.parse("2026-08-27"), 27)
@@ -185,7 +187,7 @@ class IntraBankSelfTransferIngestionTest {
     assertEquals(1, inPeriod.size)
     assertEquals(tx.id, inPeriod.single().id)
     assertEquals(
-      Instant.parse("2026-08-27T04:36:00Z"),
+      Instant.parse("2026-08-27T04:51:00Z"),
       tx.occurredAt,
     )
   }
@@ -200,8 +202,8 @@ class IntraBankSelfTransferIngestionTest {
     assertEquals(2, required.size)
     assertTrue(required.all { it.kind == ReviewKind.PENDING_MATCH })
 
-    confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-    confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3002"))
+    confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+    confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3402"))
     reviewWorkflow.refreshReviewQueue()
 
     assertEquals(1, ftRepo.listAll().size)
@@ -211,8 +213,8 @@ class IntraBankSelfTransferIngestionTest {
 
   @Test
   fun duplicateReimport_thenReparse_pairsSelfTransfer() = runBlocking {
-    confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-    confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3002"))
+    confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+    confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3402"))
 
     val out = rawSms("sms-out", outgoingBody)
     val inSms = rawSms("sms-in", incomingBody)
@@ -233,27 +235,27 @@ class IntraBankSelfTransferIngestionTest {
 
   @Test
   fun ingest_bareDateTimeInSmsBody_bothOwned_selfTransferInSalaryPeriod() = runBlocking {
-    confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-    confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3002"))
+    confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+    confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3402"))
 
     val outgoingBare =
       """
       حوالة صادرة الى حسابك الجاري
-      من: 3001
-      مبلغ: SAR 5,500.00
-      إلى: 3002
-      07:36 27-08-2026
+      من: 3401
+      مبلغ: SAR 5,350.00
+      إلى: 3402
+      07:51 27-08-2026
       """.trimIndent()
 
     val incomingBare =
       """
       حوالة واردة داخلية
-      مبلغ: SAR 5,500.00
-      إلى: 3002
-      اسم المرسل: براء بخش
-      رقم حساب المرسل: 3001
+      مبلغ: SAR 5,350.00
+      إلى: 3402
+      اسم المرسل: سامي نور
+      رقم حساب المرسل: 3401
       البنك المرسل: بنك الجزيرة
-      07:36 27-08-2026
+      07:51 27-08-2026
       """.trimIndent()
 
     val receivedAt = Instant.parse("2026-08-26T20:00:00Z")
@@ -263,7 +265,7 @@ class IntraBankSelfTransferIngestionTest {
     assertEquals(1, ftRepo.listAll().size)
     val tx = ftRepo.listAll().single()
     assertEquals(FinancialTransactionType.SELF_TRANSFER, tx.type)
-    assertEquals(Instant.parse("2026-08-27T04:36:00Z"), tx.occurredAt)
+    assertEquals(Instant.parse("2026-08-27T04:51:00Z"), tx.occurredAt)
 
     val period = FinancialPeriodPolicy.periodContaining(LocalDate.parse("2026-08-27"), 27)
     val start = FinancialPeriodPolicy.toInclusiveStartInstant(period.startDate, zoneId)
@@ -271,12 +273,12 @@ class IntraBankSelfTransferIngestionTest {
     assertEquals(1, ftRepo.listOccurredBetween(start, end).size)
   }
 
-  private suspend fun ingest(id: String, body: String, receivedAt: Instant = Instant.parse("2026-08-27T04:36:00Z")) {
+  private suspend fun ingest(id: String, body: String, receivedAt: Instant = Instant.parse("2026-08-27T04:51:00Z")) {
     val result = ingestion.ingest(rawSms(id, body, receivedAt))
     assertTrue(result is SmsIngestionResult.Parsed)
   }
 
-  private fun rawSms(id: String, body: String, receivedAt: Instant = Instant.parse("2026-08-27T04:36:00Z")) =
+  private fun rawSms(id: String, body: String, receivedAt: Instant = Instant.parse("2026-08-27T04:51:00Z")) =
     RawSms(
       id = id,
       sender = "AlJazira",

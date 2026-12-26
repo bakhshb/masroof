@@ -66,6 +66,7 @@ class BundledBankFileDifferencesTest {
             BARQ card-statement missing
             BARQ fee labels/AMOUNT +فيزا
             BARQ fee labels/AMOUNT +مدى
+            BARQ marketplace-purchase added
             BARQ purchase labels/AMOUNT +فيزا
             BARQ purchase labels/AMOUNT +مدى
             BARQ purchase labels/AVAILABLE_BALANCE -balance

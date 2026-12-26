@@ -47,7 +47,7 @@ class CanonicalCsvStatementParserTest {
     @Test
     fun repeatedRow_isRefusedWithItsFileLineOnlyWhenItCarriesAReference() {
         val header = "\nbankId,accountMasked,bookedAt,direction,amount,currency,description,reference"
-        val row = "BANK_ALJAZIRA,3001,2026-03-01,DEBIT,10.00,SAR,\"PARKING\nANON\","
+        val row = "BANK_ALJAZIRA,3401,2026-03-01,DEBIT,10.00,SAR,\"PARKING\nANON\","
         assertEquals(
             StatementParseResult.Rejected(StatementRejection.DUPLICATE_ROW, line = 9),
             parser.parse(csv(header, row + "REF-1", "", row + "REF-1"), known),
@@ -79,7 +79,7 @@ class CanonicalCsvStatementParserTest {
     @Test
     fun unknownBank_isRejected() {
         assertEquals(StatementRejection.UNKNOWN_BANK, reject("unknown_bank.csv"))
-        val other = csv("bankId,accountMasked,bookedAt,direction,amount,currency,description", "NOT_A_BANK,3001,2026-03-01,DEBIT,1.00,SAR,GROCERY ANON")
+        val other = csv("bankId,accountMasked,bookedAt,direction,amount,currency,description", "NOT_A_BANK,3401,2026-03-01,DEBIT,1.00,SAR,GROCERY ANON")
         assertEquals(StatementRejection.UNKNOWN_BANK, parser.parse(other, known).reason())
     }
 
@@ -95,7 +95,7 @@ class CanonicalCsvStatementParserTest {
             parser.parse(
                 csv(
                     "bankId,accountMasked,bookedAt,direction,amount,currency,description",
-                    "BANK_ALJAZIRA,3001,2026-03-01T00:00:00Z,DEBIT,1.00,SAR,GROCERY ANON",
+                    "BANK_ALJAZIRA,3401,2026-03-01T00:00:00Z,DEBIT,1.00,SAR,GROCERY ANON",
                 ),
                 known,
             ).reason(),
@@ -105,7 +105,7 @@ class CanonicalCsvStatementParserTest {
             parser.parse(
                 csv(
                     "bankId,accountMasked,bookedAt,direction,amount,currency,description",
-                    "BANK_ALJAZIRA,3001,2026-03-01,DEBIT,-1.00,SAR,GROCERY ANON",
+                    "BANK_ALJAZIRA,3401,2026-03-01,DEBIT,-1.00,SAR,GROCERY ANON",
                 ),
                 known,
             ).reason(),
@@ -115,7 +115,7 @@ class CanonicalCsvStatementParserTest {
             parser.parse(
                 csv(
                     "bankId,accountMasked,bookedAt,direction,amount,currency,description",
-                    "BANK_ALJAZIRA,3001,2026-03-01,DEBIT,1.234,SAR,GROCERY ANON",
+                    "BANK_ALJAZIRA,3401,2026-03-01,DEBIT,1.234,SAR,GROCERY ANON",
                 ),
                 known,
             ).reason(),
@@ -148,7 +148,7 @@ class CanonicalCsvStatementParserTest {
             parser.parse(
                 covered(
                     "bankId,accountMasked,bookedAt,direction,amount,currency,description",
-                    "BANK_ALJAZIRA,3001,2026-04-02,DEBIT,1.00,SAR,GROCERY ANON",
+                    "BANK_ALJAZIRA,3401,2026-04-02,DEBIT,1.00,SAR,GROCERY ANON",
                     periodStart = "2026-03-01",
                     periodEnd = "2026-03-31",
                 ),
@@ -164,7 +164,7 @@ class CanonicalCsvStatementParserTest {
                 """
                 # masroof-statement-v1
                 # bankId=BANK_ALJAZIRA
-                # accountMasked=3001
+                # accountMasked=3401
                 # periodStart=2026-03-01
                 # periodEnd=2026-03-31
                 """.trimIndent().toByteArray(Charsets.UTF_8),
@@ -173,7 +173,7 @@ class CanonicalCsvStatementParserTest {
         ) as StatementParseResult.Accepted
         assertTrue(parsed.statement.entries.isEmpty())
         assertEquals("BANK_ALJAZIRA", parsed.statement.accounts.single().bank.id)
-        assertEquals("3001", parsed.statement.accounts.single().accountMasked)
+        assertEquals("3401", parsed.statement.accounts.single().accountMasked)
         assertEquals("2026-03-01", parsed.statement.coverage.periodStart.toString())
         assertEquals("2026-03-31", parsed.statement.coverage.periodEnd.toString())
     }
@@ -187,7 +187,7 @@ class CanonicalCsvStatementParserTest {
                     """
                     # masroof-statement-v1
                     bankId,accountMasked,bookedAt,direction,amount,currency,description
-                    BANK_ALJAZIRA,3001,2026-03-01,DEBIT,1.00,SAR,GROCERY ANON
+                    BANK_ALJAZIRA,3401,2026-03-01,DEBIT,1.00,SAR,GROCERY ANON
                     """.trimIndent().toByteArray(Charsets.UTF_8),
                 ),
                 known,

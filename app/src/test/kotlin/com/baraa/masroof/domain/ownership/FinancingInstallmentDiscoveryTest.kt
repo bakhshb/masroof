@@ -55,7 +55,7 @@ class FinancingInstallmentDiscoveryTest {
 
     @Test
     fun financingInstallment_discoversSourceAccountAndPersonalLoan() = runBlocking {
-        val source = AccountReference(Bank.BANK_ALJAZIRA, "3001")
+        val source = AccountReference(Bank.BANK_ALJAZIRA, "3401")
         discovery.observe(
             ParsedEvent(
                 id = "evt-loan",
@@ -63,7 +63,7 @@ class FinancingInstallmentDiscoveryTest {
                 bank = Bank.BANK_ALJAZIRA,
                 messageFamily = MessageFamily.FINANCING_INSTALLMENT,
                 direction = MoneyDirection.OUTGOING,
-                amount = Money.of(BigDecimal("3036.11"), Currency.SAR),
+                amount = Money.of(BigDecimal("2871.46"), Currency.SAR),
                 purchaseChannel = null,
                 sourceAccountRef = source,
                 destinationAccountRef = null,

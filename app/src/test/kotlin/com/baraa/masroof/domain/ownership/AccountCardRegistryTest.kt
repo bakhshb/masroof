@@ -35,10 +35,10 @@ class AccountCardRegistryTest {
     private lateinit var cards: RoomCardRegistryRepository
     private lateinit var confirmation: OwnershipConfirmationService
 
-    private val alj3001 = AccountReference(Bank.BANK_ALJAZIRA, "3001")
-    private val d3603001 = AccountReference(Bank("D360"), "3001")
-    private val card7271 = CardReference(Bank.BANK_ALJAZIRA, "7271")
-    private val d360Card7271 = CardReference(Bank("D360"), "7271")
+    private val alj3401 = AccountReference(Bank.BANK_ALJAZIRA, "3401")
+    private val d3603401 = AccountReference(Bank("D360"), "3401")
+    private val card7384 = CardReference(Bank.BANK_ALJAZIRA, "7384")
+    private val d360Card7384 = CardReference(Bank("D360"), "7384")
 
     @Before
     fun setUp() {
@@ -58,8 +58,8 @@ class AccountCardRegistryTest {
 
     @Test
     fun accountObserve_createsUnknownCandidate() = runBlocking {
-        accounts.observe(alj3001, "sms-1")
-        val entry = accounts.get(alj3001)
+        accounts.observe(alj3401, "sms-1")
+        val entry = accounts.get(alj3401)
         assertNotNull(entry)
         assertEquals(OwnershipStatus.UNKNOWN, entry!!.ownership)
         assertEquals("sms-1", entry.firstSeenRawSmsId)
@@ -68,8 +68,8 @@ class AccountCardRegistryTest {
 
     @Test
     fun cardObserve_createsUnknownCandidate() = runBlocking {
-        cards.observe(card7271, "sms-1")
-        val entry = cards.get(card7271)
+        cards.observe(card7384, "sms-1")
+        val entry = cards.get(card7384)
         assertNotNull(entry)
         assertEquals(OwnershipStatus.UNKNOWN, entry!!.ownership)
         assertEquals("sms-1", entry.firstSeenRawSmsId)
@@ -77,13 +77,13 @@ class AccountCardRegistryTest {
 
     @Test
     fun accountBacklogRerun_ab_isGloballyIdempotent() = runBlocking {
-        accounts.observe(alj3001, "sms-A")
-        accounts.observe(alj3001, "sms-B")
-        val afterFirst = accounts.get(alj3001)!!
+        accounts.observe(alj3401, "sms-A")
+        accounts.observe(alj3401, "sms-B")
+        val afterFirst = accounts.get(alj3401)!!
 
-        accounts.observe(alj3001, "sms-A")
-        accounts.observe(alj3001, "sms-B")
-        val afterSecond = accounts.get(alj3001)!!
+        accounts.observe(alj3401, "sms-A")
+        accounts.observe(alj3401, "sms-B")
+        val afterSecond = accounts.get(alj3401)!!
 
         assertEquals(afterFirst, afterSecond)
         assertEquals("sms-A", afterSecond.firstSeenRawSmsId)
@@ -93,13 +93,13 @@ class AccountCardRegistryTest {
 
     @Test
     fun cardBacklogRerun_ab_isGloballyIdempotent() = runBlocking {
-        cards.observe(card7271, "sms-A")
-        cards.observe(card7271, "sms-B")
-        val afterFirst = cards.get(card7271)!!
+        cards.observe(card7384, "sms-A")
+        cards.observe(card7384, "sms-B")
+        val afterFirst = cards.get(card7384)!!
 
-        cards.observe(card7271, "sms-A")
-        cards.observe(card7271, "sms-B")
-        val afterSecond = cards.get(card7271)!!
+        cards.observe(card7384, "sms-A")
+        cards.observe(card7384, "sms-B")
+        val afterSecond = cards.get(card7384)!!
 
         assertEquals(afterFirst, afterSecond)
         assertEquals("sms-A", afterSecond.firstSeenRawSmsId)
@@ -109,44 +109,44 @@ class AccountCardRegistryTest {
 
     @Test
     fun ownedSurvivesLaterObservation() = runBlocking {
-        accounts.observe(alj3001, "sms-1")
-        confirmation.confirmAccountOwned(alj3001)
-        accounts.observe(alj3001, "sms-2")
-        assertEquals(OwnershipStatus.OWNED, accounts.resolve(alj3001))
+        accounts.observe(alj3401, "sms-1")
+        confirmation.confirmAccountOwned(alj3401)
+        accounts.observe(alj3401, "sms-2")
+        assertEquals(OwnershipStatus.OWNED, accounts.resolve(alj3401))
     }
 
     @Test
     fun externalSurvivesLaterObservation() = runBlocking {
-        accounts.observe(alj3001, "sms-1")
-        confirmation.markAccountExternal(alj3001)
-        accounts.observe(alj3001, "sms-2")
-        assertEquals(OwnershipStatus.EXTERNAL, accounts.resolve(alj3001))
+        accounts.observe(alj3401, "sms-1")
+        confirmation.markAccountExternal(alj3401)
+        accounts.observe(alj3401, "sms-2")
+        assertEquals(OwnershipStatus.EXTERNAL, accounts.resolve(alj3401))
     }
 
     @Test
     fun bankScopedIdentitiesRemainSeparate() = runBlocking {
-        confirmation.confirmAccountOwned(alj3001)
-        assertEquals(OwnershipStatus.OWNED, accounts.resolve(alj3001))
-        assertEquals(OwnershipStatus.UNKNOWN, accounts.resolve(d3603001))
-        assertNull(accounts.get(d3603001))
+        confirmation.confirmAccountOwned(alj3401)
+        assertEquals(OwnershipStatus.OWNED, accounts.resolve(alj3401))
+        assertEquals(OwnershipStatus.UNKNOWN, accounts.resolve(d3603401))
+        assertNull(accounts.get(d3603401))
     }
 
     @Test
     fun sameLast4AcrossBanksRemainSeparate() = runBlocking {
-        confirmation.confirmCardOwned(card7271)
-        assertEquals(OwnershipStatus.OWNED, cards.resolve(card7271))
-        assertEquals(OwnershipStatus.UNKNOWN, cards.resolve(d360Card7271))
+        confirmation.confirmCardOwned(card7384)
+        assertEquals(OwnershipStatus.OWNED, cards.resolve(card7384))
+        assertEquals(OwnershipStatus.UNKNOWN, cards.resolve(d360Card7384))
     }
 
     @Test
     fun missingRegistryLookup_isUnknown() = runBlocking {
-        assertEquals(OwnershipStatus.UNKNOWN, accounts.resolve(alj3001))
-        assertEquals(OwnershipStatus.UNKNOWN, cards.resolve(card7271))
+        assertEquals(OwnershipStatus.UNKNOWN, accounts.resolve(alj3401))
+        assertEquals(OwnershipStatus.UNKNOWN, cards.resolve(card7384))
     }
 
     @Test
     fun bankUnknown_cannotBeConfirmedOwned() = runBlocking {
-        val unknown = AccountReference(Bank.UNKNOWN, "6810")
+        val unknown = AccountReference(Bank.UNKNOWN, "6724")
         try {
             confirmation.confirmAccountOwned(unknown)
             fail("expected IllegalArgumentException")
@@ -160,7 +160,7 @@ class AccountCardRegistryTest {
 
     @Test
     fun bankUnknown_observeDoesNotPersist() = runBlocking {
-        accounts.observe(AccountReference(Bank.UNKNOWN, "0593"), "sms-x")
+        accounts.observe(AccountReference(Bank.UNKNOWN, "0684"), "sms-x")
         assertEquals(0, accounts.listAll().size)
     }
 
@@ -168,63 +168,63 @@ class AccountCardRegistryTest {
     fun concurrentAccountObservations_areSafe() = runBlocking {
         val jobs = (1..20).map { i ->
             async(Dispatchers.IO) {
-                accounts.observe(alj3001, "sms-$i")
+                accounts.observe(alj3401, "sms-$i")
             }
         }
         jobs.awaitAll()
         assertEquals(1, accounts.listAll().size)
-        assertEquals(OwnershipStatus.UNKNOWN, accounts.resolve(alj3001))
-        assertNotNull(accounts.get(alj3001)!!.firstSeenRawSmsId)
+        assertEquals(OwnershipStatus.UNKNOWN, accounts.resolve(alj3401))
+        assertNotNull(accounts.get(alj3401)!!.firstSeenRawSmsId)
     }
 
     @Test
     fun concurrentCardObservations_areSafe() = runBlocking {
         val jobs = (1..20).map { i ->
             async(Dispatchers.IO) {
-                cards.observe(card7271, "sms-$i")
+                cards.observe(card7384, "sms-$i")
             }
         }
         jobs.awaitAll()
         assertEquals(1, cards.listAll().size)
-        assertEquals(OwnershipStatus.UNKNOWN, cards.resolve(card7271))
+        assertEquals(OwnershipStatus.UNKNOWN, cards.resolve(card7384))
     }
 
     @Test
     fun observationRacingConfirmOwned_preservesOwned() = runBlocking {
         val observeJobs = (1..30).map { i ->
-            async(Dispatchers.IO) { accounts.observe(alj3001, "obs-$i") }
+            async(Dispatchers.IO) { accounts.observe(alj3401, "obs-$i") }
         }
         val confirmJob = async(Dispatchers.IO) {
-            confirmation.confirmAccountOwned(alj3001)
+            confirmation.confirmAccountOwned(alj3401)
         }
         (observeJobs + confirmJob).awaitAll()
         assertEquals(1, accounts.listAll().size)
-        assertEquals(OwnershipStatus.OWNED, accounts.resolve(alj3001))
+        assertEquals(OwnershipStatus.OWNED, accounts.resolve(alj3401))
     }
 
     @Test
     fun observationRacingMarkExternal_preservesExternal() = runBlocking {
         val observeJobs = (1..30).map { i ->
-            async(Dispatchers.IO) { accounts.observe(alj3001, "obs-$i") }
+            async(Dispatchers.IO) { accounts.observe(alj3401, "obs-$i") }
         }
         val externalJob = async(Dispatchers.IO) {
-            confirmation.markAccountExternal(alj3001)
+            confirmation.markAccountExternal(alj3401)
         }
         (observeJobs + externalJob).awaitAll()
         assertEquals(1, accounts.listAll().size)
-        assertEquals(OwnershipStatus.EXTERNAL, accounts.resolve(alj3001))
+        assertEquals(OwnershipStatus.EXTERNAL, accounts.resolve(alj3401))
     }
 
     @Test
     fun confirmationBeforeObservation_keepsOwnedAndPopulatesSeenMetadata() = runBlocking {
-        confirmation.confirmAccountOwned(alj3001)
-        val before = accounts.get(alj3001)!!
+        confirmation.confirmAccountOwned(alj3401)
+        val before = accounts.get(alj3401)!!
         assertEquals(OwnershipStatus.OWNED, before.ownership)
         assertNull(before.firstSeenRawSmsId)
         assertNull(before.lastSeenRawSmsId)
 
-        accounts.observe(alj3001, "sms-later")
-        val after = accounts.get(alj3001)!!
+        accounts.observe(alj3401, "sms-later")
+        val after = accounts.get(alj3401)!!
         assertEquals(OwnershipStatus.OWNED, after.ownership)
         assertEquals("sms-later", after.firstSeenRawSmsId)
         assertEquals("sms-later", after.lastSeenRawSmsId)
@@ -233,14 +233,14 @@ class AccountCardRegistryTest {
 
     @Test
     fun cardConfirmationBeforeObservation_keepsOwnedAndPopulatesSeenMetadata() = runBlocking {
-        confirmation.confirmCardOwned(card7271)
-        val before = cards.get(card7271)!!
+        confirmation.confirmCardOwned(card7384)
+        val before = cards.get(card7384)!!
         assertEquals(OwnershipStatus.OWNED, before.ownership)
         assertNull(before.firstSeenRawSmsId)
         assertNull(before.lastSeenRawSmsId)
 
-        cards.observe(card7271, "sms-card-later")
-        val after = cards.get(card7271)!!
+        cards.observe(card7384, "sms-card-later")
+        val after = cards.get(card7384)!!
         assertEquals(OwnershipStatus.OWNED, after.ownership)
         assertEquals("sms-card-later", after.firstSeenRawSmsId)
         assertEquals("sms-card-later", after.lastSeenRawSmsId)

@@ -23,7 +23,7 @@ class DebitCardOverviewBuilderTest {
 
     @Test
     fun madaPosAndCashWithdrawal_sumForLinkedDebitCard() {
-        val owned = "account:bank_aljazira:3001"
+        val owned = "account:bank_aljazira:3401"
         val cardId = "card:bank_aljazira:2210"
         val pos = tx(
             id = "pos-mada",
@@ -43,14 +43,14 @@ class DebitCardOverviewBuilderTest {
             parsedRecord(
                 id = "evt-pos",
                 family = MessageFamily.PURCHASE,
-                sourceLast4 = "3001",
+                sourceLast4 = "3401",
                 cardLast4 = "2210",
                 body = "شراء من نقاط البيع\nبطاقة مدى: 2210",
             ),
             parsedRecord(
                 id = "evt-cash",
                 family = MessageFamily.WITHDRAWAL,
-                sourceLast4 = "3001",
+                sourceLast4 = "3401",
                 cardLast4 = "2210",
                 body = "سحب نقدي\nبطاقة مدى: 2210",
             ),
@@ -61,7 +61,7 @@ class DebitCardOverviewBuilderTest {
             ownership = OwnershipStatus.OWNED,
             cardType = CardType.DEBIT,
             linkedAccountBankId = Bank.BANK_ALJAZIRA.id,
-            linkedAccountMaskedNumber = "3001",
+            linkedAccountMaskedNumber = "3401",
             firstSeenRawSmsId = "sms",
             lastSeenRawSmsId = "sms",
         )
@@ -83,7 +83,7 @@ class DebitCardOverviewBuilderTest {
 
     @Test
     fun madaRefund_reducesSalaryPeriodSpending() {
-        val owned = "account:bank_aljazira:3001"
+        val owned = "account:bank_aljazira:3401"
         val cardId = "card:bank_aljazira:2210"
         val pos = tx(
             id = "pos-mada",
@@ -104,14 +104,14 @@ class DebitCardOverviewBuilderTest {
             parsedRecord(
                 id = "evt-pos",
                 family = MessageFamily.PURCHASE,
-                sourceLast4 = "3001",
+                sourceLast4 = "3401",
                 cardLast4 = "2210",
                 body = "شراء من نقاط البيع\nبطاقة مدى: 2210",
             ),
             parsedRecord(
                 id = "evt-refund",
                 family = MessageFamily.REFUND,
-                sourceLast4 = "3001",
+                sourceLast4 = "3401",
                 cardLast4 = "2210",
                 body = "استرداد\nبطاقة مدى: 2210",
             ),
@@ -122,7 +122,7 @@ class DebitCardOverviewBuilderTest {
             ownership = OwnershipStatus.OWNED,
             cardType = CardType.DEBIT,
             linkedAccountBankId = Bank.BANK_ALJAZIRA.id,
-            linkedAccountMaskedNumber = "3001",
+            linkedAccountMaskedNumber = "3401",
             firstSeenRawSmsId = "sms",
             lastSeenRawSmsId = "sms",
         )
@@ -144,19 +144,19 @@ class DebitCardOverviewBuilderTest {
 
     @Test
     fun internalAtmWithdrawal_hisabRaqam_attributesToLinkedDebitCard() {
-        val owned = "account:bank_aljazira:3001"
+        val owned = "account:bank_aljazira:3401"
         val body = """
             سحب نقدي داخلي صراف الي
-            بطاقة 8219:مدى
-            حساب رقم: 3001
-            بمبلغ: SAR 2,200.00
-            مكان السحب: جــدة - 7225
-            في: 2026-08-02 17:41
+            بطاقة 8405:مدى
+            حساب رقم: 3401
+            بمبلغ: SAR 2,300.00
+            مكان السحب: أبــها - 7318
+            في: 2026-08-02 17:56
         """.trimIndent()
         val cash = tx(
             id = "cash-atm",
             type = FinancialTransactionType.CASH_WITHDRAWAL,
-            amount = "2200.00",
+            amount = "2300.00",
             source = owned,
             linked = listOf("evt-cash-atm"),
         )
@@ -164,18 +164,18 @@ class DebitCardOverviewBuilderTest {
             parsedRecord(
                 id = "evt-cash-atm",
                 family = MessageFamily.WITHDRAWAL,
-                sourceLast4 = "3001",
-                cardLast4 = "8219",
+                sourceLast4 = "3401",
+                cardLast4 = "8405",
                 body = body,
             ),
         )
         val debit = CardRegistryEntry.forTest(
             bank = Bank.BANK_ALJAZIRA,
-            last4 = "8219",
+            last4 = "8405",
             ownership = OwnershipStatus.OWNED,
             cardType = CardType.DEBIT,
             linkedAccountBankId = Bank.BANK_ALJAZIRA.id,
-            linkedAccountMaskedNumber = "3001",
+            linkedAccountMaskedNumber = "3401",
             firstSeenRawSmsId = "sms",
             lastSeenRawSmsId = "sms",
         )
@@ -191,13 +191,13 @@ class DebitCardOverviewBuilderTest {
             zoneId = zoneId,
         )
 
-        assertEquals(BigDecimal("2200.00"), result.spendingByCardKey["BANK_ALJAZIRA:8219"]?.amount)
+        assertEquals(BigDecimal("2300.00"), result.spendingByCardKey["BANK_ALJAZIRA:8405"]?.amount)
         assertEquals(setOf("cash-atm"), result.transactionDebitSpendInvolvement.keys)
     }
 
     @Test
     fun billPaymentOnLinkedAccount_isExcludedFromMadaSpending() {
-        val owned = "account:bank_aljazira:3001"
+        val owned = "account:bank_aljazira:3401"
         val billPayment = tx(
             id = "bill-mada",
             type = FinancialTransactionType.BILL_PAYMENT,
@@ -209,7 +209,7 @@ class DebitCardOverviewBuilderTest {
             parsedRecord(
                 id = "evt-bill",
                 family = MessageFamily.BILL_PAYMENT,
-                sourceLast4 = "3001",
+                sourceLast4 = "3401",
                 cardLast4 = "2210",
                 body = "سداد فاتورة\nبطاقة مدى: 2210",
             ),
@@ -220,7 +220,7 @@ class DebitCardOverviewBuilderTest {
             ownership = OwnershipStatus.OWNED,
             cardType = CardType.DEBIT,
             linkedAccountBankId = Bank.BANK_ALJAZIRA.id,
-            linkedAccountMaskedNumber = "3001",
+            linkedAccountMaskedNumber = "3401",
             firstSeenRawSmsId = "sms",
             lastSeenRawSmsId = "sms",
         )

@@ -18,7 +18,7 @@ object AnalysisDashboardProjection {
                     sarEquivalents = sarEquivalents,
                 ),
                 merchantSpending = MerchantSpendingOverviewBuilder.build(
-                    transactions = transactions,
+                    transactions = expenseTransactions,
                     primaryCurrency = primaryCurrency,
                     sarEquivalents = sarEquivalents,
                 ),

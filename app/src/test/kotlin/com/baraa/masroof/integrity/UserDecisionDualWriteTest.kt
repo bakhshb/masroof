@@ -56,7 +56,7 @@ class UserDecisionDualWriteTest {
         val rawId = unpostedPurchase(world, ledger, "financial-type")
         val action = suspend { ledger.workflow.resolveAsFinancialType(review(world, rawId), FinancialTransactionType.FEE) }
         Case(action, accepted = { it is ReviewWorkflowResult.Success }) {
-            row(rawId, "FINANCIAL_TYPE", transactionType = "FEE", source = "account:BANK_ALJAZIRA:3001", posted = posted(world, rawId))
+            row(rawId, "FINANCIAL_TYPE", transactionType = "FEE", source = "account:BANK_ALJAZIRA:3401", posted = posted(world, rawId))
         }
     }
 
@@ -69,7 +69,7 @@ class UserDecisionDualWriteTest {
         val action = suspend { ledger.workflow.resolveTransferAsExternal(review(world, rawId), ExternalTransferDirection.OUTGOING) }
         Case(action, accepted = { it is ReviewWorkflowResult.Success }) {
             row(rawId, "EXTERNAL_TRANSFER", transactionType = "SELF_TRANSFER",
-                source = "account:BANK_ALJAZIRA:3001", destination = "account:BANK_ALJAZIRA:3002", posted = posted(world, rawId))
+                source = "account:BANK_ALJAZIRA:3401", destination = "account:BANK_ALJAZIRA:3402", posted = posted(world, rawId))
         }
     }
 
@@ -83,7 +83,7 @@ class UserDecisionDualWriteTest {
         val action = suspend { ledger.workflow.resolveSelfTransferPair(review(world, outgoing), review(world, incoming)) }
         Case(action, accepted = { it is ReviewWorkflowResult.Success }) {
             row(outgoing, "SELF_TRANSFER_PAIR", paired = incoming, transactionType = "SELF_TRANSFER",
-                source = "account:BANK_ALJAZIRA:3001", destination = "account:BANK_ALJAZIRA:3002", posted = posted(world, outgoing))
+                source = "account:BANK_ALJAZIRA:3401", destination = "account:BANK_ALJAZIRA:3402", posted = posted(world, outgoing))
         }
     }
 
@@ -114,7 +114,7 @@ class UserDecisionDualWriteTest {
         val transactionId = world.ftRepo.findByRawSmsId(rawId)!!.id
         val action = suspend { ledger.reclassification.reclassify(transactionId, FinancialTransactionType.FEE) }
         Case(action, accepted = { it is ReclassificationResult.Success }) {
-            row(rawId, "RECLASSIFY", transactionType = "FEE", source = "account:BANK_ALJAZIRA:3001", posted = posted(world, rawId))
+            row(rawId, "RECLASSIFY", transactionType = "FEE", source = "account:BANK_ALJAZIRA:3401", posted = posted(world, rawId))
         }
     }
 

@@ -233,7 +233,7 @@
     "bankId": "BANK_BARQ",
     "sender": "barq app",
     "id": "barq-transfer-in-no-destination",
-    "body": "حوالة واردة داخلية\n100.00 SAR\nحساب المرسل: **5555\n2026-10-02 22:01",
+    "body": "حوالة واردة داخلية\n100.00 SAR\nحساب المرسل: **5555\n2026-10-02 22:16",
     "family": "TRANSFER_IN",
     "amount": "100.00",
     "cardChannel": null,

@@ -32,7 +32,8 @@ class PatternsContainer(
             storage.messagePatternStore, storage.databaseAccessGate, bundledBanks = storage.bundledPatternBanks,
             appLogService = storage.appLogService,
             activation = PatternApprovalWorkflow(storage.messagePatternStore, storage.databaseAccessGate,
-                storage.accountRegistryRepository, review.ownershipConfirmationService, storage.cardRegistryRepository),
+                storage.accountRegistryRepository, review.ownershipConfirmationService, storage.cardRegistryRepository,
+                review.reviewWorkflowService::reconcileOwnershipChange),
             pendingPreview = PendingPatternsWorkflow(
                 storage.messagePatternStore, storage.databaseAccessGate,
                 storage.reviewRepository, storage.rawSmsRepository, storage.parsedEventRepository, storage.userDecisionRepository,

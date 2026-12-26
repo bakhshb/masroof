@@ -298,7 +298,7 @@ class LedgerWriterScopeTest {
         /** AlJazira has a fixed zone; SNB keeps the stored zone (`BankTransactionTimePolicy`). */
         val ACCOUNTS = listOf("1111", "2222", "3333").map { AccountReference(Bank.BANK_ALJAZIRA, it) } +
             listOf("5555", "6666").map { AccountReference(Bank.fromId("BANK_SNB"), it) }
-        val CARD = CardReference(Bank.BANK_ALJAZIRA, "7271")
+        val CARD = CardReference(Bank.BANK_ALJAZIRA, "7384")
         val LOAN = LoanReference(Bank.BANK_ALJAZIRA, LoanType.PERSONAL)
     }
 }

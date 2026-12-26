@@ -53,7 +53,7 @@ class ReportedMessagesJourneyTest {
         var c=AppContainer(TestStorageContext(host),smsDataSourceOverride=source)
         val store=ViewModelStore()
         try {
-            val account=AccountReference(bank,"3001"); val card=CardReference(bank,"8219")
+            val account=AccountReference(bank,"3401"); val card=CardReference(bank,"8405")
             c.review.onboardingOwnershipWorkflow.confirmAccountOwned(account)
             c.review.onboardingOwnershipWorkflow.confirmCardOwned(card)
             c.storage.cardRegistryRepository.configure(card,CardConfiguration(CardNetwork.MADA,CardType.DEBIT,linkedAccount=account))
@@ -62,11 +62,11 @@ class ReportedMessagesJourneyTest {
             val rows=c.storage.financialTransactionRepository.listAll().sortedBy {it.id}
             assertEquals(rows.toString(),3,rows.size)
             assertTrue(c.storage.reviewRepository.listRequired().toString(),c.storage.reviewRepository.listRequired().isEmpty())
-            assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_OUT,rows.single {it.amount.amount.toPlainString()=="100.00"}.type)
-            assertEquals(FinancialTransactionType.EXPENSE,rows.single {it.amount.amount.toPlainString()=="300.00"}.type)
-            assertEquals(FinancialTransactionType.BILL_PAYMENT,rows.single {it.amount.amount.toPlainString()=="16.23"}.type)
-            assertEquals("card:BANK_ALJAZIRA:8219",rows.single {it.amount.amount.toPlainString()=="300.00"}.sourceContainerId)
-            assertTrue(rows.filter {it.amount.amount.toPlainString()!="300.00"}.all {it.sourceContainerId=="account:BANK_ALJAZIRA:3001"})
+            assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_OUT,rows.single {it.amount.amount.toPlainString()=="110.00"}.type)
+            assertEquals(FinancialTransactionType.EXPENSE,rows.single {it.amount.amount.toPlainString()=="320.00"}.type)
+            assertEquals(FinancialTransactionType.BILL_PAYMENT,rows.single {it.amount.amount.toPlainString()=="18.47"}.type)
+            assertEquals("card:BANK_ALJAZIRA:8405",rows.single {it.amount.amount.toPlainString()=="320.00"}.sourceContainerId)
+            assertTrue(rows.filter {it.amount.amount.toPlainString()!="320.00"}.all {it.sourceContainerId=="account:BANK_ALJAZIRA:3401"})
             val records=c.storage.parsedEventRepository.listAll()
             assertTrue(records.all {it.details.occurredAtLocal!=null && it.event.occurredAt==null})
             for(record in records) assertEquals(InterpretationOrigin.RULES,c.patterns.interpretationProvenanceWorkflow.load(record.event.rawSmsId).origin)
@@ -92,8 +92,8 @@ class ReportedMessagesJourneyTest {
                 compose.waitUntil(20_000) {!dashboard.uiState.value.selectedTransactionSmsLoading && dashboard.uiState.value.selectedTransactionSms.isNotEmpty()}
                 compose.onNodeWithTag("interpretation_provenance").performScrollTo().assertIsDisplayed()
                 compose.onNodeWithText(host.getString(R.string.lab_template_source)).assertDoesNotExist()
-                val family=mapOf("100.00" to R.string.review_family_transfer_out,"300.00" to R.string.review_family_purchase,
-                    "16.23" to R.string.review_family_bill_payment).getValue(row.amount.amount.toPlainString())
+                val family=mapOf("110.00" to R.string.review_family_transfer_out,"320.00" to R.string.review_family_purchase,
+                    "18.47" to R.string.review_family_bill_payment).getValue(row.amount.amount.toPlainString())
                 compose.onNodeWithText(host.getString(R.string.lab_inferred_family,host.getString(family))).performScrollTo().assertIsDisplayed()
                 screenshot("reported-${row.amount.amount.toPlainString().replace('.','-')}-dark")
             }
@@ -106,8 +106,8 @@ class ReportedMessagesJourneyTest {
         val store=ViewModelStore()
         try {
             runBlocking {
-                c.review.onboardingOwnershipWorkflow.confirmAccountOwned(AccountReference(bank,"3001"))
-                c.sms.processRawSmsUseCase.ingest(raw("manual-transfer","حركة خاصة جديدة\nمن حساب: 3001\nالى حساب: 9466\nمبلغ: SAR 55\nفي: 2026-10-06 17:43"))
+                c.review.onboardingOwnershipWorkflow.confirmAccountOwned(AccountReference(bank,"3401"))
+                c.sms.processRawSmsUseCase.ingest(raw("manual-transfer","حركة خاصة جديدة\nمن حساب: 3401\nالى حساب: 9358\nمبلغ: SAR 55\nفي: 2026-10-06 17:58"))
             }
             lateinit var viewModel: ReviewViewModel
             compose.runOnUiThread {viewModel=ViewModelProvider(store,reviewViewModelFactory(c.storage, c.maintenance, c.review, c.sms, c.patterns))[ReviewViewModel::class.java]}
@@ -179,11 +179,11 @@ class ReportedMessagesJourneyTest {
         TestRuntime.reset(host)
         val c=AppContainer(TestStorageContext(host))
         try {
-            val source=AccountReference(bank,"3001");val destination=AccountReference(bank,"3002")
+            val source=AccountReference(bank,"3401");val destination=AccountReference(bank,"3402")
             c.review.onboardingOwnershipWorkflow.confirmAccountOwned(source)
             c.review.onboardingOwnershipWorkflow.confirmAccountOwned(destination)
             suspend fun prepare(id: String, from: AccountReference?, to: AccountReference?): String {
-                c.sms.processRawSmsUseCase.ingest(raw(id,"حركة خاصة جديدة\nمن حساب: 3001\nمبلغ: SAR 55\nفي: 2026-10-06 17:43"))
+                c.sms.processRawSmsUseCase.ingest(raw(id,"حركة خاصة جديدة\nمن حساب: 3401\nمبلغ: SAR 55\nفي: 2026-10-06 17:58"))
                 val record=requireNotNull(c.storage.parsedEventRepository.findByRawSmsId(id))
                 c.storage.parsedEventRepository.save(record.event.copy(sourceAccountRef=from,destinationAccountRef=to),record.details)
                 return requireNotNull(c.storage.reviewRepository.findByRawSmsId(id)).id
@@ -193,7 +193,7 @@ class ReportedMessagesJourneyTest {
             assertTrue(c.review.reviewWorkflowService.resolveAsFinancialType(own,FinancialTransactionType.SELF_TRANSFER) is ReviewWorkflowResult.Success)
             val missing=prepare("manual-missing",null,destination)
             assertTrue(c.review.reviewWorkflowService.resolveAsFinancialType(missing,FinancialTransactionType.SELF_TRANSFER) is ReviewWorkflowResult.Rejected)
-            val incoming=prepare("manual-incoming",AccountReference(Bank("BANK_RIYAD"),"3001"),destination)
+            val incoming=prepare("manual-incoming",AccountReference(Bank("BANK_RIYAD"),"3401"),destination)
             assertTrue(c.review.reviewWorkflowService.resolveAsFinancialType(incoming,FinancialTransactionType.EXTERNAL_TRANSFER_IN) is ReviewWorkflowResult.Success)
             val unowned=prepare("manual-unowned",AccountReference(bank,"3999"),null)
             assertTrue(c.review.reviewWorkflowService.resolveAsFinancialType(unowned,FinancialTransactionType.EXTERNAL_TRANSFER_OUT) is ReviewWorkflowResult.Rejected)
@@ -208,7 +208,7 @@ class ReportedMessagesJourneyTest {
         var c=TestRuntime.container(host)
         try {
             c.maintenance.awaitPostStartupBackgroundWorkForTesting()
-            val account=AccountReference(bank,"3001");val card=CardReference(bank,"8219")
+            val account=AccountReference(bank,"3401");val card=CardReference(bank,"8405")
             c.review.onboardingOwnershipWorkflow.confirmAccountOwned(account)
             c.review.onboardingOwnershipWorkflow.confirmCardOwned(card)
             c.storage.cardRegistryRepository.configure(card,CardConfiguration(CardNetwork.MADA,CardType.DEBIT,linkedAccount=account))
@@ -231,7 +231,7 @@ class ReportedMessagesJourneyTest {
             requireNotNull(c.learning.interpretationService).synchronizeFeedback()
             // A worker admitted by the previous container can retry during close/reopen; cover one default backoff.
             withTimeout(androidx.work.WorkRequest.DEFAULT_BACKOFF_DELAY_MILLIS + 15_000) {while(c.storage.financialTransactionRepository.listAll().size!=3 || c.storage.reviewRepository.listRequired().isNotEmpty()) delay(50)}
-            assertEquals(setOf("100.00","300.00","16.23"),c.storage.financialTransactionRepository.listAll().map {it.amount.amount.toPlainString()}.toSet())
+            assertEquals(setOf("110.00","320.00","18.47"),c.storage.financialTransactionRepository.listAll().map {it.amount.amount.toPlainString()}.toSet())
             assertEquals(3,c.storage.rawSmsRepository.listIdsByReceivedAt().size)
         } finally {TestRuntime.reset(host)}
     }

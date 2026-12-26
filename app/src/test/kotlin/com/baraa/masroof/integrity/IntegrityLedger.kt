@@ -201,12 +201,12 @@ internal class IntegrityLedger(val world: DashboardLedgerWorld) {
     }
 
     private val retryWrites = object : ProcessingRetryRepository by retries {
-        override suspend fun clear(rawSmsIds: List<String>) {
+        override suspend fun clear(marks: Map<String, Instant>) {
             if (faults.clearBeforeFailures > 0) {
                 faults.clearBeforeFailures -= 1
                 throw IOException("before clearing recovery state")
             }
-            retries.clear(rawSmsIds)
+            retries.clear(marks)
         }
     }
 
@@ -294,6 +294,7 @@ internal class IntegrityLedger(val world: DashboardLedgerWorld) {
         clock = clock,
         appLogService = NoOpAppLog,
         processingRecovery = noOpProcessingRecovery(),
+        inTransaction = { write -> world.db.withTransaction(write) },
     )
 
 
@@ -370,18 +371,18 @@ internal fun providerRow(
 
 internal fun intraOut(local: String): String = """
     حوالة صادرة الى حسابك الجاري
-    من: 3001
+    من: 3401
     مبلغ: SAR 2,000.00
-    إلى: 3002
+    إلى: 3402
     في: $local
 """.trimIndent()
 
 internal fun intraIn(local: String): String = """
     حوالة واردة داخلية
     مبلغ: SAR 2,000.00
-    إلى: 3002
+    إلى: 3402
     اسم المرسل: TEST_PERSON
-    رقم حساب المرسل: 3001
+    رقم حساب المرسل: 3401
     البنك المرسل: بنك الجزيرة
     في: $local
 """.trimIndent()
@@ -391,13 +392,13 @@ internal fun bakeryPurchaseBody(): String = """
     بطاقة مدى: 2210
     لدى: TEST_BAKERY
     بمبلغ: 15.50 SAR
-    خصمت من حساب: 3001
+    خصمت من حساب: 3401
     في: 09:15 05-09-2026
 """.trimIndent()
 
 internal fun usdPurchaseBody(): String = """
     شراء عبر الانترنت
-    بطاقة ائتمانية: 7271
+    بطاقة ائتمانية: 7384
     لدى: TEST_FX_SHOP
     بمبلغ: USD 10.00
     في: 2026-09-06 10:00
@@ -405,8 +406,8 @@ internal fun usdPurchaseBody(): String = """
 
 internal fun balanceNoticeBody(): String = """
     إشعار رصيد
-    حساب: 3001
-    الرصيد المتاح: SAR 17230.03
+    حساب: 3401
+    الرصيد المتاح: SAR 16482.57
     في: 2026-09-04 08:00
 """.trimIndent()
 
@@ -433,16 +434,16 @@ internal fun seededOrders(
     return orders.map { it.key to it.value }
 }
 
-/** Owned account 3001 with debit card 2210. */
+/** Owned account 3401 with debit card 2210. */
 internal suspend fun purchaseLedger(world: DashboardLedgerWorld): IntegrityLedger {
-    ownAccounts(world, listOf("3001"))
+    ownAccounts(world, listOf("3401"))
     ownCard(world, "2210", CardType.DEBIT)
     return IntegrityLedger(world)
 }
 
-/** Owned accounts 3001 and 3002. */
+/** Owned accounts 3401 and 3402. */
 internal suspend fun transferLedger(world: DashboardLedgerWorld): IntegrityLedger {
-    ownAccounts(world, listOf("3001", "3002"))
+    ownAccounts(world, listOf("3401", "3402"))
     return IntegrityLedger(world)
 }
 

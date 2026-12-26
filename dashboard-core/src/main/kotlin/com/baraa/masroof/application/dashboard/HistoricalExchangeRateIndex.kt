@@ -2,6 +2,7 @@ package com.baraa.masroof.application.dashboard
 
 import com.baraa.masroof.core.money.Currency
 import com.baraa.masroof.domain.assembly.TransactionTiming
+import com.baraa.masroof.domain.model.MerchantNameNormalizer
 import com.baraa.masroof.domain.model.RawSms
 import com.baraa.masroof.parsing.repository.ParsedEventRecord
 import java.math.BigDecimal

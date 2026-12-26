@@ -4,7 +4,7 @@
   "periodAnchor": "2026-09-10",
   "description": "Two inbox purchases with the same merchant and amount on different days stay two movements.",
   "ownedAccounts": [
-    {"bank": "BANK_ALJAZIRA", "masked": "3001"}
+    {"bank": "BANK_ALJAZIRA", "masked": "3401"}
   ],
   "ownedCards": [
     {"bank": "BANK_ALJAZIRA", "last4": "2210", "type": "DEBIT"}
@@ -13,13 +13,13 @@
     {
       "providerMessageId": "inbox-grocer-02",
       "sender": "AlJazira",
-      "body": "شراء من نقاط البيع\nبطاقة مدى: 2210\nلدى: TEST_GROCER\nبمبلغ: 40.00 SAR\nخصمت من حساب: 3001\nفي: 11:05 02-09-2026",
+      "body": "شراء من نقاط البيع\nبطاقة مدى: 2210\nلدى: TEST_GROCER\nبمبلغ: 40.00 SAR\nخصمت من حساب: 3401\nفي: 11:05 02-09-2026",
       "receivedAt": "2026-09-02T08:05:00Z"
     },
     {
       "providerMessageId": "inbox-grocer-04",
       "sender": "AlJazira",
-      "body": "شراء من نقاط البيع\nبطاقة مدى: 2210\nلدى: TEST_GROCER\nبمبلغ: 40.00 SAR\nخصمت من حساب: 3001\nفي: 11:05 04-09-2026",
+      "body": "شراء من نقاط البيع\nبطاقة مدى: 2210\nلدى: TEST_GROCER\nبمبلغ: 40.00 SAR\nخصمت من حساب: 3401\nفي: 11:05 04-09-2026",
       "receivedAt": "2026-09-04T08:05:00Z"
     }
   ],
@@ -32,7 +32,7 @@
         "amount": "40.00",
         "currency": "SAR",
         "bank": "BANK_ALJAZIRA",
-        "sourceAccount": "3001",
+        "sourceAccount": "3401",
         "cardLast4": "2210"
       },
       {
@@ -41,7 +41,7 @@
         "amount": "40.00",
         "currency": "SAR",
         "bank": "BANK_ALJAZIRA",
-        "sourceAccount": "3001",
+        "sourceAccount": "3401",
         "cardLast4": "2210"
       }
     ],
@@ -50,14 +50,14 @@
         "type": "EXPENSE",
         "amount": "40.00",
         "currency": "SAR",
-        "source": "account:BANK_ALJAZIRA:3001",
+        "source": "account:BANK_ALJAZIRA:3401",
         "linkedRawSmsCount": 1
       },
       {
         "type": "EXPENSE",
         "amount": "40.00",
         "currency": "SAR",
-        "source": "account:BANK_ALJAZIRA:3001",
+        "source": "account:BANK_ALJAZIRA:3401",
         "linkedRawSmsCount": 1
       }
     ],
@@ -66,14 +66,14 @@
         "type": "EXPENSE",
         "amount": "40.00",
         "currency": "SAR",
-        "source": "account:BANK_ALJAZIRA:3001",
+        "source": "account:BANK_ALJAZIRA:3401",
         "linkedRawSmsCount": 1
       },
       {
         "type": "EXPENSE",
         "amount": "40.00",
         "currency": "SAR",
-        "source": "account:BANK_ALJAZIRA:3001",
+        "source": "account:BANK_ALJAZIRA:3401",
         "linkedRawSmsCount": 1
       }
     ],
@@ -85,7 +85,7 @@
     "accounts": [
       {
         "bank": "BANK_ALJAZIRA",
-        "masked": "3001",
+        "masked": "3401",
         "posPurchases": "80.00",
         "cashPosition": "-80.00"
       }

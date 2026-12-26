@@ -1,5 +1,6 @@
 package com.baraa.masroof.presentation.review
 
+import com.baraa.masroof.application.patterns.ReviewPatternState
 import com.baraa.masroof.application.locale.AppLocale
 import com.baraa.masroof.application.locale.AppLocaleRepository
 import com.baraa.masroof.application.review.ReviewDetailLoader
@@ -22,6 +23,7 @@ internal class ReviewPresentationMapper(
     private val selectableBanks: List<Bank>,
     private val appLocaleRepository: AppLocaleRepository,
     private val zoneId: ZoneId,
+    private val patternState: suspend (bankId: String, reviewId: String) -> ReviewPatternState?,
 ) {
     private val languageTag: String
         get() = appLocaleRepository.getLanguageTag()
@@ -103,6 +105,7 @@ internal class ReviewPresentationMapper(
         } else {
             null
         }
+        val patternState = if (ignored) null else detail.bankId?.let { patternState(it, review.id) }
         return ReviewDetailUi(
             id = review.id,
             rawSmsId = review.rawSmsId,
@@ -118,10 +121,11 @@ internal class ReviewPresentationMapper(
             amount = detail.amount,
             merchant = detail.merchant,
             counterparty = detail.counterparty,
-            reasonLabels = review.reasons + listOfNotNull(ReviewReasonLabels.USER_SELECTED_BANK.takeIf { detail.bankSelectedByUser }),
+            reasonLabels = listOfNotNull(ReviewReasonLabels.PATTERN_CONFLICT.takeIf { patternState?.conflict == true }) + review.reasons +
+                listOfNotNull(ReviewReasonLabels.USER_SELECTED_BANK.takeIf { detail.bankSelectedByUser }),
             pairCandidates = pairCandidates,
             showExternalTransferAction = !ignored && (isTransferOut || isTransferIn) &&
-                (pendingMatch || review.kind == ReviewKind.NEEDS_REVIEW),
+                reviewWorkflowService.canResolveTransferAsExternal(review.rawSmsId),
             transferBetweenOwnAccounts = !ignored && (isTransferOut || isTransferIn) &&
                 reviewWorkflowService.transferResolvesBetweenOwnAccounts(review.rawSmsId),
             showIncomingIncomeAction = !ignored && pendingMatch && isTransferIn,
@@ -137,6 +141,7 @@ internal class ReviewPresentationMapper(
             showRestoreActions = ignored,
             resolvedAtLabel = resolvedAtLabel,
             bankChoices = bankChoicesFor(review, ignored),
+            approvalPatternId = patternState?.awaitingApproval,
         )
     }
 

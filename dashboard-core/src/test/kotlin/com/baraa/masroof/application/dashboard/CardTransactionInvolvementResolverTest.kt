@@ -37,7 +37,7 @@ class CardTransactionInvolvementResolverTest {
             parsedRecord(
                 id = "evt-1",
                 cardLast4 = "3109",
-                sourceLast4 = "3001",
+                sourceLast4 = "3401",
             ),
         )
 
@@ -93,7 +93,7 @@ class CardTransactionInvolvementResolverTest {
     fun buildIndex_doesNotInferCardFromSmsBodyWhenParsedCardRefMissing() {
         val txWithParsedRef = tx(
             id = "atm",
-            source = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
+            source = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
             linked = listOf("evt-atm"),
         )
         val parsedRecords = listOf(
@@ -123,12 +123,12 @@ class CardTransactionInvolvementResolverTest {
             direction = MoneyDirection.OUTGOING,
             amount = Money.of("2200.00", Currency.SAR),
             purchaseChannel = null,
-            sourceAccountRef = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+            sourceAccountRef = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
             destinationAccountRef = null,
             cardRef = null,
             merchant = null,
             counterparty = null,
-            occurredAt = Instant.parse("2026-08-02T17:41:00Z"),
+            occurredAt = Instant.parse("2026-08-02T17:56:00Z"),
             bankNetworkType = null,
             confidence = Confidence(1.0),
             parseStatus = ParseStatus.SUCCESS,
@@ -138,8 +138,8 @@ class CardTransactionInvolvementResolverTest {
 
     @Test
     fun sameLast4AtTwoBanks_staysTwoCardKeys() {
-        val aljazira = FinancialContainerIdFactory.cardId(Bank.BANK_ALJAZIRA, "7271")
-        val other = FinancialContainerIdFactory.cardId(Bank("OTHER_BANK"), "7271")
+        val aljazira = FinancialContainerIdFactory.cardId(Bank.BANK_ALJAZIRA, "7384")
+        val other = FinancialContainerIdFactory.cardId(Bank("OTHER_BANK"), "7384")
         val index = CardTransactionInvolvementResolver.buildIndex(
             transactions = listOf(
                 tx(id = "alj", source = aljazira, linked = emptyList()),
@@ -148,13 +148,13 @@ class CardTransactionInvolvementResolverTest {
             parsedRecords = emptyList(),
         )
 
-        assertEquals(setOf("BANK_ALJAZIRA:7271"), index.getValue("alj"))
-        assertEquals(setOf("OTHER_BANK:7271"), index.getValue("other"))
+        assertEquals(setOf("BANK_ALJAZIRA:7384"), index.getValue("alj"))
+        assertEquals(setOf("OTHER_BANK:7384"), index.getValue("other"))
         assertTrue(
-            CardTransactionInvolvementResolver.matchesCard("alj", "BANK_ALJAZIRA", "7271", index),
+            CardTransactionInvolvementResolver.matchesCard("alj", "BANK_ALJAZIRA", "7384", index),
         )
         assertTrue(
-            !CardTransactionInvolvementResolver.matchesCard("alj", "OTHER_BANK", "7271", index),
+            !CardTransactionInvolvementResolver.matchesCard("alj", "OTHER_BANK", "7384", index),
         )
     }
 }

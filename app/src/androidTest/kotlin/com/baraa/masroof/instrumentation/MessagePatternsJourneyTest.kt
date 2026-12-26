@@ -31,145 +31,7 @@ import com.baraa.masroof.testsupport.NoOpAppLog
 
 @RunWith(AndroidJUnit4::class)
 class MessagePatternsJourneyTest {
-    // The prefilled selection repeats the value as text, so a chip is found by its span.
-    private fun candidateTag(body: String, value: String) = body.indexOf(value).let { "pattern-candidate-$it-${it + value.length}" }
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
-
-    @Test fun teachPreviewSaveAndDisableInArabic() = runBlocking {
-        val patternDb = Room.inMemoryDatabaseBuilder(compose.activity, MasroofDatabase::class.java).build()
-        val store = MessagePatternStore(patternDb)
-        val workflow = MessagePatternsWorkflow(store, DatabaseAccessGate(), appLogService = NoOpAppLog)
-        workflow.saveBank(0, BankMessagePatterns("STC", listOf("STC Bank"), "بنك التجربة"))
-        val dark = androidx.compose.runtime.mutableStateOf(false)
-        compose.setContent {
-            val localized = AppLocaleContext.wrap(LocalContext.current, "ar")
-            CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides localized.resources.configuration) {
-                MasroofTheme(darkTheme = dark.value) { Surface { MessagePatternsScreen(workflow, "STC", onBack = {}) } }
-            }
-        }
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(compose.ar(R.string.pattern_teach)).fetchSemanticsNodes().isNotEmpty() }
-        capture("pattern-bank")
-        compose.clickAr(R.string.pattern_teach)
-        compose.onNodeWithTag("pattern-body").performScrollTo().performTextInput("Payment\nAmount:10SAR\nTo:SHOP")
-        compose.clickAr(R.string.teaching_next)
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("10SAR").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag(candidateTag("Payment\nAmount:10SAR\nTo:SHOP", "10SAR")).performScrollTo().performClick()
-        compose.onNodeWithTag("pattern-bind").performClick()
-        compose.clickAr(R.string.pattern_preview)
-        compose.clickAr(R.string.teaching_try_another)
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("pattern-sample").fetchSemanticsNodes().isNotEmpty() }
-        assertTrue(store.load().banks.single().patterns.isEmpty())
-        compose.onNodeWithTag("pattern-sample").performScrollTo().performTextInput("Payment\nAmount:250SAR\nTo:SHOP")
-        compose.clickAr(R.string.pattern_test)
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("مبلغ العملية: 250SAR").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("مبلغ العملية: 250SAR").performScrollTo().assertIsDisplayed()
-        capture("pattern-preview")
-        compose.onNodeWithContentDescription(compose.ar(R.string.settings_back)).performClick()
-        compose.clickAr(R.string.settings_save)
-        compose.waitUntil(10_000) { store.load().banks.single().patterns.size == 1 }
-        val patternId = store.load().banks.single().currentPatterns.single().id
-        // A taught pattern starts off until the user switches it on.
-        assertFalse(store.load().banks.single().currentPatterns.single().enabled)
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("pattern-toggle-STC-$patternId").fetchSemanticsNodes().isNotEmpty() }
-        capture("pattern-disabled")
-        compose.runOnIdle { dark.value = true }
-        capture("pattern-disabled-dark")
-        compose.onNodeWithTag("pattern-toggle-STC-$patternId").performScrollTo().performClick()
-        compose.waitUntil(10_000) { store.load().banks.single().patterns.size == 2 }
-        assertTrue(store.load().banks.single().currentPatterns.single().enabled)
-        compose.onNodeWithContentDescription(compose.ar(R.string.teaching_saved_patterns)).performClick()
-        compose.clickAr(R.string.pattern_teach)
-        compose.onNodeWithTag("pattern-body").performScrollTo().performTextInput("Payment\nAmount:30SAR")
-        compose.clickAr(R.string.teaching_next)
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("30SAR").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("pattern-body").assertExists()
-        // Exercise the editor's Back action directly; Gboard may consume a hardware Back even after hiding.
-        compose.onNodeWithContentDescription(compose.ar(R.string.settings_back)).performClick()
-        compose.onNodeWithText(compose.ar(R.string.teaching_next)).assertExists()
-        compose.onNodeWithContentDescription(compose.ar(R.string.settings_back)).performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(compose.ar(R.string.pattern_teach)).fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(2, store.load().banks.single().patterns.size)
-        patternDb.close()
-        Unit
-    }
-
-    @Test fun reviewSourcePrefillsImmutableTextAndReturnsWithoutResolvingReview() = runBlocking {
-        val patternDb = Room.inMemoryDatabaseBuilder(compose.activity, MasroofDatabase::class.java).build()
-        val store = MessagePatternStore(patternDb)
-        val workflow = MessagePatternsWorkflow(store, DatabaseAccessGate(), appLogService = NoOpAppLog)
-        val source = com.baraa.masroof.application.patterns.PatternTeachingSource(null, "STC Bank", "Payment\nAmount:73SAR")
-        val returned = androidx.compose.runtime.mutableStateOf(false)
-        compose.setContent {
-            val localized = AppLocaleContext.wrap(LocalContext.current, "ar")
-            CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides localized.resources.configuration) {
-                MasroofTheme { Surface {
-                    if (returned.value) androidx.compose.material3.Text("Review remains pending")
-                    else MessagePatternsScreen(workflow, source = source, onBack = { returned.value = true })
-                } }
-            }
-        }
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(compose.ar(R.string.pattern_add_bank)).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("STC Bank").assertRejectsTextEdits("STC Bank")
-        compose.onNodeWithText(compose.ar(R.string.pattern_bank_name)).performTextInput("بنك التجربة")
-        compose.clickAr(R.string.pattern_add_bank)
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("pattern-body").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("pattern-body").assertRejectsTextEdits(source.body)
-        compose.clickAr(R.string.teaching_next)
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("73SAR").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag(candidateTag(source.body, "73SAR")).performScrollTo().performClick()
-        compose.onNodeWithTag("pattern-bind").performClick()
-        compose.clickAr(R.string.pattern_preview)
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(compose.ar(R.string.settings_save)).fetchSemanticsNodes().isNotEmpty() }
-        capture("pattern-from-review")
-        compose.clickAr(R.string.settings_save)
-        compose.onNodeWithContentDescription(compose.ar(R.string.teaching_return_review)).performClick()
-        compose.waitUntil(10_000) { returned.value }
-        assertEquals(listOf("STC Bank"), store.load().banks.single().senders)
-        assertEquals(1, store.load().banks.single().patterns.size)
-        assertEquals("Payment\nAmount:73SAR", source.body)
-        patternDb.close()
-        Unit
-    }
-
-    @Test fun copyFromReviewSurvivesRotationAndBackReturnsToThePattern() = runBlocking {
-        val patternDb = Room.inMemoryDatabaseBuilder(compose.activity, MasroofDatabase::class.java).build()
-        val store = MessagePatternStore(patternDb)
-        val workflow = MessagePatternsWorkflow(store, DatabaseAccessGate(), appLogService = NoOpAppLog)
-        val source = com.baraa.masroof.application.patterns.PatternTeachingSource(null, "STC Bank", "Payment\nAmount:73SAR")
-        val returned = androidx.compose.runtime.mutableStateOf(false)
-        val restoration = androidx.compose.ui.test.junit4.StateRestorationTester(compose)
-        restoration.setContent {
-            val localized = AppLocaleContext.wrap(LocalContext.current, "ar")
-            CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides localized.resources.configuration) {
-                MasroofTheme { Surface {
-                    if (returned.value) androidx.compose.material3.Text("Review remains pending")
-                    else MessagePatternsScreen(workflow, source = source, onBack = { returned.value = true })
-                } }
-            }
-        }
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(compose.ar(R.string.pattern_add_bank)).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText(compose.ar(R.string.pattern_bank_name)).performTextInput("بنك التجربة")
-        compose.clickAr(R.string.pattern_add_bank)
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("pattern-body").fetchSemanticsNodes().isNotEmpty() }
-        compose.clickAr(R.string.teaching_next)
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("73SAR").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag(candidateTag(source.body, "73SAR")).performScrollTo().performClick()
-        compose.onNodeWithTag("pattern-bind").performClick()
-        compose.clickAr(R.string.pattern_preview)
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(compose.ar(R.string.settings_save)).fetchSemanticsNodes().isNotEmpty() }
-        compose.clickAr(R.string.settings_save)
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("pattern-copy").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("pattern-copy").performScrollTo().performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("pattern-body").fetchSemanticsNodes().isNotEmpty() }
-        // A copy is a teaching step inside the pattern; after rotation, Back must still return to that pattern, not leave to Review.
-        restoration.emulateSavedInstanceStateRestore()
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("pattern-body").fetchSemanticsNodes().isNotEmpty() }
-        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        compose.waitUntil(10_000) { returned.value || compose.onAllNodesWithTag("pattern-copy").fetchSemanticsNodes().isNotEmpty() }
-        assertFalse("Back from a restored copy left the pattern screen", returned.value)
-        patternDb.close()
-        Unit
-    }
 
     @Test fun bankPagePreviewsPendingMessagesWithoutRemovingReviews() = runBlocking {
         val context = compose.activity
@@ -184,7 +46,7 @@ class MessagePatternsJourneyTest {
             val ingestion = com.baraa.masroof.application.review.IngestionReviewService(reviews,
                 com.baraa.masroof.sms.time.InstantClock { java.time.Instant.parse("2026-08-01T00:00:00Z") })
             val body = "Payment\nAmount:10SAR"
-            val pattern = com.baraa.masroof.engine.bank.patterns.SavedMessagePattern.fromChoices("purchase", "STC", "STC Bank", "PURCHASE", body,
+            val pattern = com.baraa.masroof.engine.bank.patterns.taughtPattern("purchase", "STC", "STC Bank", "PURCHASE", body,
                 listOf(com.baraa.masroof.engine.bank.patterns.FieldChoice("amount", body.indexOf("10SAR"), body.length)))
             store.saveBank(0, BankMessagePatterns("STC", listOf("STC Bank"), "بنك التجربة", listOf(pattern)))
             for ((index, amount) in listOf("10", "250").withIndex()) {
@@ -231,7 +93,7 @@ class MessagePatternsJourneyTest {
         Unit
     }
 
-    @Test fun stcBundledPatternsAppearWithoutTeachingAndKeepUserDisable() = runBlocking {
+    @Test fun stcBundledPatternsAppearAndKeepUserDisable() = runBlocking {
         val patternDb = Room.inMemoryDatabaseBuilder(compose.activity, MasroofDatabase::class.java).build()
         try {
             val banks = com.baraa.masroof.data.patterns.MessagePatternConfigurationCodec.decode(
@@ -257,14 +119,4 @@ class MessagePatternsJourneyTest {
     }
 
     private fun capture(name: String) = ScreenshotArtifactWriter.capture(compose, "pattern-journey", name)
-
-    /** Read-only text either has no SetText action (Compose 1.8+) or ignores it; the text must stay. */
-    private fun androidx.compose.ui.test.SemanticsNodeInteraction.assertRejectsTextEdits(original: String) {
-        if (androidx.compose.ui.semantics.SemanticsActions.SetText in fetchSemanticsNode().config) {
-            performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetText) {
-                it(androidx.compose.ui.text.AnnotatedString("changed"))
-            }
-        }
-        assertTextContains(original)
-    }
 }

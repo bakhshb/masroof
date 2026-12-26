@@ -34,9 +34,7 @@ fun settingsViewModelFactory(
             appLocaleRepository = storage.appLocaleRepository,
             themePreferencesRepository = storage.themePreferencesRepository,
             databaseBackupService = backup.databaseBackupService,
-            reconcileOwnershipChange = { change ->
-                review.reviewWorkflowService.reconcileOwnershipChange(change)
-            },
+            reconcileOwnershipChange = review.reviewWorkflowService::reconcileOwnershipChange,
             reparseStoredEvents = { sms.reparseAllStoredEvents() },
             permissionStateProvider = permissionStateProvider,
             appVersion = appVersion,

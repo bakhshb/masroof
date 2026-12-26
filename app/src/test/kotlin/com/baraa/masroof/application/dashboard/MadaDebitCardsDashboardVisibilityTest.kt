@@ -34,12 +34,12 @@ class MadaDebitCardsDashboardVisibilityTest {
     fun ownedMadaCardsWithoutDebitType_appearInDashboardDebitList() {
         val registry = listOf(
             creditCard("1111"),
-            ownedMadaWithoutMetadata("8219"),
+            ownedMadaWithoutMetadata("8405"),
             ownedMadaWithoutMetadata("5555"),
             ownedMadaWithoutMetadata("7777"),
         )
         val parsedRecords = listOf(
-            parsedMadaPurchase("evt-8219", "sms-8219", "8219"),
+            parsedMadaPurchase("evt-8405", "sms-8405", "8405"),
             parsedMadaPurchase("evt-5555", "sms-5555", "5555"),
             parsedMadaPurchase("evt-7777", "sms-7777", "7777"),
         )
@@ -59,7 +59,7 @@ class MadaDebitCardsDashboardVisibilityTest {
         assertEquals(1, facilities.facilities.size)
         assertEquals(
             "Expected owned Mada cards with debit SMS evidence in debitCards",
-            listOf("5555", "7777", "8219"),
+            listOf("5555", "7777", "8405"),
             facilities.debitCards.map { it.last4 }.sorted(),
         )
     }
@@ -68,11 +68,11 @@ class MadaDebitCardsDashboardVisibilityTest {
     fun followedCreditFacilities_includesOwnedMadaDebitCards() {
         val registry = listOf(
             creditCard("1111"),
-            ownedMadaWithoutMetadata("8219"),
+            ownedMadaWithoutMetadata("8405"),
             ownedMadaWithoutMetadata("5555"),
         )
         val parsedRecords = listOf(
-            parsedMadaPurchase("evt-8219", "sms-8219", "8219"),
+            parsedMadaPurchase("evt-8405", "sms-8405", "8405"),
             parsedMadaPurchase("evt-5555", "sms-5555", "5555"),
         )
         val built = CreditFacilityOverviewBuilder.build(
@@ -92,7 +92,7 @@ class MadaDebitCardsDashboardVisibilityTest {
         assertNotNull(followed)
         assertEquals(1, followed!!.facilities.size)
         assertEquals(
-            listOf("5555", "8219"),
+            listOf("5555", "8405"),
             followed.debitCards.map { it.last4 }.sorted(),
         )
     }
@@ -103,7 +103,7 @@ class MadaDebitCardsDashboardVisibilityTest {
         val ownedAccounts = listOf(
             com.baraa.masroof.domain.model.AccountRegistryEntry.forTest(
                 bank = bank,
-                maskedNumber = "****3001",
+                maskedNumber = "****3401",
                 ownership = OwnershipStatus.OWNED,
                 accountType = com.baraa.masroof.domain.model.AccountType.CURRENT,
                 firstSeenRawSmsId = "sms",
@@ -112,12 +112,12 @@ class MadaDebitCardsDashboardVisibilityTest {
         )
         val madaCard = CardRegistryEntry.forTest(
             bank = bank,
-            last4 = "8219",
+            last4 = "8405",
             ownership = OwnershipStatus.OWNED,
             cardType = null,
             cardNetwork = CardNetwork.MADA,
             linkedAccountBankId = bank.id,
-            linkedAccountMaskedNumber = "3001",
+            linkedAccountMaskedNumber = "3401",
             firstSeenRawSmsId = "sms",
             lastSeenRawSmsId = "sms",
         )
@@ -134,7 +134,7 @@ class MadaDebitCardsDashboardVisibilityTest {
             registryAccounts = ownedAccounts,
         )
 
-        assertEquals(listOf("8219"), facilities.debitCards.map { it.last4 })
+        assertEquals(listOf("8405"), facilities.debitCards.map { it.last4 })
         assertEquals(0, facilities.facilities.size)
 
         val hierarchy = BankHierarchyBuilder.build(
@@ -142,7 +142,7 @@ class MadaDebitCardsDashboardVisibilityTest {
             creditFacilities = facilities,
         )
         val tree = hierarchy.banks.single()
-        assertEquals(listOf("8219"), tree.currentAccounts.single().debitCards.map { it.last4 })
+        assertEquals(listOf("8405"), tree.currentAccounts.single().debitCards.map { it.last4 })
     }
 
     private fun creditCard(last4: String): CardRegistryEntry =
@@ -205,7 +205,7 @@ class MadaDebitCardsDashboardVisibilityTest {
                 destinationAccountRef = null,
                 merchant = "SHOP",
                 counterparty = null,
-                occurredAt = Instant.parse("2026-08-03T10:24:00Z"),
+                occurredAt = Instant.parse("2026-08-03T10:39:00Z"),
                 bankNetworkType = null,
                 confidence = Confidence(1.0),
                 parseStatus = ParseStatus.SUCCESS,

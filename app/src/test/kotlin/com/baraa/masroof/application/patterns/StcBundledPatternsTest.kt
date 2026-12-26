@@ -22,19 +22,19 @@ import com.baraa.masroof.testsupport.NoOpAppLog
 class StcBundledPatternsTest {
     @Test fun sarieTransferMatchesAnEmptyAccountLineWithoutInventingAnAccountReference() {
         val bank = bundledPatterns("BANK_STC").banks.single()
-        val body = "Inward transfer (SARIE)\n100.00 SAR\nFrom TEST PERSON\nFrom BJAZ\nAccount \n02-09-2026 08:01\nRef. No. *8PJ7"
+        val body = "Inward transfer (SARIE)\n100.00 SAR\nFrom TEST PERSON\nFrom BJAZ\nAccount \n02-09-2026 08:16\nRef. No. *6KD3"
         for (accountLine in listOf("Account ", "Account", "Account   ")) {
             val text = body.replace("Account ", accountLine)
-            val match = requireNotNull(SavedMessagePattern.unique(bank.currentPatterns, bank.bankId, "STC Bank", text))
+            val match = requireNotNull(uniqueMatch(bank.currentPatterns, bank.bankId, "STC Bank", text))
             assertEquals("stc-sarie-in", match.first.id)
             assertEquals(mapOf("amount" to "100.00 SAR", "counterparty" to "TEST PERSON", "counterparty_bank" to "BJAZ",
-                "occurred_at" to "02-09-2026 08:01", "reference" to "*8PJ7"), match.second.fields.mapValues { it.value.raw })
+                "occurred_at" to "02-09-2026 08:16", "reference" to "*6KD3"), match.second.fields.mapValues { it.value.raw })
             match.second.fields.values.forEach { assertEquals(it.raw, text.substring(it.start, it.end)) }
         }
         for (invalid in listOf(body.replace("Account \n", ""), body.replace("100.00 SAR", ""),
-            body.replace("TEST PERSON", ""), body.replace("BJAZ", ""), body.replace("02-09-2026 08:01", ""),
-            body.replace("*8PJ7", ""), body + "\nCancelled")) {
-            assertNull(SavedMessagePattern.unique(bank.currentPatterns, bank.bankId, "STC Bank", invalid))
+            body.replace("TEST PERSON", ""), body.replace("BJAZ", ""), body.replace("02-09-2026 08:16", ""),
+            body.replace("*6KD3", ""), body + "\nCancelled")) {
+            assertNull(uniqueMatch(bank.currentPatterns, bank.bankId, "STC Bank", invalid))
         }
     }
 
@@ -51,7 +51,7 @@ class StcBundledPatternsTest {
                 FieldChoice(field, start, start + selected.length, ignored)
             }
             val choices = choices("fields", false) + choices("ignored", true)
-            SavedMessagePattern.fromChoices(row.text("id"), "BANK_STC", "STC Bank", row.text("operation"), body, choices)
+            taughtPattern(row.text("id"), "BANK_STC", "STC Bank", row.text("operation"), body, choices)
         })
 
     @Test fun bundledDefinitionsAreGeneratedFromBindingsAndMatchIndependentMessages() {
@@ -68,17 +68,17 @@ class StcBundledPatternsTest {
         }
         assertEquals(14, rows.count { !it.getValue("teach").jsonPrimitive.boolean })
         rows.forEach { row ->
-            val match = SavedMessagePattern.unique(bank.currentPatterns, "BANK_STC", "STC Bank", row.text("body"))!!
+            val match = uniqueMatch(bank.currentPatterns, "BANK_STC", "STC Bank", row.text("body"))!!
             assertEquals(row.text("id"), match.first.id)
             assertEquals(row.text("operation"), match.second.label)
             assertEquals(row.getValue("fields").jsonObject.mapValues { it.value.jsonPrimitive.content }, match.second.fields.mapValues { it.value.raw })
-            assertNull(SavedMessagePattern.unique(bank.currentPatterns, "BANK_ALJAZIRA", "STC Bank", row.text("body")))
-            assertNull(SavedMessagePattern.unique(bank.currentPatterns, "BANK_STC", "Other Bank", row.text("body")))
-            assertNull(SavedMessagePattern.unique(bank.currentPatterns, "BANK_STC", "STC Bank", row.text("body") + "\nCancelled"))
+            assertNull(uniqueMatch(bank.currentPatterns, "BANK_ALJAZIRA", "STC Bank", row.text("body")))
+            assertNull(uniqueMatch(bank.currentPatterns, "BANK_STC", "Other Bank", row.text("body")))
+            assertNull(uniqueMatch(bank.currentPatterns, "BANK_STC", "STC Bank", row.text("body") + "\nCancelled"))
         }
         val local = rows.single { it.text("id") == "stc-local-in" }.text("body")
-        val synthetic = local.replace("50SR", "725.10SR").replace("BJAZ", "OTHER BANK")
-        val result = SavedMessagePattern.unique(bank.currentPatterns, "BANK_STC", "STC Bank", synthetic)!!.second
+        val synthetic = local.replace("55SR", "725.10SR").replace("BJAZ", "OTHER BANK")
+        val result = uniqueMatch(bank.currentPatterns, "BANK_STC", "STC Bank", synthetic)!!.second
         assertEquals("725.10SR", result.fields.getValue("amount").raw)
         assertEquals("OTHER BANK", result.fields.getValue("counterparty_bank").raw)
     }

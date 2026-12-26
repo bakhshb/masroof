@@ -27,7 +27,7 @@ import org.junit.jupiter.api.Test
 class LedgerProjectorTest {
     private val ownedA = account("1111")
     private val ownedB = account("2222")
-    private val card = CardReference(AJ, "7271")
+    private val card = CardReference(AJ, "7384")
     private val owned = OwnershipFacts(
         accounts = mapOf(ownedA to OwnershipStatus.OWNED, ownedB to OwnershipStatus.OWNED),
         cards = mapOf(card to OwnershipStatus.OWNED),

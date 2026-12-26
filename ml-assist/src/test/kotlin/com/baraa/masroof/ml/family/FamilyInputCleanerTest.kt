@@ -8,7 +8,7 @@ class FamilyInputCleanerTest {
         requireNotNull(FamilyInputCleaner.clean(title, fields).features)
 
     @Test fun dynamicValuesAndUnreviewedFieldNamesNeverBecomeFeatures() {
-        val first = clean("purchase 60.99 SAR SA123456789 BTMS987654 https://private.example +966555123456",
+        val first = clean("purchase 62.49 SAR SA123456789 BTMS987654 https://private.example +966555123456",
             listOf("amount", "account", "Sarah", "merchant@example.test"))
         val second = clean("purchase 20.01 SAR SA987654321 BTMS123456 https://another.example +966500654321",
             listOf("account", "amount", "Khalid"))

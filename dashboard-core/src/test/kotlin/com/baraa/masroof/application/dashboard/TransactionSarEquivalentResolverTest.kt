@@ -31,20 +31,20 @@ class TransactionSarEquivalentResolverTest {
     fun usdRefund_usesHistoricalRateFromPriorPurchase() = runBlocking {
         val purchaseBody = """
             شراء عبر الانترنت
-            بطاقة ائتمانية: 7271
+            بطاقة ائتمانية: 7384
             لدى: CURSOR, AI POWERED IDE
-            بمبلغ: USD 23.00
-            في: 2026-08-06 20:22
-            رسوم العمليات الدولية: 1.99
-            سعر الصرف: 3.756957
+            بمبلغ: USD 24.00
+            في: 2026-08-06 20:37
+            رسوم العمليات الدولية: 2.07
+            سعر الصرف: 3.761428
         """.trimIndent()
         val refundBody = """
             بطاقة إئتمانية: إسترداد مبلغ
             بطاقة: Credit
-            رقم: 7271
+            رقم: 7384
             من: CURSOR, AI POWERED IDE
-            مبلغ: 6.51 USD
-            في: 18:23 17-08-2026
+            مبلغ: 7.24 USD
+            في: 18:38 17-08-2026
         """.trimIndent()
 
         val purchaseEvent = parsedEvent(
@@ -52,7 +52,7 @@ class TransactionSarEquivalentResolverTest {
             rawSmsId = "sms-purchase",
             family = MessageFamily.PURCHASE,
             merchant = "CURSOR, AI POWERED IDE",
-            amount = Money.of("23.00", Currency.USD),
+            amount = Money.of("24.00", Currency.USD),
         )
         val refundEvent = parsedEvent(
             id = "pe-refund",
@@ -63,10 +63,10 @@ class TransactionSarEquivalentResolverTest {
         val refundTx = FinancialTransaction(
             id = "tx-refund",
             type = FinancialTransactionType.REFUND,
-            amount = Money.of("6.51", Currency.USD),
-            occurredAt = Instant.parse("2026-08-17T15:23:00Z"),
+            amount = Money.of("7.24", Currency.USD),
+            occurredAt = Instant.parse("2026-08-17T15:38:00Z"),
             sourceContainerId = null,
-            destinationContainerId = "card:bank_aljazira:7271",
+            destinationContainerId = "card:bank_aljazira:7384",
             merchant = null,
             counterparty = null,
             categoryId = null,
@@ -80,8 +80,8 @@ class TransactionSarEquivalentResolverTest {
                 ParsedEventRecord(
                     purchaseEvent,
                     com.baraa.masroof.parsing.model.ParsedEventDetails(
-                        exchangeRate = BigDecimal("3.756957"),
-                        internationalFee = Money.of("1.99", Currency.SAR),
+                        exchangeRate = BigDecimal("3.761428"),
+                        internationalFee = Money.of("2.07", Currency.SAR),
                     ),
                 ),
                 ParsedEventRecord(refundEvent, com.baraa.masroof.parsing.model.ParsedEventDetails()),
@@ -93,8 +93,8 @@ class TransactionSarEquivalentResolverTest {
         )["tx-refund"]
 
         assertNotNull(resolution)
-        assertEquals(Money.of("24.46", Currency.SAR), resolution!!.sarAmount)
-        assertEquals(BigDecimal("3.756957"), resolution.exchangeRate)
+        assertEquals(Money.of("27.23", Currency.SAR), resolution!!.sarAmount)
+        assertEquals(BigDecimal("3.761428"), resolution.exchangeRate)
         assertEquals(ExchangeRateSource.HISTORICAL_MERCHANT, resolution.source)
     }
 
@@ -109,7 +109,7 @@ class TransactionSarEquivalentResolverTest {
             id = "tx-refund",
             type = FinancialTransactionType.REFUND,
             amount = Money.of("10.00", Currency.USD),
-            occurredAt = Instant.parse("2026-08-17T15:23:00Z"),
+            occurredAt = Instant.parse("2026-08-17T15:38:00Z"),
             sourceContainerId = null,
             destinationContainerId = null,
             merchant = "UNKNOWN MERCHANT",
@@ -153,7 +153,7 @@ class TransactionSarEquivalentResolverTest {
             id = "tx-eur-refund",
             type = FinancialTransactionType.REFUND,
             amount = Money.of("20.00", Currency.EUR),
-            occurredAt = Instant.parse("2026-08-17T15:23:00Z"),
+            occurredAt = Instant.parse("2026-08-17T15:38:00Z"),
             sourceContainerId = null,
             destinationContainerId = null,
             merchant = "AMAZON EU",
@@ -199,7 +199,7 @@ class TransactionSarEquivalentResolverTest {
             id = "tx-stc",
             type = FinancialTransactionType.EXPENSE,
             amount = Money.of("8.00", Currency.USD),
-            occurredAt = Instant.parse("2026-08-17T15:23:00Z"),
+            occurredAt = Instant.parse("2026-08-17T15:38:00Z"),
             sourceContainerId = null,
             destinationContainerId = null,
             merchant = "STC",
@@ -261,7 +261,7 @@ class TransactionSarEquivalentResolverTest {
             id = "tx-stc",
             type = FinancialTransactionType.EXPENSE,
             amount = Money.of("8.00", Currency.USD),
-            occurredAt = Instant.parse("2026-08-17T15:23:00Z"),
+            occurredAt = Instant.parse("2026-08-17T15:38:00Z"),
             sourceContainerId = null,
             destinationContainerId = null,
             merchant = "STC",
@@ -384,7 +384,7 @@ class TransactionSarEquivalentResolverTest {
             exchangeRateSource = ExchangeRateSource.SMS,
         )
         fun withFee(transaction: FinancialTransaction) = record(transaction, rate = null).let {
-            it.copy(details = it.details.copy(internationalFee = Money.of("1.99", Currency.SAR)))
+            it.copy(details = it.details.copy(internationalFee = Money.of("2.07", Currency.SAR)))
         }
 
         val resolved = TransactionSarEquivalentResolver(noMarketRate).resolve(
@@ -393,7 +393,7 @@ class TransactionSarEquivalentResolverTest {
             rawSmsById = emptyMap(),
         )
 
-        assertEquals(Money.of("39.49", Currency.SAR), resolved["tx-sms"]!!.sarAmount)
+        assertEquals(Money.of("39.57", Currency.SAR), resolved["tx-sms"]!!.sarAmount)
         assertEquals(Money.of("37.50", Currency.SAR), resolved["tx-dated"]!!.sarAmount)
         assertEquals(Money.of("37.50", Currency.SAR), resolved["tx-refund"]!!.sarAmount)
     }
@@ -462,7 +462,7 @@ class TransactionSarEquivalentResolverTest {
         type = FinancialTransactionType.EXPENSE,
         amount = Money.of("10.00", Currency.USD),
         occurredAt = at,
-        sourceContainerId = "card:bank_aljazira:7271",
+        sourceContainerId = "card:bank_aljazira:7384",
         destinationContainerId = null,
         merchant = "TEST_FX_SHOP",
         counterparty = null,
@@ -513,7 +513,7 @@ class TransactionSarEquivalentResolverTest {
     private fun raw(
         id: String,
         body: String,
-        receivedAt: Instant = Instant.parse("2026-08-17T15:23:00Z"),
+        receivedAt: Instant = Instant.parse("2026-08-17T15:38:00Z"),
     ) = RawSms(
         id = id,
         sender = "AlJazira",

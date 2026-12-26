@@ -107,7 +107,7 @@ class ReconciliationCharacterizationFixture private constructor(
                 source = source(SELF_SOURCE),
                 destination = source(SELF_DESTINATION),
                 network = BankNetworkType.INTRA_BANK,
-                counterparty = "براء بخش",
+                counterparty = "سامي نور",
             ),
         )
         persist(
@@ -143,7 +143,7 @@ class ReconciliationCharacterizationFixture private constructor(
                 source = source(STALE_SOURCE),
                 destination = source(STALE_DESTINATION),
                 network = BankNetworkType.INTRA_BANK,
-                counterparty = "براء بخش",
+                counterparty = "سامي نور",
             ),
         )
         reconciliation().reconcileStoredEventsDetailed()
@@ -308,8 +308,8 @@ class ReconciliationCharacterizationFixture private constructor(
 
         const val PURCHASE_SMS = "sms-char-purchase"
         const val PURCHASE_EVENT = "pe-char-purchase"
-        const val PURCHASE_CARD = "7271"
-        const val PURCHASE_AMOUNT = "51.99"
+        const val PURCHASE_CARD = "7384"
+        const val PURCHASE_AMOUNT = "46.85"
 
         const val EXTERNAL_SMS = "sms-char-external"
         const val EXTERNAL_EVENT = "pe-char-external"
@@ -323,7 +323,7 @@ class ReconciliationCharacterizationFixture private constructor(
         const val SELF_IN_EVENT = "pe-char-self-in"
         const val SELF_SOURCE = "4201"
         const val SELF_DESTINATION = "4202"
-        const val SELF_AMOUNT = "5500.00"
+        const val SELF_AMOUNT = "5350.00"
 
         const val STALE_OUT_SMS = "sms-char-stale-out"
         const val STALE_IN_SMS = "sms-char-stale-in"
@@ -331,7 +331,7 @@ class ReconciliationCharacterizationFixture private constructor(
         const val STALE_IN_EVENT = "pe-char-stale-in"
         const val STALE_SOURCE = "4301"
         const val STALE_DESTINATION = "4302"
-        const val STALE_AMOUNT = "4445.67"
+        const val STALE_AMOUNT = "4218.93"
         val STALE_OCCURRED_LOCAL: LocalDateTime = LocalDateTime.parse("2026-08-07T12:00:00")
         val STALE_OUT_RECEIVED_AT: Instant = Instant.parse("2026-08-07T09:00:00Z")
 

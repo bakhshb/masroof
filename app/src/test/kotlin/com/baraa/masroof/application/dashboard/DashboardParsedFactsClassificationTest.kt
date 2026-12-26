@@ -58,13 +58,13 @@ class DashboardParsedFactsClassificationTest {
     @Test
     fun movementFixtures_keepCashBucketsFromPersistedFacts() {
         assertBucket("bill_payment_ar_001", bill = "210.00")
-        assertBucket("card_payment_ar_001", creditCard = "802.62")
-        assertBucket("card_payment_ar_tasdid_001", creditCard = "15000.00")
+        assertBucket("card_payment_ar_001", creditCard = "764.38")
+        assertBucket("card_payment_ar_tasdid_001", creditCard = "14600.00")
         assertBucket("withdrawal_ar_001", cash = "500.00")
         assertBucket("purchase_pos_ar_debit_001", pos = "120.00", mada = "120.00")
-        assertBucket("purchase_pos_ar_debit_googlepay_001", pos = "127.00", mada = "127.00")
+        assertBucket("purchase_pos_ar_debit_googlepay_001", pos = "134.00", mada = "134.00")
         assertBucket("fee_ar_001", fee = "5.00")
-        assertBucket("financing_installment_ar_001", loan = "3036.11")
+        assertBucket("financing_installment_ar_001", loan = "2871.46")
         assertBucket("purchase_pos_ar_cc_001")
     }
 
@@ -76,8 +76,8 @@ class DashboardParsedFactsClassificationTest {
         assertEquals(CardSmsChannel.DEBIT, record.details.cardSmsChannel)
         val tx = requireNotNull(assemble(record))
         val blank = movement(record, tx)
-        assertEquals(Money.of("127.00", Currency.SAR), blank.account.outflow.posPurchases)
-        assertEquals(BigDecimal("127.00"), blank.madaByCard["BANK_ALJAZIRA:8219"]?.amount)
+        assertEquals(Money.of("134.00", Currency.SAR), blank.account.outflow.posPurchases)
+        assertEquals(BigDecimal("134.00"), blank.madaByCard["BANK_ALJAZIRA:8405"]?.amount)
         assertEquals(Money.zero(Currency.SAR), blank.account.outflow.billPayments)
     }
 
@@ -105,7 +105,7 @@ class DashboardParsedFactsClassificationTest {
             ),
             details = ParsedEventDetails(
                 cardSmsChannel = CardSmsChannel.DEBIT,
-                debitSourceAccountLast4 = "3001",
+                debitSourceAccountLast4 = "3401",
             ),
         )
         val tx = FinancialTransaction(
@@ -194,7 +194,7 @@ class DashboardParsedFactsClassificationTest {
                     FinancialContainerIdFactory.accountId(record.event.bank, last4)
                 }
             },
-            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
+            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
         )
         val debitScope = debitScope(record)
         val account = CurrentAccountSummaryCalculator.summarize(

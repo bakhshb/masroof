@@ -167,7 +167,7 @@ class ManualDecisionReplayTest {
         DashboardLedgerWorld(context()).use { world ->
             val ledger = transferLedger(world)
             ownCard(world, "2210", com.baraa.masroof.domain.model.CardType.DEBIT)
-            ownAccounts(world, listOf("3001"))
+            ownAccounts(world, listOf("3401"))
             val batch = ledger.openBatch()
             for (row in ambiguousTie("manual")) {
                 assertTrue(batch.ingestProvider(row) is SmsIngestionResult.Parsed)
@@ -306,7 +306,7 @@ class ManualDecisionReplayTest {
     @Test
     fun emptiedLedger_userFinancialType_isRebuiltWithTheChosenType() = emptiedLedgerCase(::transferLedger) { world, ledger ->
         ownCard(world, "2210", com.baraa.masroof.domain.model.CardType.DEBIT)
-        ownAccounts(world, listOf("3001"))
+        ownAccounts(world, listOf("3401"))
         val batch = ledger.openBatch()
         ambiguousTie("empty").forEach { assertTrue(batch.ingestProvider(it) is SmsIngestionResult.Parsed) }
         assertTrue(batch.finish() is HistoricalBatchDerivedResult.Succeeded)

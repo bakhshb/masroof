@@ -18,12 +18,12 @@ class AccountTransactionInvolvementResolverTest {
     fun smsResolvedWithdrawal_mapsToOwnedAccount() {
         val owned = AccountRegistryEntry.forTest(
             bank = Bank.BANK_ALJAZIRA,
-            maskedNumber = "3001",
+            maskedNumber = "3401",
             ownership = OwnershipStatus.OWNED,
             firstSeenRawSmsId = null,
             lastSeenRawSmsId = null,
         )
-        val containerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001")
+        val containerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401")
         val tx = tx(
             id = "cash",
             type = FinancialTransactionType.CASH_WITHDRAWAL,
@@ -34,7 +34,7 @@ class AccountTransactionInvolvementResolverTest {
         val record = parsedRecord(
             id = "evt-cash",
             family = MessageFamily.WITHDRAWAL,
-            sourceLast4 = "3001",
+            sourceLast4 = "3401",
             direction = MoneyDirection.INCOMING,
         )
 
@@ -51,12 +51,12 @@ class AccountTransactionInvolvementResolverTest {
     fun unrelatedTransaction_notMapped() {
         val owned = AccountRegistryEntry.forTest(
             bank = Bank.BANK_ALJAZIRA,
-            maskedNumber = "3002",
+            maskedNumber = "3402",
             ownership = OwnershipStatus.OWNED,
             firstSeenRawSmsId = null,
             lastSeenRawSmsId = null,
         )
-        val otherAccount = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001")
+        val otherAccount = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401")
         val tx = tx(
             id = "other",
             type = FinancialTransactionType.EXTERNAL_TRANSFER_OUT,

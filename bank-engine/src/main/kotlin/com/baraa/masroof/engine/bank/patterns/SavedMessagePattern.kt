@@ -1,11 +1,8 @@
 package com.baraa.masroof.engine.bank.patterns
 
-import com.baraa.masroof.engine.bank.interpretation.SourceText
 import com.baraa.masroof.engine.bank.BankRuleSchema
 import java.util.Collections
 
-data class FieldChoice(val field: String, val start: Int, val end: Int, val ignored: Boolean = false)
-internal data class UserFieldBinding(val selection: Selection, val ignored: Boolean = false, val directlySelected: Boolean = false)
 sealed interface PatternPart
 data class StaticText(val value: String) : PatternPart
 data class FieldSlot(val field: String, val kind: FieldKind, val width: Int, val ignored: Boolean) : PatternPart {
@@ -69,7 +66,7 @@ class SavedMessagePattern(val id: String, val bankId: String, val sender: String
                 }
             } }
         }
-        // Reuse the trusted compiler with generated representatives; no original teaching message is needed.
+        // Reuse the trusted compiler with generated representatives; the message it came from is not needed.
         ExampleTemplate.learn(sender, label, synthetic, selections)
     }
 
@@ -93,51 +90,5 @@ class SavedMessagePattern(val id: String, val bankId: String, val sender: String
         val result = compiled.preview(sender, body) ?: return null
         val ignored = parts.filterIsInstance<FieldSlot>().filter { it.ignored }.map { it.field }.toSet()
         return result.copy(fields = result.fields.filterKeys { it !in ignored })
-    }
-
-    companion object {
-        private val numericMoneyFields = setOf("amount", "available_balance", "outstanding_balance",
-            "international_fee", "foreign_amount", "due_amount")
-
-        fun fromChoices(id: String, bankId: String, sender: String, label: String, body: String,
-            choices: List<FieldChoice>): SavedMessagePattern {
-            val bindings = choices.map { choice ->
-                require(choice.start in 0 until choice.end && choice.end <= body.length)
-                val raw = SourceText(body.substring(choice.start, choice.end)).text
-                val kind = when {
-                    choice.field in numericMoneyFields && raw.matches(Regex(FieldKind.DECIMAL.pattern(raw))) -> FieldKind.DECIMAL
-                    raw.matches(Regex("[0-9]+")) -> FieldKind.DIGITS
-                    raw.matches(Regex(FieldKind.MONEY.pattern(raw))) && FieldKind.MONEY.accepts(raw) -> FieldKind.MONEY
-                    else -> FieldKind.entries.firstOrNull { it.dateFormat != null && raw.matches(Regex(it.pattern(raw))) && it.accepts(raw) }
-                        ?: FieldKind.TEXT
-                }
-                // Explicit user ranges also cover values discovery could not offer.
-                UserFieldBinding(Selection(choice.field, kind, choice.start, choice.end), ignored = choice.ignored, directlySelected = true)
-            }
-            return fromBindings(id, bankId, sender, label, body, bindings)
-        }
-
-        internal fun fromBindings(id: String, bankId: String, sender: String, label: String, body: String,
-            bindings: List<UserFieldBinding>): SavedMessagePattern {
-            val ordered = bindings.sortedBy { it.selection.start }
-            val candidates = GenericCandidateExtractor.extract(body)
-            require(ordered.all { binding -> binding.directlySelected || candidates.any {
-                it.text.start <= binding.selection.start && it.text.end >= binding.selection.end
-            } }) { "A binding must come from a candidate or an explicit direct selection" }
-            ExampleTemplate.learn(sender, label, body, ordered.map { it.selection })
-            var cursor = 0
-            val parts = buildList {
-                ordered.forEach { binding ->
-                    val selection = binding.selection
-                    add(StaticText(body.substring(cursor, selection.start)))
-                    add(FieldSlot(selection.field, selection.kind,
-                        if (selection.kind == FieldKind.DIGITS) SourceText(body.substring(selection.start, selection.end)).text.length else 0,
-                        binding.ignored))
-                    cursor = selection.end
-                }
-                add(StaticText(body.substring(cursor)))
-            }
-            return SavedMessagePattern(id, bankId, sender, label, parts = parts).also { it.validate() }
-        }
     }
 }

@@ -13,27 +13,27 @@ class MessageLayoutCoverageTest {
         MessageInput("layout", "OtherSender", body, Instant.parse("2026-10-18T00:00:00Z")), bank)
 
     @Test fun atmWithdrawalKeepsParenthesizedMadaCardSeparateFromAccount() {
-        val body = "سحب نقدي داخلي صراف الي\nمكان السحب: JEDDAH-بنك الرياض\nبطاقة (مدى):8219 \nحساب رقم: 3001\nبمبلغ: SAR 100.00\nفي: 2026-10-22 05:26"
-        for (variant in listOf(body, body.replace("8219", "٨٢١٩").replace("3001", "٣٠٠١"),
-            body.replace("بطاقة (مدى):8219 \nحساب رقم: 3001", "حساب رقم: 3001\nبطاقة (مدى):8219"))) {
+        val body = "سحب نقدي داخلي صراف الي\nمكان السحب: DAMMAM-بنك الرياض\nبطاقة (مدى):8405 \nحساب رقم: 3401\nبمبلغ: SAR 150.00\nفي: 2026-10-22 05:41"
+        for (variant in listOf(body, body.replace("8405", "٨٤٠٥").replace("3401", "٣٤٠١"),
+            body.replace("بطاقة (مدى):8405 \nحساب رقم: 3401", "حساب رقم: 3401\nبطاقة (مدى):8405"))) {
             val r = parse(variant)
             assertEquals(ParseStatus.SUCCESS, r.status, r.diagnostics.toString())
             assertEquals(MessageFamily.WITHDRAWAL, r.facts.family)
             assertEquals(MoneyDirection.OUTGOING, r.facts.direction)
-            assertEquals("8219", r.facts.card?.last4)
-            assertEquals("3001", r.facts.sourceAccount?.maskedNumber)
+            assertEquals("8405", r.facts.card?.last4)
+            assertEquals("3401", r.facts.sourceAccount?.maskedNumber)
             assertEquals(bank, r.facts.sourceAccount?.bank)
             assertEquals(CardChannel.DEBIT, r.facts.cardChannel)
-            assertEquals("100.00", r.facts.amount?.amount?.toPlainString())
-            assertEquals("2026-10-22T05:26", r.facts.occurredAtLocal.toString())
+            assertEquals("150.00", r.facts.amount?.amount?.toPlainString())
+            assertEquals("2026-10-22T05:41", r.facts.occurredAtLocal.toString())
             assertEquals(1, r.evidence.count { it.field == "CARD" })
             assertTrue(r.evidence.filter { it.field == "CARD" }.all {
-                variant.substring(it.start, it.end) in listOf("8219", "٨٢١٩")
+                variant.substring(it.start, it.end) in listOf("8405", "٨٤٠٥")
             })
         }
-        val accountOnly = parse(body.replace("بطاقة (مدى):8219 \n", ""))
+        val accountOnly = parse(body.replace("بطاقة (مدى):8405 \n", ""))
         assertEquals(ParseStatus.SUCCESS, accountOnly.status)
-        assertEquals("3001", accountOnly.facts.sourceAccount?.maskedNumber)
+        assertEquals("3401", accountOnly.facts.sourceAccount?.maskedNumber)
         assertNull(accountOnly.facts.card)
         assertNull(accountOnly.facts.cardChannel)
         val conflicting = parse("$body\nبطاقة: 9999")
@@ -43,13 +43,13 @@ class MessageLayoutCoverageTest {
     }
 
     @Test fun timeFirstAndInlineClausesWorkAtAnyBankWithOriginalEvidence() {
-        val ar = "شراء عبر نقاط البيع\nبطاقة مدى: ٤٥٦٧\nلدى: متجر مستقل 😀\nبمبلغ: SAR ٣٢.٥٠\nخصمت من حساب: ٨٩٠١\nفي: 14:32 03-08-2026"
+        val ar = "شراء عبر نقاط البيع\nبطاقة مدى: ٤٥٦٧\nلدى: متجر مستقل 😀\nبمبلغ: SAR ٣٢.٥٠\nخصمت من حساب: ٨٩٠١\nفي: 14:47 03-08-2026"
         val r = parse(ar)
         assertEquals(ParseStatus.SUCCESS, r.status); assertEquals(bank, r.bank)
         assertEquals("8901", r.facts.debitSourceAccountLast4)
-        assertEquals("2026-08-03T14:32", r.facts.occurredAtLocal.toString())
+        assertEquals("2026-08-03T14:47", r.facts.occurredAtLocal.toString())
         assertTrue(r.evidence.any { it.field == "CARD" && ar.substring(it.start, it.end) == "٤٥٦٧" })
-        val inline = "Online Purchase Apple Pay Credit Card: 4567 at :Other Shop of : 32.50 SAR on : 2026-08-03 14:32 Available Balance is: 900 SAR Due Amount: 20 SAR"
+        val inline = "Online Purchase Apple Pay Credit Card: 4567 at :Other Shop of : 32.50 SAR on : 2026-08-03 14:47 Available Balance is: 900 SAR Due Amount: 20 SAR"
         val e = parse(inline)
         assertEquals(ParseStatus.SUCCESS, e.status, e.diagnostics.toString())
         assertEquals("Other Shop", e.facts.merchant); assertEquals(CardChannel.CREDIT, e.facts.cardChannel)
@@ -58,7 +58,7 @@ class MessageLayoutCoverageTest {
     }
 
     @Test fun compoundRefundConsumesOnlyItsOwnPurchaseWords() {
-        val body = "استرداد مبلغ عملية شراء عبر نقاط البيع\nبطاقة: 4567\nبمبلغ: SAR 32.50\nفي: 2026-08-03 14:32"
+        val body = "استرداد مبلغ عملية شراء عبر نقاط البيع\nبطاقة: 4567\nبمبلغ: SAR 32.50\nفي: 2026-08-03 14:47"
         assertEquals(ParseStatus.SUCCESS, parse(body).status)
         assertEquals(MessageFamily.REFUND, parse(body).facts.family)
         assertEquals(ParseStatus.REVIEW_REQUIRED, parse("$body\nPurchase").status)
@@ -70,7 +70,7 @@ class MessageLayoutCoverageTest {
         assertEquals(ParseStatus.REVIEW_REQUIRED, parse(body).status)
         assertNull(parse(body).facts.occurredAtLocal)
         assertEquals(ParseStatus.REVIEW_REQUIRED, parse(body.replace("Time:", "Merchant:")).status)
-        val quoted = "> Online Purchase Credit Card: 4567 of: 32 SAR on: 2026-08-03 14:32"
+        val quoted = "> Online Purchase Credit Card: 4567 of: 32 SAR on: 2026-08-03 14:47"
         assertNotEquals(ParseStatus.SUCCESS, parse(quoted).status)
         assertEquals(ParseStatus.NON_FINANCIAL, parse("OTP 987654 $body").status)
     }
@@ -86,14 +86,14 @@ class MessageLayoutCoverageTest {
         assertEquals("2026-08-25", statement.facts.paymentDueDate.toString())
     }
     @Test fun sameLineCardNumberAndDirectoryMetadataStayRoleBound() {
-        val body = "Credit Card: Refund\nCard: Credit Number:4567\nFrom: Synthetic Shop\nAmount: 12 SAR\nDate: 2026-08-03 14:32"
+        val body = "Credit Card: Refund\nCard: Credit Number:4567\nFrom: Synthetic Shop\nAmount: 12 SAR\nDate: 2026-08-03 14:47"
         val result = parse(body)
         assertEquals(ParseStatus.SUCCESS, result.status, result.diagnostics.toString())
         assertEquals("4567", result.facts.card!!.last4)
         assertEquals(ParseStatus.REVIEW_REQUIRED, parse("$body\nCard: 9999").status)
         assertEquals("Synthetic Shop", result.facts.merchant)
         assertEquals(ParseStatus.NON_FINANCIAL, parse("كلمة مرور صالحة لمرة واحدة\n$body").status)
-        val directory = "اسم المستفيد: Synthetic Person\nالاسم المختصر: Test\nحالة: غير نشط\nحساب: SA00001234\nبنك: Remote Bank\nفي: 2026-08-03 14:32"
+        val directory = "اسم المستفيد: Synthetic Person\nالاسم المختصر: Test\nحالة: غير نشط\nحساب: SA00001234\nبنك: Remote Bank\nفي: 2026-08-03 14:47"
         val notice = parse(directory)
         assertEquals(ParseStatus.NON_FINANCIAL, notice.status)
         assertNull(notice.facts.amount); assertNull(notice.facts.sourceAccount); assertNull(notice.facts.occurredAtLocal)
@@ -103,7 +103,7 @@ class MessageLayoutCoverageTest {
             if (it.family == MessageFamily.PURCHASE) it.copy(phrases = it.phrases + "purchase refund") else it
         }) }
         val conflict = RuleInterpreter(schema).interpretRouted(MessageInput("conflict", "OtherSender",
-            "purchase refund\nCard:4567\nAmount:12 SAR\nDate:2026-08-03 14:32", Instant.EPOCH), bank)
+            "purchase refund\nCard:4567\nAmount:12 SAR\nDate:2026-08-03 14:47", Instant.EPOCH), bank)
         assertEquals(ParseStatus.REVIEW_REQUIRED, conflict.status)
     }
 

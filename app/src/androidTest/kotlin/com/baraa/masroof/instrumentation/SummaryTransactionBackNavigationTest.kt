@@ -45,8 +45,8 @@ class SummaryTransactionBackNavigationTest {
                     container.storage.appLocaleRepository.setLanguageTag("en")
                     container.storage.onboardingPreferencesRepository.setOnboardingStarted(true)
                     container.storage.onboardingPreferencesRepository.setOnboardingCompleted(true)
-                    container.review.onboardingOwnershipWorkflow.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-                    for (card in listOf("2210", "7271")) {
+                    container.review.onboardingOwnershipWorkflow.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+                    for (card in listOf("2210", "7384")) {
                         container.review.onboardingOwnershipWorkflow.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, card))
                     }
                     repeat(10) { index ->
@@ -54,7 +54,7 @@ class SummaryTransactionBackNavigationTest {
                             .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
                         for (credit in listOf(false, true)) {
                             val merchant = "Navigation ${if (credit) "Credit" else "Debit"} ${'A' + index}"
-                            val instrument = if (credit) "بطاقة ائتمانية: 7271" else "بطاقة مدى: 2210\nخصمت من حساب: 3001"
+                            val instrument = if (credit) "بطاقة ائتمانية: 7384" else "بطاقة مدى: 2210\nخصمت من حساب: 3401"
                             val body = "شراء من نقاط البيع\n$instrument\nلدى: $merchant\nبمبلغ: 12.00 SAR\nفي: $at"
                             val id = "navigation-$credit-$index"
                             container.sms.processRawSmsUseCase.ingest(RawSms(id, "AlJazira", body, Instant.now(), id, SmsBodyHasher.sha256Hex(body)))
@@ -81,7 +81,7 @@ class SummaryTransactionBackNavigationTest {
         awaitText(text(R.string.reference_shortcut_accounts))
         openSummary(account)
         if (mada) clickText(text(R.string.reference_mada_tab))
-        val suffix = if (account) "3001" else if (mada) "2210" else "7271"
+        val suffix = if (account) "3401" else if (mada) "2210" else "7384"
         clickText(suffix, substring = true)
         compose.waitUntil(30_000) { compose.onNode(detailHeading).isDisplayed() }
         compose.onNode(detailHeading).assertIsDisplayed()

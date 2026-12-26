@@ -66,7 +66,7 @@ class ReconciliationQueryBudgetTest {
         val accounts = RoomAccountRegistryRepository.from(db)
         val cards = RoomCardRegistryRepository.from(db)
         val loans = RoomLoanRegistryRepository.from(db)
-        val card = CardReference(Bank.BANK_ALJAZIRA, "7271")
+        val card = CardReference(Bank.BANK_ALJAZIRA, "7384")
         OwnershipConfirmationService(accounts, cards, loans).confirmCardOwned(card)
         val count = 50
         repeat(count) { i ->

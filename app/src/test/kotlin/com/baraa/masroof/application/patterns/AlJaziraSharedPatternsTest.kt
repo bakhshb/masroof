@@ -106,7 +106,7 @@ class AlJaziraSharedPatternsTest {
     /** An installation whose pattern row holds only its own teaching: the first open adds the bundled patterns beside it. */
     @Test fun upgradingExistingTeachingAndRepeatedStartupKeepHistoryAndDisabledDefaults() = runBlocking {
         val context = TestStorageContext(ApplicationProvider.getApplicationContext<Context>(), "aljazira-upgrade-${java.util.UUID.randomUUID()}")
-        val taught = SavedMessagePattern.fromChoices("existing-teaching", bankId, "AlJazira", "PURCHASE", "Old format:10SAR",
+        val taught = taughtPattern("existing-teaching", bankId, "AlJazira", "PURCHASE", "Old format:10SAR",
             listOf(FieldChoice("amount", 11, 16)))
         MasroofDatabase.builder(context, MasroofDatabase::class.java, MasroofDatabase.NAME).build().let { seeded ->
             try {

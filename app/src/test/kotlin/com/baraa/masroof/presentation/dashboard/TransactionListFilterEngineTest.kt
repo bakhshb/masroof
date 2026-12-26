@@ -11,7 +11,7 @@ class TransactionListFilterEngineTest {
     @Test
     fun noFilter_returnsAllTransactions() {
         val txs = listOf(
-            preview(type = FinancialTransactionType.EXPENSE, amount = "100", merchant = "Keeta", card = "7271"),
+            preview(type = FinancialTransactionType.EXPENSE, amount = "100", merchant = "Keeta", card = "7384"),
             preview(type = FinancialTransactionType.INCOME, amount = "5000"),
         )
         val result = TransactionListPresentationMapper.project(transactions = txs, filter = TransactionListFilterState()).result
@@ -22,7 +22,7 @@ class TransactionListFilterEngineTest {
     @Test
     fun typeFilter_limitsResults() {
         val txs = listOf(
-            preview(type = FinancialTransactionType.EXPENSE, amount = "100", card = "7271"),
+            preview(type = FinancialTransactionType.EXPENSE, amount = "100", card = "7384"),
             preview(type = FinancialTransactionType.INCOME, amount = "5000"),
         )
         val result = TransactionListPresentationMapper.project(transactions = txs, filter = TransactionListFilterState(types = setOf(FinancialTransactionType.EXPENSE))).result
@@ -51,22 +51,22 @@ class TransactionListFilterEngineTest {
     @Test
     fun cardFilter_limitsResults() {
         val txs = listOf(
-            preview(type = FinancialTransactionType.EXPENSE, amount = "100", card = "7271"),
-            preview(type = FinancialTransactionType.EXPENSE, amount = "50", card = "3478"),
+            preview(type = FinancialTransactionType.EXPENSE, amount = "100", card = "7384"),
+            preview(type = FinancialTransactionType.EXPENSE, amount = "50", card = "3592"),
         )
-        val result = TransactionListPresentationMapper.project(transactions = txs, filter = TransactionListFilterState(cardKeys = setOf("BANK_ALJAZIRA:7271"))).result
+        val result = TransactionListPresentationMapper.project(transactions = txs, filter = TransactionListFilterState(cardKeys = setOf("BANK_ALJAZIRA:7384"))).result
         assertEquals(1, result.transactions.size)
-        assertEquals("7271", result.transactions.single().cardLast4)
+        assertEquals("7384", result.transactions.single().cardLast4)
     }
 
     @Test
     fun multipleCards_useOrWithinCards() {
         val txs = listOf(
-            preview(type = FinancialTransactionType.EXPENSE, amount = "100", card = "7271"),
-            preview(type = FinancialTransactionType.EXPENSE, amount = "50", card = "3478"),
-            preview(type = FinancialTransactionType.EXPENSE, amount = "30", card = "8332"),
+            preview(type = FinancialTransactionType.EXPENSE, amount = "100", card = "7384"),
+            preview(type = FinancialTransactionType.EXPENSE, amount = "50", card = "3592"),
+            preview(type = FinancialTransactionType.EXPENSE, amount = "30", card = "8516"),
         )
-        val result = TransactionListPresentationMapper.project(transactions = txs, filter = TransactionListFilterState(cardKeys = setOf("BANK_ALJAZIRA:7271", "BANK_ALJAZIRA:3478"))).result
+        val result = TransactionListPresentationMapper.project(transactions = txs, filter = TransactionListFilterState(cardKeys = setOf("BANK_ALJAZIRA:7384", "BANK_ALJAZIRA:3592"))).result
         assertEquals(2, result.transactions.size)
         assertEquals(Money.of("150.00", Currency.SAR), result.totalAmount)
     }
@@ -74,13 +74,13 @@ class TransactionListFilterEngineTest {
     @Test
     fun typeAndCardFilter_combineWithAnd() {
         val txs = listOf(
-            preview(type = FinancialTransactionType.EXPENSE, amount = "100", card = "7271"),
-            preview(type = FinancialTransactionType.REFUND, amount = "20", card = "7271"),
-            preview(type = FinancialTransactionType.EXPENSE, amount = "50", card = "3478"),
+            preview(type = FinancialTransactionType.EXPENSE, amount = "100", card = "7384"),
+            preview(type = FinancialTransactionType.REFUND, amount = "20", card = "7384"),
+            preview(type = FinancialTransactionType.EXPENSE, amount = "50", card = "3592"),
         )
         val result = TransactionListPresentationMapper.project(transactions = txs, filter = TransactionListFilterState(
                 types = setOf(FinancialTransactionType.EXPENSE),
-                cardKeys = setOf("BANK_ALJAZIRA:7271"),
+                cardKeys = setOf("BANK_ALJAZIRA:7384"),
             )).result
         assertEquals(1, result.transactions.size)
         assertEquals(Money.of("100.00", Currency.SAR), result.totalAmount)
@@ -89,15 +89,15 @@ class TransactionListFilterEngineTest {
     @Test
     fun multipleTypesCardsAndSearch_combineWithAnd() {
         val txs = listOf(
-            preview(type = FinancialTransactionType.EXPENSE, amount = "100", merchant = "Tamara", card = "7271"),
-            preview(type = FinancialTransactionType.EXPENSE, amount = "50", merchant = "TABBY", card = "7271"),
-            preview(type = FinancialTransactionType.REFUND, amount = "20", merchant = "Tamara", card = "7271"),
-            preview(type = FinancialTransactionType.EXPENSE, amount = "100", merchant = "Tamara", card = "3478"),
+            preview(type = FinancialTransactionType.EXPENSE, amount = "100", merchant = "Tamara", card = "7384"),
+            preview(type = FinancialTransactionType.EXPENSE, amount = "50", merchant = "TABBY", card = "7384"),
+            preview(type = FinancialTransactionType.REFUND, amount = "20", merchant = "Tamara", card = "7384"),
+            preview(type = FinancialTransactionType.EXPENSE, amount = "100", merchant = "Tamara", card = "3592"),
         )
         val result = TransactionListPresentationMapper.project(transactions = txs, filter = TransactionListFilterState(
                 searchQuery = "tamara",
                 types = setOf(FinancialTransactionType.EXPENSE, FinancialTransactionType.REFUND),
-                cardKeys = setOf("BANK_ALJAZIRA:7271"),
+                cardKeys = setOf("BANK_ALJAZIRA:7384"),
             )).result
         assertEquals(2, result.transactions.size)
         assertNull(result.totalAmount) // refunds and purchases do not share one total
@@ -107,7 +107,7 @@ class TransactionListFilterEngineTest {
     fun searchByMerchantName_matchesCounterpartyToo() {
         val txs = listOf(
             preview(type = FinancialTransactionType.EXPENSE, amount = "100", merchant = "Keeta"),
-            preview(type = FinancialTransactionType.EXTERNAL_TRANSFER_IN, amount = "500", counterparty = "نجاه"),
+            preview(type = FinancialTransactionType.EXTERNAL_TRANSFER_IN, amount = "500", counterparty = "هدى"),
         )
         val result = TransactionListPresentationMapper.project(transactions = txs, filter = TransactionListFilterState(searchQuery = "keeta")).result
         assertEquals(1, result.transactions.size)
@@ -117,12 +117,12 @@ class TransactionListFilterEngineTest {
     @Test
     fun searchByAmount_partialAndExact() {
         val txs = listOf(
-            preview(type = FinancialTransactionType.EXPENSE, amount = "438.50", merchant = "SEC"),
+            preview(type = FinancialTransactionType.EXPENSE, amount = "392.70", merchant = "SEC"),
         )
-        val partial = TransactionListPresentationMapper.project(transactions = txs, filter = TransactionListFilterState(searchQuery = "438")).result
+        val partial = TransactionListPresentationMapper.project(transactions = txs, filter = TransactionListFilterState(searchQuery = "392")).result
         assertEquals(1, partial.transactions.size)
 
-        val exact = TransactionListPresentationMapper.project(transactions = txs, filter = TransactionListFilterState(searchQuery = "438.5")).result
+        val exact = TransactionListPresentationMapper.project(transactions = txs, filter = TransactionListFilterState(searchQuery = "392.7")).result
         assertEquals(1, exact.transactions.size)
 
         val miss = TransactionListPresentationMapper.project(transactions = txs, filter = TransactionListFilterState(searchQuery = "439")).result
@@ -152,20 +152,20 @@ class TransactionListFilterEngineTest {
             preview(
                 type = FinancialTransactionType.FEE,
                 effectiveType = FinancialTransactionType.LOAN_REPAYMENT,
-                amount = "3036.11",
+                amount = "2871.46",
             ),
             preview(type = FinancialTransactionType.FEE, amount = "2"),
         )
         val filtered = TransactionListPresentationMapper.project(transactions = txs, filter = TransactionListFilterState(types = setOf(FinancialTransactionType.LOAN_REPAYMENT))).result
         assertEquals(1, filtered.transactions.size)
-        assertEquals("3036.11", filtered.transactions.single().amount.amount.toPlainString())
+        assertEquals("2871.46", filtered.transactions.single().amount.amount.toPlainString())
     }
 
     @Test
     fun accountFilter_limitsResults() {
         val accountId = com.baraa.masroof.domain.ids.FinancialContainerIdFactory.accountId(
             com.baraa.masroof.domain.model.Bank.BANK_ALJAZIRA,
-            "1234567890123001",
+            "1234567890123401",
         )
         val txs = listOf(
             preview(type = FinancialTransactionType.EXPENSE, amount = "100", sourceAccountId = accountId),
@@ -180,16 +180,16 @@ class TransactionListFilterEngineTest {
     fun availableCardKeys_limitsToOwnedCards() {
         val cardId = com.baraa.masroof.domain.ids.FinancialContainerIdFactory.cardId(
             com.baraa.masroof.domain.model.Bank.BANK_ALJAZIRA,
-            "8219",
+            "8405",
         )
         val txs = listOf(
-            preview(type = FinancialTransactionType.EXPENSE, amount = "10", card = "8219", sourceAccountId = cardId),
+            preview(type = FinancialTransactionType.EXPENSE, amount = "10", card = "8405", sourceAccountId = cardId),
             preview(type = FinancialTransactionType.EXPENSE, amount = "20", card = "9999"),
         )
 
-        val available = TransactionListPresentationMapper.project(transactions = txs, ownedCardKeys = setOf(CardOwnershipKey.of(com.baraa.masroof.domain.model.Bank.BANK_ALJAZIRA, "8219")), filter = TransactionListFilterState()).availableCards
+        val available = TransactionListPresentationMapper.project(transactions = txs, ownedCardKeys = setOf(CardOwnershipKey.of(com.baraa.masroof.domain.model.Bank.BANK_ALJAZIRA, "8405")), filter = TransactionListFilterState()).availableCards
 
-        assertEquals(listOf("BANK_ALJAZIRA:8219"), available)
+        assertEquals(listOf("BANK_ALJAZIRA:8405"), available)
     }
 
     @Test
@@ -214,7 +214,7 @@ class TransactionListFilterEngineTest {
     @Test
     fun availableCardKeys_returnsEmptyWhenNoOwnedCards() {
         val txs = listOf(
-            preview(type = FinancialTransactionType.EXPENSE, amount = "10", card = "8219"),
+            preview(type = FinancialTransactionType.EXPENSE, amount = "10", card = "8405"),
         )
 
         assertEquals(
@@ -227,7 +227,7 @@ class TransactionListFilterEngineTest {
     fun availableAccountContainerIds_limitsToOwnedAccountsAndInvolvement() {
         val ownedId = com.baraa.masroof.domain.ids.FinancialContainerIdFactory.accountId(
             com.baraa.masroof.domain.model.Bank.BANK_ALJAZIRA,
-            "3001",
+            "3401",
         )
         val otherId = com.baraa.masroof.domain.ids.FinancialContainerIdFactory.accountId(
             com.baraa.masroof.domain.model.Bank.BANK_ALJAZIRA,
@@ -247,7 +247,7 @@ class TransactionListFilterEngineTest {
     fun accountFilter_matchesSmsResolvedInvolvement() {
         val accountId = com.baraa.masroof.domain.ids.FinancialContainerIdFactory.accountId(
             com.baraa.masroof.domain.model.Bank.BANK_ALJAZIRA,
-            "3001",
+            "3401",
         )
         val txs = listOf(
             preview(id = "cash", type = FinancialTransactionType.CASH_WITHDRAWAL, amount = "100"),
@@ -261,7 +261,7 @@ class TransactionListFilterEngineTest {
     fun availableAccountContainerIds_listsDistinctSorted() {
         val accountId = com.baraa.masroof.domain.ids.FinancialContainerIdFactory.accountId(
             com.baraa.masroof.domain.model.Bank.BANK_ALJAZIRA,
-            "3001",
+            "3401",
         )
         val txs = listOf(
             preview(type = FinancialTransactionType.EXPENSE, amount = "1", sourceAccountId = accountId),
@@ -277,7 +277,7 @@ class TransactionListFilterEngineTest {
     fun availableAccountContainerIds_returnsEmptyWhenNoOwnedAccounts() {
         val accountId = com.baraa.masroof.domain.ids.FinancialContainerIdFactory.accountId(
             com.baraa.masroof.domain.model.Bank.BANK_ALJAZIRA,
-            "3001",
+            "3401",
         )
         val txs = listOf(
             preview(type = FinancialTransactionType.EXPENSE, amount = "1", sourceAccountId = accountId),

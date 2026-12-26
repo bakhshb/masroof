@@ -131,14 +131,14 @@ class AnalyticsPersistenceTest {
         assertEquals(rows.map { it.id }, AnalysisAlertPolicy.evaluate(s.copy(issuedAt = HOUR), emptyList(), rows, prefs, 10).map { it.id })
     }
     @Test fun dueAlertFindsItsCommitmentSourceSoScreensCanNameTheCard() {
-        val card = AnalysisDue("credit:aljazira:7271", "7271", 500, 13, true,
+        val card = AnalysisDue("credit:aljazira:7384", "7384", 500, 13, true,
             com.baraa.masroof.application.dashboard.CommitmentDashboardSource.CREDIT_CARD)
         val loan = AnalysisDue("loan:aljazira:AUTO", "Auto loan", 900, 12, true,
             com.baraa.masroof.application.dashboard.CommitmentDashboardSource.LOAN, com.baraa.masroof.domain.model.LoanType.AUTO)
         val s = snapshot().copy(dues = listOf(card, loan))
         val rows = AnalysisAlertPolicy.evaluate(s, emptyList(), emptyList(), AnalysisPreferencesRow(), 10)
         val state = AnalysisUiState(snapshot = s, alerts = rows)
-        assertEquals(card, state.dueFor(rows.single { it.title == "7271" }))
+        assertEquals(card, state.dueFor(rows.single { it.title == "7384" }))
         assertEquals(loan, state.dueFor(rows.single { it.title == "Auto loan" }))
         val restored = AnalyticsJson.format.decodeFromString<AnalysisDue>(AnalyticsJson.format.encodeToString(loan))
         assertEquals(loan, restored)

@@ -99,6 +99,12 @@ class OnboardingBanksJourneyTest {
             assertEquals(0, queries.get())
             compose.runOnIdle { permission = true; vm.onPermissionResult(true); settings.refreshSmsPermissionState() }
             compose.waitUntil(10_000) { vm.uiState.value.step == OnboardingStep.IMPORT_DATE }
+            // The words of a period choose it, and the row is the one radio TalkBack reads.
+            click(R.string.onboarding_date_last_30)
+            assertEquals(ImportDateOption.LAST_30_DAYS, vm.uiState.value.selectedDateOption)
+            compose.onNode(hasText(compose.ar(R.string.onboarding_date_last_30)) and
+                SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.RadioButton))
+                .assertIsSelected().assertHasClickAction()
             compose.onNodeWithTag("import-from").performScrollTo().performClick()
             compose.onNodeWithTag("bank-import-date-picker").assertExists()
             compose.onNodeWithTag("sheet-cancel").performClick()
@@ -110,27 +116,27 @@ class OnboardingBanksJourneyTest {
             click(R.string.onboarding_start_import)
             compose.waitUntil(10_000) { vm.uiState.value.step == OnboardingStep.OWNERSHIP && !settings.uiState.value.loading }
             assertEquals(1, queries.get())
-            compose.onNodeWithText(compose.ar(R.string.onboarding_bank_teach_later)).performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText(compose.ar(R.string.onboarding_bank_not_automatic)).performScrollTo().assertIsDisplayed()
             capture("bank-needs-teaching")
 
             click(R.string.onboarding_add_manual)
             click(R.string.settings_add_account_manual)
             compose.onNodeWithTag("sheet-apply").performClick()
-            input("manual-last4", "3001")
+            input("manual-last4", "3401")
             click(R.string.pattern_financial_account_owned)
             compose.onNodeWithTag("sheet-cancel").performClick()
             assertTrue(container.storage.accountRegistryRepository.listAll().isEmpty())
             click(R.string.onboarding_add_manual)
             click(R.string.settings_add_account_manual)
             compose.onNodeWithTag("sheet-apply").performClick()
-            input("manual-last4", "3001")
+            input("manual-last4", "3401")
             click(R.string.pattern_financial_account_owned)
             compose.onNodeWithTag("sheet-apply").performClick()
             compose.waitUntil(10_000) { vm.uiState.value.ownedAccountsCount == 1 }
             click(R.string.onboarding_add_manual)
             click(R.string.settings_add_card_manual)
             compose.onNodeWithTag("sheet-apply").performClick()
-            input("manual-last4", "8219")
+            input("manual-last4", "8405")
             click(R.string.settings_manual_card_owned)
             compose.onNodeWithTag("sheet-apply").performClick()
             compose.onNodeWithTag("card-type-CREDIT").performScrollTo().performClick()

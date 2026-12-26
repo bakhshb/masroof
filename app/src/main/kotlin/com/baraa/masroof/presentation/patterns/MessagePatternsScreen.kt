@@ -20,68 +20,53 @@ import com.baraa.masroof.R
 import com.baraa.masroof.application.patterns.*
 import com.baraa.masroof.presentation.common.*
 import com.baraa.masroof.presentation.common.MasroofText as Text
-import com.baraa.masroof.presentation.settings.SettingsNavRow
 import com.baraa.masroof.ui.theme.MasroofIconSizes
 import com.baraa.masroof.ui.theme.MasroofSpacing
 import kotlinx.coroutines.launch
 
-/** Bank-scoped catalog; teaching, approval and application remain separate explicit actions. */
+/** One bank's catalog; approval and application remain separate explicit actions. [approvalPatternId] opens on that pattern's approval, with the message of [approvalReviewId]. */
 @Composable
-fun MessagePatternsScreen(workflow: MessagePatternsWorkflow, initialBankId: String? = null,
-    source: PatternTeachingSource? = null, onOpenReview: ((String) -> Unit)? = null, onBack: () -> Unit,
+fun MessagePatternsScreen(workflow: MessagePatternsWorkflow, bankId: String,
+    approvalPatternId: String? = null, approvalReviewId: String? = null, onOpenReview: ((String) -> Unit)? = null, onBack: () -> Unit,
     onImportBank: ((String) -> Unit)? = null, onOpenAccounts: (() -> Unit)? = null) {
-    val bankScope = source?.bankId ?: initialBankId
     var snapshot by remember { mutableStateOf<PatternCatalog?>(null) }
-    var selectedBank by rememberSaveable { mutableStateOf(bankScope) }
-    var selectedPattern by rememberSaveable { mutableStateOf<String?>(null) }
-    var teaching by rememberSaveable { mutableStateOf(source != null) }
-    var addingBank by rememberSaveable { mutableStateOf(false) }
+    // Opened from a review for one pattern's approval: Back returns to that review.
+    var selectedPattern by rememberSaveable { mutableStateOf(approvalPatternId) }
     var name by rememberSaveable { mutableStateOf("") }
-    var sender by rememberSaveable { mutableStateOf(source?.sender.orEmpty()) }
+    var sender by rememberSaveable { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    var approving by rememberSaveable { mutableStateOf(false) }
-    var savedTeaching by rememberSaveable { mutableStateOf(false) }
-    // Text the user typed; a Review message is never copied here because it is read again from the source.
-    var savedBody by rememberSaveable { mutableStateOf("") }
+    var overlapping by remember { mutableStateOf(false) }
+    var approving by rememberSaveable { mutableStateOf(approvalPatternId != null) }
     var showPending by rememberSaveable { mutableStateOf(false) }
     var pending by remember { mutableStateOf<PendingPatternReport?>(null) }
     var applied by remember { mutableStateOf<PendingPatternApplyReport?>(null) }
     var savedApproval by rememberSaveable { mutableStateOf(false) }
-    // Saved by id: a restored teaching screen must still save a revision of the pattern being edited, not a new one.
-    var editingPatternId by rememberSaveable { mutableStateOf<String?>(null) }
-    // Only the starting text: the teaching screen saves what the user then edits.
-    var editingBody by remember { mutableStateOf("") }
-    // A copy or a built-in edit teaches a new pattern of the same movement; the edit then turns the original off.
-    var teachingOperation by rememberSaveable { mutableStateOf<PatternOperation?>(null) }
-    var replacingPattern by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmingDelete by rememberSaveable { mutableStateOf(false) }
     var history by rememberSaveable { mutableStateOf(false) }
     var quickPreview by remember { mutableStateOf<PatternDefinitionView?>(null) }
     val scope = rememberCoroutineScope()
     fun work(action: suspend () -> Unit) {
         if (busy) return
-        busy = true; failed = false
+        busy = true; failed = false; overlapping = false
         scope.launch {
-            try { workflow.attempt("MessagePatternsScreen", { failed = true }, action) } finally { busy = false }
+            try { workflow.attempt("MessagePatternsScreen", { failed = true }) {
+                try { action() } catch (e: PatternApprovalException) {
+                    if (e.problem != PatternApprovalProblem.PATTERN_CONFLICT) throw e
+                    overlapping = true
+                }
+            } } finally { busy = false }
         }
-    }
-    suspend fun exampleBody(pattern: PatternDefinitionView) = source?.body ?: savedBody.ifBlank {
-        workflow.approvalExamples(pattern.bankId, requireNotNull(snapshot).generation, pattern.id).firstOrNull()?.body.orEmpty()
     }
     fun back() {
         if (busy) return
+        overlapping = false
         when {
             history -> history = false
-            // Leaving the teach-then-approve flow drops the built-in it would replace, so a later approval cannot switch it off.
-            approving -> { approving = false; replacingPattern = null }
-            selectedPattern != null && source != null -> onBack()
-            selectedPattern != null -> { selectedPattern = null; savedTeaching = false; savedApproval = false; applied = null; replacingPattern = null }
-            teaching && source != null -> onBack()
-            teaching -> { teaching = false; replacingPattern = null }
+            approving -> { approving = false; if (approvalPatternId != null) onBack() }
+            selectedPattern != null && approvalPatternId != null -> onBack()
+            selectedPattern != null -> { selectedPattern = null; savedApproval = false; applied = null }
             showPending -> showPending = false
-            addingBank -> addingBank = false
-            selectedBank != null && bankScope == null -> selectedBank = null
             else -> onBack()
         }
     }
@@ -89,58 +74,31 @@ fun MessagePatternsScreen(workflow: MessagePatternsWorkflow, initialBankId: Stri
         workflow.attempt("MessagePatternsScreen", { failed = true }) { snapshot = workflow.catalog() }
     }
     BackHandler { back() }
-    val bank = snapshot?.banks?.singleOrNull { it.bankId == selectedBank }
+    val bank = snapshot?.banks?.singleOrNull { it.bankId == bankId }
     val pattern = bank?.currentPatterns?.singleOrNull { it.id == selectedPattern }
-    // Looked up once per edit (and when the catalog first loads after a restore), so a later reload that no longer
-    // lists the pattern cannot quietly turn the edit into a new copy; saving then fails visibly instead.
-    val editingPattern = remember(editingPatternId, bank?.bankId) { editingPatternId?.let { id -> bank?.currentPatterns?.singleOrNull { it.id == id } } }
-    fun applyPending(generation: Long, reviewId: String? = null, patternId: String? = null) = work {
-        val bankId = requireNotNull(bank).bankId
+    // Waiting messages only an approval would read; those the pattern already reads have their own process action.
+    val awaitingApproval = if (pattern == null || !workflow.canApprove) 0
+        else pending?.let { it.approvableCount(pattern.id) - if (pattern.canApply) it.matchingCount(pattern.id) else 0 } ?: 0
+    fun applyPending(generation: Long, patternId: String? = null) = work {
         pending = null
-        val result = workflow.applyPending(bankId, generation, reviewId, patternId)
+        val result = workflow.applyPending(bankId, generation, patternId)
         applied = result
         pending = result.pendingAfter
     }
-    LaunchedEffect(bank?.bankId, snapshot?.generation, selectedPattern, teaching) {
-        if (bank != null && workflow.canPreviewPending && !teaching && (selectedPattern == null || pattern != null)) {
+    LaunchedEffect(bank?.bankId, snapshot?.generation, selectedPattern) {
+        if (bank != null && workflow.canPreviewPending && (selectedPattern == null || pattern != null)) {
             pending = null
             workflow.attempt("MessagePatternsScreen", { failed = true }) { pending = workflow.previewPending(bank.bankId, requireNotNull(snapshot).generation,
                 forceEnabledPatternId = pattern?.takeUnless { it.canApply }?.id) }
         }
     }
-    if (bank != null && teaching && (source == null || bank.ownsSender(source.sender))) {
-        PatternTeachingScreen(workflow, requireNotNull(snapshot).generation, bank, source,
-            onSaved = { preview, body ->
-                teaching = false; editingPatternId = null; selectedPattern = preview.patternId; savedTeaching = true; savedBody = if (source == null) body else ""
-                // A built-in edit adds a pattern next to the original, which stays on for every other wording.
-                val replaced = replacingPattern
-                teachingOperation = null
-                work {
-                    val catalog = workflow.catalog()
-                    snapshot = catalog
-                    val saved = catalog.banks.flatMap { it.currentPatterns }.singleOrNull { it.id == preview.patternId }
-                    // An edit that passed its prior approval again stays approved; a fresh pattern from Review goes straight to approval.
-                    if (saved?.status == PatternApprovalStatus.APPROVED) { savedTeaching = false; savedApproval = true }
-                    else if ((source != null || replaced != null) && workflow.canApprove && saved?.canApprove == true) approving = true
-                }
-            }, onReload = { work { snapshot = workflow.catalog() } },
-            onBack = { if (source != null && editingPattern == null && teachingOperation == null) onBack()
-                else { teaching = false; editingPatternId = null; teachingOperation = null; replacingPattern = null } },
-            existingPattern = editingPattern, initialBody = editingBody, initialOperation = teachingOperation)
-        return
-    }
     if (pattern != null && approving) {
-        PatternFinancialApprovalScreen(workflow, requireNotNull(snapshot).generation, pattern,
-            source?.body ?: savedBody, source != null || savedBody.isNotBlank(),
-            onSaved = { saved ->
-                snapshot = saved; approving = false; savedTeaching = false; savedApproval = true; applied = null
-                // Never switch the built-in off: it still recognizes its other wordings, which would then all go to review.
-                replacingPattern = null
-            }, onBack = { approving = false; replacingPattern = null })
+        PatternFinancialApprovalScreen(workflow, requireNotNull(snapshot).generation, pattern, awaitingApproval, approvalReviewId,
+            onSaved = { saved -> snapshot = saved; approving = false; savedApproval = true; applied = null }, onBack = ::back)
         return
     }
     if (bank != null && pattern != null && history) {
-        PatternHistoryScreen(bank, pattern, busy, failed, { if (!busy) history = false }) { revision -> work {
+        PatternHistoryScreen(bank, pattern, busy, failed, overlapping, ::back) { revision -> work {
             workflow.restoreRevision(requireNotNull(snapshot).generation, bank.bankId, pattern.id, revision)
             snapshot = workflow.catalog(); savedApproval = false; applied = null; history = false
         } }
@@ -170,14 +128,14 @@ fun MessagePatternsScreen(workflow: MessagePatternsWorkflow, initialBankId: Stri
             confirmingDelete = false
             work {
                 snapshot = workflow.deletePattern(requireNotNull(snapshot).generation, bank.bankId, pattern.id)
-                selectedPattern = null; savedTeaching = false; savedApproval = false; applied = null; pending = null; savedBody = ""
+                selectedPattern = null; savedApproval = false; applied = null; pending = null
             }
         })
     MasroofSecondaryScaffold(
-        title = pattern?.let { patternOperationName(it.label) } ?: bank?.let { it.displayName ?: it.bankId } ?: stringResource(R.string.teaching_title),
+        title = pattern?.let { patternOperationName(it.label) } ?: bank?.let { it.displayName ?: it.bankId } ?: stringResource(R.string.pattern_title),
         onBack = ::back,
         backContentDescription = stringResource(when {
-            pattern != null && source != null -> R.string.teaching_return_review
+            pattern != null && approvalPatternId != null -> R.string.teaching_return_review
             pattern != null -> R.string.teaching_saved_patterns
             else -> R.string.settings_back
         }),
@@ -191,64 +149,31 @@ fun MessagePatternsScreen(workflow: MessagePatternsWorkflow, initialBankId: Stri
                     if (bank != null && workflow.canPreviewPending) pending = workflow.previewPending(bank.bankId, requireNotNull(snapshot).generation)
                 } }, enabled = !busy) { Text(stringResource(R.string.dashboard_retry)) }
             }
+            if (overlapping) Text(stringResource(R.string.pattern_enable_conflict), color = MaterialTheme.colorScheme.error)
             val configuration = snapshot
             if (configuration != null) when {
                 bank == null -> {
-                    MasroofGuidanceLabel(stringResource(R.string.teaching_catalog), stringResource(R.string.teaching_choose_message_help),
-                        style = MaterialTheme.typography.titleLarge, contentColor = MaterialTheme.colorScheme.onSurface)
-                    if (bankScope == null) configuration.banks.forEach { item ->
-                        SettingsNavRow(icon = MasroofIcons.moneyMovement,
-                            title = item.displayName ?: item.bankId, subtitle = item.senders.joinToString(),
-                            onClick = { selectedBank = item.bankId; applied = null }, enabled = !busy)
+                    MasroofCard {
+                        OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.pattern_bank_name)) }, enabled = !busy)
+                        OutlinedTextField(sender, { sender = it }, label = { Text(stringResource(R.string.pattern_sender)) }, enabled = !busy)
+                        MasroofButton(onClick = { work { snapshot = workflow.addBank(configuration.generation, name, sender, bankId) } },
+                            enabled = !busy && name.isNotBlank() && sender.isNotBlank()) { Text(stringResource(R.string.pattern_add_bank)) }
                     }
-                    if (addingBank || bankScope != null || configuration.banks.isEmpty()) {
-                        MasroofCard {
-                            OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.pattern_bank_name)) }, enabled = !busy)
-                            OutlinedTextField(sender, { sender = it }, label = { Text(stringResource(R.string.pattern_sender)) }, enabled = !busy, readOnly = source != null)
-                            MasroofButton(onClick = { work {
-                                workflow.addBank(configuration.generation, name, sender, bankScope)
-                                snapshot = workflow.catalog()
-                                selectedBank = snapshot!!.banks.lastOrNull { it.bankId !in configuration.banks.map { old -> old.bankId } }?.bankId
-                                name = ""; addingBank = false
-                            } }, enabled = !busy && name.isNotBlank() && sender.isNotBlank()) { Text(stringResource(R.string.pattern_add_bank)) }
-                        }
-                    } else MasroofOutlinedButton(onClick = { addingBank = true }, enabled = !busy) { Text(stringResource(R.string.pattern_add_bank)) }
                 }
                 pattern != null -> {
                     if (savedApproval && applied == null) MasroofGuidanceLabel(stringResource(R.string.pattern_approval_saved), stringResource(R.string.pattern_approval_saved_help),
                         contentColor = MaterialTheme.colorScheme.primary)
-                    if (savedTeaching) {
-                        MasroofGuidanceLabel(stringResource(R.string.teaching_saved_title), stringResource(R.string.teaching_saved_scope),
-                            style = MaterialTheme.typography.titleLarge, contentColor = MaterialTheme.colorScheme.onSurface)
-                    }
                     PatternDetailCard(bank, pattern, busy,
                         onApprove = if (workflow.canApprove) ({ approving = true; applied = null; savedApproval = false }) else null,
                         onToggle = { work {
                             workflow.setEnabled(configuration.generation, bank.bankId, pattern.id, !pattern.enabled)
                             snapshot = workflow.catalog(); savedApproval = false; applied = null
                         } },
-                        onEdit = if (pattern.canEdit) ({ work {
-                            editingBody = exampleBody(pattern)
-                            editingPatternId = pattern.id; teaching = true
-                        } }) else if (pattern.recognitionPhrases.isNotEmpty() && operationOf(pattern) != null) ({ work {
-                            editingBody = exampleBody(pattern); editingPatternId = null
-                            teachingOperation = operationOf(pattern); replacingPattern = pattern.id; teaching = true
-                        } }) else null,
-                        onCopy = operationOf(pattern)?.let { operation -> { work {
-                            editingBody = exampleBody(pattern); editingPatternId = null
-                            teachingOperation = operation; replacingPattern = null; teaching = true
-                        } } },
                         onDelete = { confirmingDelete = true },
                         onHistory = { history = true })
-                    if (!pattern.canApply && workflow.canApprove) pending?.let { report ->
-                        val count = report.matchingCount(pattern.id)
-                        if (count > 0) MasroofHintBox(stringResource(R.string.pattern_approval_matching_preview, count))
-                    }
-                    if (source?.reviewId != null && pattern.canApply && workflow.canApplyPending) {
-                        MasroofButton(onClick = { applyPending(configuration.generation, source.reviewId, pattern.id) },
-                            enabled = !busy, modifier = Modifier.fillMaxWidth().testTag("pattern-apply-current")) { Text(stringResource(R.string.teaching_apply_current)) }
-                        applied?.let { PatternApplyResult(it, singleMessage = true) }
-                    } else if (pattern.canApply && workflow.canApplyPending) {
+                    if (awaitingApproval > 0) MasroofHintBox(stringResource(R.string.pattern_approval_matching_preview, awaitingApproval))
+                    if (pattern.canApply && workflow.canApplyPending &&
+                        (awaitingApproval == 0 || (pending?.matchingCount(pattern.id) ?: 0) > 0)) {
                         MasroofCard {
                             val report = pending
                             if (report == null) CircularProgressIndicator()
@@ -275,9 +200,6 @@ fun MessagePatternsScreen(workflow: MessagePatternsWorkflow, initialBankId: Stri
                         bank.senders.filter { it != bankName }.takeIf { it.isNotEmpty() }
                             ?.let { Text(it.joinToString(), style = MaterialTheme.typography.bodySmall) }
                     }
-                    if (source != null && !bank.ownsSender(source.sender)) Text(stringResource(R.string.pattern_sender_mismatch), color = MaterialTheme.colorScheme.error)
-                    MasroofButton(onClick = { teaching = true; editingPatternId = null; editingBody = ""; savedTeaching = false; savedBody = "" },
-                        enabled = !busy && (source == null || bank.ownsSender(source.sender)), modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.pattern_teach)) }
                     Text(stringResource(R.string.teaching_catalog), style = MaterialTheme.typography.titleLarge)
                     val conflicting = pending?.conflictingPatternIds.orEmpty()
                     bank.currentPatterns.groupBy { it.label }.forEach { (label, patterns) ->
@@ -292,7 +214,7 @@ fun MessagePatternsScreen(workflow: MessagePatternsWorkflow, initialBankId: Stri
                                         title = item.example.lineSequence().firstOrNull { it.isNotBlank() }?.take(80) ?: patternOperationName(item.label),
                                         subtitle = patternOperationName(item.label),
                                         badges = patternBadges(item, item.id in conflicting), icon = MasroofIcons.sms,
-                                        onClick = { if (!busy) { selectedPattern = item.id; savedBody = ""; applied = null; savedApproval = false } },
+                                        onClick = { if (!busy) { selectedPattern = item.id; applied = null; savedApproval = false } },
                                         divider = index != patterns.lastIndex,
                                         modifier = Modifier.weight(1f).testTag("pattern-open-${bank.bankId}-${item.id}"),
                                     )
@@ -326,5 +248,3 @@ internal fun PatternChoice(options: List<String>, selected: String, enabled: Boo
         }
     }
 }
-
-private fun operationOf(pattern: PatternDefinitionView) = PatternOperation.entries.firstOrNull { it.name == pattern.label }

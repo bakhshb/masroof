@@ -30,10 +30,10 @@ class StatementMatchPolicyTest {
     @Test
     fun accountIdentityRequiresCanonicalBankQualifiedAccount() {
         assertEquals(
-            StatementMatchPolicy.QualifiedAccount(Bank("D360"), "3001"),
-            StatementMatchPolicy.qualifiedAccount("account:D360:3001"),
+            StatementMatchPolicy.QualifiedAccount(Bank("D360"), "3401"),
+            StatementMatchPolicy.qualifiedAccount("account:D360:3401"),
         )
-        listOf("account:3001", "card:D360:3001", "account:UNKNOWN:3001", "account:D360: 3001").forEach {
+        listOf("account:3401", "card:D360:3401", "account:UNKNOWN:3401", "account:D360: 3401").forEach {
             assertNull(StatementMatchPolicy.qualifiedAccount(it), it)
         }
     }

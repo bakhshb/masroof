@@ -261,7 +261,7 @@ class ProcessDeathJourneyTest {
         arm(DebugProcessHalt.PARSED)
         val raw = com.baraa.masroof.sms.mapper.AndroidSmsMapper.toRawSms(
             com.baraa.masroof.sms.model.ProviderSmsRecord(
-                "historical-process-death", "AlJazira", PURCHASE_BODY, Instant.parse("2026-08-03T14:32:00Z"),
+                "historical-process-death", "AlJazira", PURCHASE_BODY, Instant.parse("2026-08-03T14:47:00Z"),
             ),
         )
         app().container.storage.applicationScope.launch {
@@ -336,7 +336,7 @@ class ProcessDeathJourneyTest {
 
     private suspend fun ownAlJaziraCard() {
         app().container.storage.cardRegistryRepository.setOwnership(
-            CardReference(Bank.BANK_ALJAZIRA, "7271"),
+            CardReference(Bank.BANK_ALJAZIRA, "7384"),
             OwnershipStatus.OWNED,
         )
     }
@@ -366,7 +366,7 @@ class ProcessDeathJourneyTest {
         assertNotNull(evidence("financial SMS posted"), transaction)
         assertEquals(evidence("purchase expense"), FinancialTransactionType.EXPENSE, transaction!!.type)
         assertEquals(evidence("merchant"), "Keeta", transaction.merchant)
-        assertEquals(evidence("amount"), Money.of("51.99", Currency.SAR), transaction.amount)
+        assertEquals(evidence("amount"), Money.of("46.85", Currency.SAR), transaction.amount)
     }
 
     private suspend fun postedId(rawSmsId: String): String =
@@ -537,10 +537,10 @@ class ProcessDeathJourneyTest {
         const val SENDER: String = "AlJazira"
         val PURCHASE_BODY: String = """
             شراء عبر الانترنت
-            بطاقة: 7271
+            بطاقة: 7384
             لدى: Keeta
-            بمبلغ: 51.99 SAR
-            في: 14:32 03-08-2026
+            بمبلغ: 46.85 SAR
+            في: 14:47 03-08-2026
         """.trimIndent()
         const val NOTICE_BODY: String =
             "تنبيه بنك الجزيرة: حدث تحديث في خدماتك. راجع التطبيق للتفاصيل."

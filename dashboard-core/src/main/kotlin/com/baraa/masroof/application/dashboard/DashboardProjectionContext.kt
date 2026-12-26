@@ -41,5 +41,7 @@ data class DashboardProjectionContext(
 ) {
     val parsedRecords: List<ParsedEventRecord> get() = evidence.parsedRecords
     val rawSmsById: Map<String, RawSms> get() = evidence.rawSmsById
+    /** The rows every expense total and its breakdowns read; [transactions] stays the full list. */
+    val expenseTransactions: List<FinancialTransaction> by lazy { ExpenseTotalScope.rows(this) }
     val transactionIds: Set<String> by lazy { transactions.mapTo(mutableSetOf()) { it.id } }
 }

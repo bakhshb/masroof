@@ -110,7 +110,7 @@ class ProcessRawSmsUseCaseTest {
         val record = parsedRepo.findByRawSmsId(raw.id)!!
         assertEquals(MessageFamily.PURCHASE, record.event.messageFamily)
         assertEquals(ParseStatus.SUCCESS, record.event.parseStatus)
-        assertEquals(Money.of("51.99", Currency.SAR), record.event.amount)
+        assertEquals(Money.of("46.85", Currency.SAR), record.event.amount)
         assertEquals(1, parseCalls.get())
     }
 
@@ -213,7 +213,7 @@ class ProcessRawSmsUseCaseTest {
         parseCalls.set(0)
         val result = useCase.processStored.reparseStored(raw)
         assertTrue(result is SmsIngestionResult.Parsed)
-        assertEquals(Money.of("51.99", Currency.SAR), (result as SmsIngestionResult.Parsed).event.amount)
+        assertEquals(Money.of("46.85", Currency.SAR), (result as SmsIngestionResult.Parsed).event.amount)
         assertEquals(MessageFamily.PURCHASE, result.event.messageFamily)
         assertEquals(1, parseCalls.get())
     }
@@ -442,7 +442,7 @@ class ProcessRawSmsUseCaseTest {
             id = "android-sms:p9-cancel",
             sender = "AlJazira",
             body = transferBody(),
-            receivedAt = Instant.parse("2026-08-01T12:26:00Z"),
+            receivedAt = Instant.parse("2026-08-01T12:41:00Z"),
             deviceMessageId = "p9-cancel",
             bodyHash = SmsBodyHasher.sha256Hex(transferBody()),
         )
@@ -492,14 +492,14 @@ class ProcessRawSmsUseCaseTest {
                 details = parsed.details,
             )
         }
-        RoomCardRegistryRepository.from(db).setOwnership(com.baraa.masroof.domain.model.CardReference(Bank.BANK_ALJAZIRA, "7271"), com.baraa.masroof.domain.model.OwnershipStatus.OWNED)
+        RoomCardRegistryRepository.from(db).setOwnership(com.baraa.masroof.domain.model.CardReference(Bank.BANK_ALJAZIRA, "7384"), com.baraa.masroof.domain.model.OwnershipStatus.OWNED)
         val ftRepo = RoomFinancialTransactionRepository(db.financialTransactionDao(), db.parsedEventDao())
         val reviewRepo = com.baraa.masroof.data.repository.RoomReviewRepository(db.reviewItemDao())
         val svc = newUseCase(pipeline = reviewRequiredGateway, ledger = ftRepo, reviews = reviewRepo)
         val raw = aljaziraPurchase(id = "android-sms:rr-amount", deviceId = "rr-amount")
         val result = svc.ingest(raw)
         assertTrue(result is SmsIngestionResult.ReviewRequired)
-        assertEquals(Money.of("51.99", Currency.SAR), parsedRepo.findByRawSmsId(raw.id)!!.event.amount)
+        assertEquals(Money.of("46.85", Currency.SAR), parsedRepo.findByRawSmsId(raw.id)!!.event.amount)
         assertNull(ftRepo.findByRawSmsId(raw.id))
         val review = reviewRepo.findByRawSmsId(raw.id)!!
         assertEquals(com.baraa.masroof.domain.model.ReviewStatus.REQUIRED, review.status)
@@ -508,7 +508,7 @@ class ProcessRawSmsUseCaseTest {
 
     @Test
     fun successPurchase_stillAssemblesExpense() = runBlocking {
-        RoomCardRegistryRepository.from(db).setOwnership(com.baraa.masroof.domain.model.CardReference(Bank.BANK_ALJAZIRA, "7271"), com.baraa.masroof.domain.model.OwnershipStatus.OWNED)
+        RoomCardRegistryRepository.from(db).setOwnership(com.baraa.masroof.domain.model.CardReference(Bank.BANK_ALJAZIRA, "7384"), com.baraa.masroof.domain.model.OwnershipStatus.OWNED)
         val ftRepo = RoomFinancialTransactionRepository(db.financialTransactionDao(), db.parsedEventDao())
         val svc = newUseCase(ledger = ftRepo)
         val raw = aljaziraPurchase(id = "android-sms:ok-amount", deviceId = "ok-amount")
@@ -676,7 +676,7 @@ class ProcessRawSmsUseCaseTest {
         val chosen = aljaziraPurchase(id = "android-sms:choose-aljazira", deviceId = "choose-aljazira")
         val otherBody = aljaziraPurchase(id = "android-sms:leave-ambiguous", deviceId = "leave-ambiguous")
             .body
-            .replace("51.99", "52.99")
+            .replace("46.85", "52.99")
         val other = aljaziraPurchase(id = "android-sms:leave-ambiguous", deviceId = "leave-ambiguous").copy(
             body = otherBody,
             bodyHash = SmsBodyHasher.sha256Hex(otherBody),
@@ -761,7 +761,7 @@ class ProcessRawSmsUseCaseTest {
         val facade = facadeOver(registry, reviewRepo)
         val chosen = aljaziraPurchase(id = "android-sms:choose-suspected", deviceId = "choose-suspected")
             .copy(sender = "NotAlJazira")
-        val otherBody = chosen.body.replace("51.99", "52.99")
+        val otherBody = chosen.body.replace("46.85", "52.99")
         val other = chosen.copy(
             id = "android-sms:leave-suspected",
             sender = "NotAlJaziraToo",
@@ -863,7 +863,7 @@ class ProcessRawSmsUseCaseTest {
         assertTrue("got $result", result is SmsIngestionResult.Parsed)
         val event = (result as SmsIngestionResult.Parsed).event
         assertEquals(Bank.BANK_ALJAZIRA, event.bank)
-        assertEquals(Money.of("51.99", Currency.SAR), event.amount)
+        assertEquals(Money.of("46.85", Currency.SAR), event.amount)
     }
 
     private fun ambiguousRegistry(
@@ -932,17 +932,17 @@ class ProcessRawSmsUseCaseTest {
     private fun aljaziraPurchase(id: String, deviceId: String): RawSms {
         val body = """
             شراء عبر الانترنت
-            بطاقة: 7271
+            بطاقة: 7384
             لدى: Keeta
-            بمبلغ: 51.99 SAR
-            في: 14:32 03-08-2026
-            الرصيد المتاح: SAR 17230.03
+            بمبلغ: 46.85 SAR
+            في: 14:47 03-08-2026
+            الرصيد المتاح: SAR 16482.57
         """.trimIndent()
         return RawSms(
             id = id,
             sender = "AlJazira",
             body = body,
-            receivedAt = Instant.parse("2026-08-03T14:32:00Z"),
+            receivedAt = Instant.parse("2026-08-03T14:47:00Z"),
             deviceMessageId = deviceId,
             bodyHash = SmsBodyHasher.sha256Hex(body),
         )
@@ -953,7 +953,7 @@ class ProcessRawSmsUseCaseTest {
             سداد فاتورة
             المفوتر: TEST_BILLER
             بمبلغ: 210.00 SAR
-            من حساب: 3001
+            من حساب: 3401
             في: 2026-08-03 16:40
         """.trimIndent()
         return RawSms(
@@ -968,12 +968,12 @@ class ProcessRawSmsUseCaseTest {
 
     private fun transferBody() = """
         عملية حوالة مالية صادرة مقبولة
-        خصمت من حساب: 3002
+        خصمت من حساب: 3402
         الى: TEST_BENEFICIARY
-        مبلغ العملية: 13,258.00 SAR
-        المعرف البديل \الايبان : 0593
+        مبلغ العملية: 12,846.00 SAR
+        المعرف البديل \الايبان : 0684
         [البنك العربي الوطني]
-        في: 2026-08-01 12:26
+        في: 2026-08-01 12:41
         رقم المعاملة: TEST_REFERENCE_1
     """.trimIndent()
 

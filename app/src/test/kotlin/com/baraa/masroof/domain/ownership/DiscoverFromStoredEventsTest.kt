@@ -72,15 +72,15 @@ class DiscoverFromStoredEventsTest {
             deviceId = "A",
             eventId = "pe-A",
             wife = "wife1",
-            user = "3001",
+            user = "3401",
             at = Instant.parse("2026-08-01T10:00:00Z"),
         )
         persistPurchase(
             smsId = "android-sms:B",
             deviceId = "B",
             eventId = "pe-B",
-            account = "3001",
-            card = "7271",
+            account = "3401",
+            card = "7384",
             at = Instant.parse("2026-08-01T11:00:00Z"),
         )
 
@@ -91,13 +91,13 @@ class DiscoverFromStoredEventsTest {
         }
 
         runBacklog()
-        val accountAfterFirst = accounts.get(AccountReference(Bank.BANK_ALJAZIRA, "3001"))!!
-        val cardAfterFirst = cards.get(CardReference(Bank.BANK_ALJAZIRA, "7271"))!!
+        val accountAfterFirst = accounts.get(AccountReference(Bank.BANK_ALJAZIRA, "3401"))!!
+        val cardAfterFirst = cards.get(CardReference(Bank.BANK_ALJAZIRA, "7384"))!!
         assertNull(accounts.get(AccountReference(Bank.BANK_ALJAZIRA, "wife1")))
 
         runBacklog()
-        assertEquals(accountAfterFirst, accounts.get(AccountReference(Bank.BANK_ALJAZIRA, "3001")))
-        assertEquals(cardAfterFirst, cards.get(CardReference(Bank.BANK_ALJAZIRA, "7271")))
+        assertEquals(accountAfterFirst, accounts.get(AccountReference(Bank.BANK_ALJAZIRA, "3401")))
+        assertEquals(cardAfterFirst, cards.get(CardReference(Bank.BANK_ALJAZIRA, "7384")))
         assertEquals(1, accounts.listAll().size)
         assertEquals(1, cards.listAll().size)
         assertEquals(OwnershipStatus.UNKNOWN, accountAfterFirst.ownership)
@@ -170,7 +170,7 @@ class DiscoverFromStoredEventsTest {
                 bank = Bank.BANK_ALJAZIRA,
                 messageFamily = MessageFamily.PURCHASE,
                 direction = MoneyDirection.OUTGOING,
-                amount = Money(BigDecimal("51.99"), Currency.SAR),
+                amount = Money(BigDecimal("46.85"), Currency.SAR),
                 purchaseChannel = PurchaseChannel.ONLINE,
                 sourceAccountRef = AccountReference(Bank.BANK_ALJAZIRA, account),
                 destinationAccountRef = null,

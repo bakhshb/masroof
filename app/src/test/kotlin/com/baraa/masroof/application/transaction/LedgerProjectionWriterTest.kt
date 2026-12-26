@@ -44,9 +44,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class LedgerProjectionWriterTest : ReconciliationTestFixture() {
-    private val source = AccountReference(Bank.BANK_ALJAZIRA, "3001")
-    private val destination = AccountReference(Bank.BANK_ALJAZIRA, "3003")
-    private val card = CardReference(Bank.BANK_ALJAZIRA, "7271")
+    private val source = AccountReference(Bank.BANK_ALJAZIRA, "3401")
+    private val destination = AccountReference(Bank.BANK_ALJAZIRA, "3403")
+    private val card = CardReference(Bank.BANK_ALJAZIRA, "7384")
     private val pairId = TransactionIdFactory.fromRawSmsIds(listOf(IN, OUT))
 
     @Test

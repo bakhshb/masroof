@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test
 class SalaryIncomeHeuristicsTest {
     @Test
     fun incomeTheUserChose_isSalaryOnlyWhenItsMessageSaysSo() {
-        val tx = tx(type = FinancialTransactionType.INCOME, amount = "100.00", dest = "account:bank_aljazira:3001", linked = listOf("evt-1"))
+        val tx = tx(type = FinancialTransactionType.INCOME, amount = "100.00", dest = "account:bank_aljazira:3401", linked = listOf("evt-1"))
         fun isSalary(wording: Boolean?) =
             SalaryIncomeHeuristics.isSalaryIncome(tx, mapOf("evt-1" to parsedRecord("evt-1", MessageFamily.TRANSFER_IN, salaryIncomeWording = wording)))
         assertTrue(isSalary(true))
@@ -26,7 +26,7 @@ class SalaryIncomeHeuristicsTest {
             type = FinancialTransactionType.EXTERNAL_TRANSFER_IN,
             linked = listOf("evt-1"),
             amount = "100.00",
-            dest = "account:bank_aljazira:3001",
+            dest = "account:bank_aljazira:3401",
         )
         val records = mapOf(
             "evt-1" to parsedRecord("evt-1", salaryIncomeWording = true, family = MessageFamily.TRANSFER_IN, direction = MoneyDirection.INCOMING),
@@ -40,7 +40,7 @@ class SalaryIncomeHeuristicsTest {
             type = FinancialTransactionType.EXTERNAL_TRANSFER_IN,
             linked = listOf("evt-1"),
             amount = "100.00",
-            dest = "account:bank_aljazira:3001",
+            dest = "account:bank_aljazira:3401",
         )
         val records = mapOf(
             "evt-1" to parsedRecord("evt-1", salaryIncomeWording = false, family = MessageFamily.TRANSFER_IN, direction = MoneyDirection.INCOMING),
@@ -54,7 +54,7 @@ class SalaryIncomeHeuristicsTest {
             type = FinancialTransactionType.EXTERNAL_TRANSFER_IN,
             linked = listOf("evt-1"),
             amount = "100.00",
-            dest = "account:bank_aljazira:3001",
+            dest = "account:bank_aljazira:3401",
         ).copy(counterparty = "Payroll Co", merchant = "راتب")
         val records = mapOf(
             "evt-1" to parsedRecord("evt-1", salaryIncomeWording = false, family = MessageFamily.TRANSFER_IN, direction = MoneyDirection.INCOMING),

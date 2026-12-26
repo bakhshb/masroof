@@ -45,7 +45,7 @@ class CombinedRolePreviewParityTest {
 
     @Test fun refundWordingOverAPurchaseIsOneRefundRole() {
         val configuration = bundledPatterns("BANK_ALJAZIRA")
-        val body = "استرداد مبلغ عملية شراء عبر نقاط البيع\nبطاقة: 7271\nلدى: TEST_SHOP_C\nبمبلغ: 89.50 SAR\nفي: 2026-08-04 18:20"
+        val body = "استرداد مبلغ عملية شراء عبر نقاط البيع\nبطاقة: 7384\nلدى: TEST_SHOP_C\nبمبلغ: 89.50 SAR\nفي: 2026-08-04 18:20"
         val routed = PatternFactInterpreter(configuration).previewRouted(MessageInput("refund", "AlJazira", body, Instant.EPOCH, true), BankId("BANK_ALJAZIRA"))
         assertEquals(listOf("bank.refund"), routed.matches.map { it.first.id })
     }

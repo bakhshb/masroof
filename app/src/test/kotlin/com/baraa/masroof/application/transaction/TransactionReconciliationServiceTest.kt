@@ -37,7 +37,7 @@ import java.time.LocalDateTime
 class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
     @Test
     fun purchaseWithStatementWording_isNotAutoIgnored() = runBlocking {
-        confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7271"))
+        confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7384"))
         persistEvent(
             smsId = "sms-buy-statement",
             body = """
@@ -51,7 +51,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 rawSmsId = "sms-buy-statement",
                 family = MessageFamily.PURCHASE,
                 amount = money("89.50"),
-                card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+                card = CardReference(Bank.BANK_ALJAZIRA, "7384"),
             ),
         )
         val summary = reconciliation.reconcileStoredEventsDetailed().summary
@@ -68,26 +68,26 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 id = "pe-buy",
                 rawSmsId = "sms-buy",
                 family = MessageFamily.PURCHASE,
-                amount = money("51.99"),
-                card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+                amount = money("46.85"),
+                card = CardReference(Bank.BANK_ALJAZIRA, "7384"),
                 channel = PurchaseChannel.ONLINE,
                 merchant = "Keeta",
             ),
         )
-        confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7271"))
+        confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7384"))
         val summary = reconciliation.reconcileStoredEventsDetailed().summary
         assertEquals(1, summary.assembledSingle)
         val tx = ftRepo.listAll().single()
         assertEquals(FinancialTransactionType.EXPENSE, tx.type)
-        assertEquals(money("51.99"), tx.amount)
-        assertEquals(FinancialContainerIdFactory.cardId(Bank.BANK_ALJAZIRA, "7271"), tx.sourceContainerId)
+        assertEquals(money("46.85"), tx.amount)
+        assertEquals(FinancialContainerIdFactory.cardId(Bank.BANK_ALJAZIRA, "7384"), tx.sourceContainerId)
         assertNull(tx.categoryId)
     }
 
     @Test
     fun cardPayment_isCreditCardPayment_notExpense() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-        confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7271"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+        confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7384"))
         persistEvent(
             smsId = "sms-ccp",
             event = event(
@@ -95,32 +95,32 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 rawSmsId = "sms-ccp",
                 family = MessageFamily.CARD_PAYMENT,
                 amount = money("200.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                card = CardReference(Bank.BANK_ALJAZIRA, "7384"),
             ),
         )
         reconciliation.reconcileStoredEventsDetailed()
         val tx = ftRepo.listAll().single()
         assertEquals(FinancialTransactionType.CREDIT_CARD_PAYMENT, tx.type)
         assertNotEquals(FinancialTransactionType.EXPENSE, tx.type)
-        assertEquals(FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"), tx.sourceContainerId)
-        assertEquals(FinancialContainerIdFactory.cardId(Bank.BANK_ALJAZIRA, "7271"), tx.destinationContainerId)
+        assertEquals(FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"), tx.sourceContainerId)
+        assertEquals(FinancialContainerIdFactory.cardId(Bank.BANK_ALJAZIRA, "7384"), tx.destinationContainerId)
         // Registry entry exists; classification did not require inventing CardType.
-        assertNotNull(cards.get(CardReference(Bank.BANK_ALJAZIRA, "7271")))
+        assertNotNull(cards.get(CardReference(Bank.BANK_ALJAZIRA, "7384")))
     }
 
     @Test
     fun purchasePlusCardPayment_onlyOneExpense() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-        confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7271"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+        confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7384"))
         persistEvent(
             smsId = "sms-a",
             event = event(
                 id = "pe-a",
                 rawSmsId = "sms-a",
                 family = MessageFamily.PURCHASE,
-                amount = money("51.99"),
-                card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+                amount = money("46.85"),
+                card = CardReference(Bank.BANK_ALJAZIRA, "7384"),
                 channel = PurchaseChannel.ONLINE,
             ),
         )
@@ -130,9 +130,9 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 id = "pe-b",
                 rawSmsId = "sms-b",
                 family = MessageFamily.CARD_PAYMENT,
-                amount = money("51.99"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+                amount = money("46.85"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                card = CardReference(Bank.BANK_ALJAZIRA, "7384"),
             ),
             at = Instant.parse("2026-08-02T12:00:00Z"),
         )
@@ -152,8 +152,8 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 rawSmsId = "sms-rf",
                 family = MessageFamily.REFUND,
                 amount = money("10.00"),
-                destination = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+                destination = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                card = CardReference(Bank.BANK_ALJAZIRA, "7384"),
             ),
         )
         reconciliation.reconcileStoredEventsDetailed()
@@ -161,7 +161,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
         assertEquals(FinancialTransactionType.REFUND, tx.type)
         assertNotEquals(FinancialTransactionType.INCOME, tx.type)
         assertNull(tx.sourceContainerId)
-        assertEquals(FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"), tx.destinationContainerId)
+        assertEquals(FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"), tx.destinationContainerId)
     }
 
     @Test
@@ -173,14 +173,14 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 rawSmsId = "sms-rf-card",
                 family = MessageFamily.REFUND,
                 amount = money("12.00"),
-                card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+                card = CardReference(Bank.BANK_ALJAZIRA, "7384"),
             ),
         )
         reconciliation.reconcileStoredEventsDetailed()
         val tx = ftRepo.listAll().single()
         assertEquals(FinancialTransactionType.REFUND, tx.type)
         assertNull(tx.sourceContainerId)
-        assertEquals(FinancialContainerIdFactory.cardId(Bank.BANK_ALJAZIRA, "7271"), tx.destinationContainerId)
+        assertEquals(FinancialContainerIdFactory.cardId(Bank.BANK_ALJAZIRA, "7384"), tx.destinationContainerId)
     }
 
     @Test
@@ -192,7 +192,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 rawSmsId = "sms-wd",
                 family = MessageFamily.WITHDRAWAL,
                 amount = money("100.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
             ),
         )
         reconciliation.reconcileStoredEventsDetailed()
@@ -208,7 +208,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 rawSmsId = "sms-fee",
                 family = MessageFamily.FEE,
                 amount = money("2.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
             ),
         )
         reconciliation.reconcileStoredEventsDetailed()
@@ -218,7 +218,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
     @Test
     fun wifeIntraBank_externalTransferIn() = runBlocking {
         val wife = AccountReference(Bank.BANK_ALJAZIRA, "wife1")
-        val user = AccountReference(Bank.BANK_ALJAZIRA, "3001")
+        val user = AccountReference(Bank.BANK_ALJAZIRA, "3401")
         confirmation.markAccountExternal(wife)
         confirmation.confirmAccountOwned(user)
         persistEvent(
@@ -242,8 +242,8 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
 
     @Test
     fun singleEventOwnedToOwned_selfTransfer() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3002"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3402"))
         persistEvent(
             smsId = "sms-self",
             event = event(
@@ -251,34 +251,34 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 rawSmsId = "sms-self",
                 family = MessageFamily.TRANSFER_OUT,
                 amount = money("50.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                destination = AccountReference(Bank.BANK_ALJAZIRA, "3002"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                destination = AccountReference(Bank.BANK_ALJAZIRA, "3402"),
                 network = BankNetworkType.INTRA_BANK,
             ),
         )
         reconciliation.reconcileStoredEventsDetailed()
         val tx = ftRepo.listAll().single()
         assertEquals(FinancialTransactionType.SELF_TRANSFER, tx.type)
-        assertEquals(FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"), tx.sourceContainerId)
-        assertEquals(FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3002"), tx.destinationContainerId)
+        assertEquals(FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"), tx.sourceContainerId)
+        assertEquals(FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3402"), tx.destinationContainerId)
         assertEquals(listOf("pe-self"), tx.linkedParsedEventIds)
     }
 
     @Test
     fun reconcileAffectedRawSmsIds_pairsSelfTransferWithinWindow() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3003"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3403"))
         persistEvent(
             smsId = "sms-out-inc",
             event = event(
                 id = "pe-out-inc",
                 rawSmsId = "sms-out-inc",
                 family = MessageFamily.TRANSFER_OUT,
-                amount = money("4445.67"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                destination = AccountReference(Bank.BANK_ALJAZIRA, "3003"),
+                amount = money("4218.93"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                destination = AccountReference(Bank.BANK_ALJAZIRA, "3403"),
                 network = BankNetworkType.INTRA_BANK,
-                counterparty = "براء بخش",
+                counterparty = "سامي نور",
             ),
         )
         persistEvent(
@@ -287,9 +287,9 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 id = "pe-in-inc",
                 rawSmsId = "sms-in-inc",
                 family = MessageFamily.TRANSFER_IN,
-                amount = money("4445.67"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                destination = AccountReference(Bank.BANK_ALJAZIRA, "3003"),
+                amount = money("4218.93"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                destination = AccountReference(Bank.BANK_ALJAZIRA, "3403"),
                 network = BankNetworkType.INTRA_BANK,
             ),
         )
@@ -302,22 +302,22 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
 
     @Test
     fun incomingMissingSource_ownedDestination_postsExternalIn() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
         persistEvent(
             smsId = "sms-in-nosrc",
             event = event(
                 id = "pe-in-nosrc",
                 rawSmsId = "sms-in-nosrc",
                 family = MessageFamily.TRANSFER_IN,
-                amount = money("4445.67"),
-                destination = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+                amount = money("4218.93"),
+                destination = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
                 network = BankNetworkType.INTER_BANK,
             ),
         )
         reconciliation.reconcileStoredEventsDetailed()
         val tx = ftRepo.listAll().single()
         assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_IN, tx.type)
-        assertEquals(FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"), tx.destinationContainerId)
+        assertEquals(FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"), tx.destinationContainerId)
     }
 
     @Test
@@ -329,8 +329,8 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 rawSmsId = "sms-unowned",
                 family = MessageFamily.TRANSFER_OUT,
                 amount = money("500.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                destination = AccountReference(Bank.UNKNOWN, "6810"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                destination = AccountReference(Bank.UNKNOWN, "6724"),
                 network = BankNetworkType.INTER_BANK,
             ),
         )
@@ -341,8 +341,8 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
 
     @Test
     fun aljaziraToD360Pair_oneSelfTransfer_doesNotMutateUnknownRegistry() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-        confirmation.confirmAccountOwned(AccountReference(Bank("D360"), "6810"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+        confirmation.confirmAccountOwned(AccountReference(Bank("D360"), "6724"))
         val t = LocalDateTime.parse("2026-08-10T12:00:00")
         persistEvent(
             smsId = "sms-out",
@@ -351,8 +351,8 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 rawSmsId = "sms-out",
                 family = MessageFamily.TRANSFER_OUT,
                 amount = money("500.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                destination = AccountReference(Bank.UNKNOWN, "6810"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                destination = AccountReference(Bank.UNKNOWN, "6724"),
                 network = BankNetworkType.INTER_BANK,
             ),
             details = ParsedEventDetails(occurredAtLocal = t),
@@ -366,7 +366,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 bank = Bank("D360"),
                 family = MessageFamily.TRANSFER_IN,
                 amount = money("500.00"),
-                destination = AccountReference(Bank("D360"), "6810"),
+                destination = AccountReference(Bank("D360"), "6724"),
                 network = BankNetworkType.INTER_BANK,
             ),
             details = ParsedEventDetails(occurredAtLocal = t.plusMinutes(1)),
@@ -376,21 +376,21 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
         val tx = ftRepo.listAll().single()
         assertEquals(FinancialTransactionType.SELF_TRANSFER, tx.type)
         assertEquals(2, tx.linkedParsedEventIds.size)
-        assertEquals(FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"), tx.sourceContainerId)
-        assertEquals(FinancialContainerIdFactory.accountId(Bank("D360"), "6810"), tx.destinationContainerId)
-        assertEquals("account:D360:6810", tx.destinationContainerId)
+        assertEquals(FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"), tx.sourceContainerId)
+        assertEquals(FinancialContainerIdFactory.accountId(Bank("D360"), "6724"), tx.destinationContainerId)
+        assertEquals("account:D360:6724", tx.destinationContainerId)
         assertFalse(tx.sourceContainerId!!.contains("UNKNOWN"))
         assertFalse(tx.destinationContainerId!!.contains("UNKNOWN"))
-        assertNull(accounts.get(AccountReference(Bank.UNKNOWN, "6810")))
-        assertEquals(OwnershipStatus.UNKNOWN, OwnershipResolver(accounts, cards, NoOpLoanRegistryRepository).resolveAccount(AccountReference(Bank.UNKNOWN, "6810")))
+        assertNull(accounts.get(AccountReference(Bank.UNKNOWN, "6724")))
+        assertEquals(OwnershipStatus.UNKNOWN, OwnershipResolver(accounts, cards, NoOpLoanRegistryRepository).resolveAccount(AccountReference(Bank.UNKNOWN, "6724")))
         assertEquals(2, accounts.listAll().size)
-        assertNull(FinancialContainerIdFactory.accountId(AccountReference(Bank.UNKNOWN, "6810")))
+        assertNull(FinancialContainerIdFactory.accountId(AccountReference(Bank.UNKNOWN, "6724")))
     }
 
     @Test
     fun reconciliation_isIdempotent() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3002"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3402"))
         persistEvent(
             smsId = "sms-idemp",
             event = event(
@@ -398,8 +398,8 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 rawSmsId = "sms-idemp",
                 family = MessageFamily.TRANSFER_OUT,
                 amount = money("50.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                destination = AccountReference(Bank.BANK_ALJAZIRA, "3002"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                destination = AccountReference(Bank.BANK_ALJAZIRA, "3402"),
             ),
         )
         reconciliation.reconcileStoredEventsDetailed()
@@ -415,8 +415,8 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
 
         suspend fun seed(outFirst: Boolean): com.baraa.masroof.domain.model.FinancialTransaction {
             db.clearAllTables()
-            confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-            confirmation.confirmAccountOwned(AccountReference(Bank("D360"), "6810"))
+            confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+            confirmation.confirmAccountOwned(AccountReference(Bank("D360"), "6724"))
             suspend fun out() {
                 persistEvent(
                     smsId = "sms-out",
@@ -425,8 +425,8 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                         rawSmsId = "sms-out",
                         family = MessageFamily.TRANSFER_OUT,
                         amount = money("500.00"),
-                        source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                        destination = AccountReference(Bank.UNKNOWN, "6810"),
+                        source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                        destination = AccountReference(Bank.UNKNOWN, "6724"),
                     ),
                     details = ParsedEventDetails(occurredAtLocal = t, transactionReference = "REF1"),
                 )
@@ -440,7 +440,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                         bank = Bank("D360"),
                         family = MessageFamily.TRANSFER_IN,
                         amount = money("500.00"),
-                        destination = AccountReference(Bank("D360"), "6810"),
+                        destination = AccountReference(Bank("D360"), "6724"),
                     ),
                     details = ParsedEventDetails(
                         occurredAtLocal = t.plusMinutes(1),
@@ -471,16 +471,16 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
     @Test
     fun batchPass_matchesIncrementalPerEventReconciliation() = runBlocking {
         val t = LocalDateTime.parse("2026-08-10T12:00:00")
-        val own3001 = AccountReference(Bank.BANK_ALJAZIRA, "3001")
-        val own3003 = AccountReference(Bank.BANK_ALJAZIRA, "3003")
+        val own3401 = AccountReference(Bank.BANK_ALJAZIRA, "3401")
+        val own3403 = AccountReference(Bank.BANK_ALJAZIRA, "3403")
         val batch = listOf(
             Triple(
-                event("pe-b-out", "sms-b-out", MessageFamily.TRANSFER_OUT, money("700.00"), source = own3001, destination = own3003),
+                event("pe-b-out", "sms-b-out", MessageFamily.TRANSFER_OUT, money("700.00"), source = own3401, destination = own3403),
                 ParsedEventDetails(occurredAtLocal = t),
                 Instant.parse("2026-08-10T09:00:00Z"),
             ),
             Triple(
-                event("pe-b-in", "sms-b-in", MessageFamily.TRANSFER_IN, money("700.00"), source = own3001, destination = own3003),
+                event("pe-b-in", "sms-b-in", MessageFamily.TRANSFER_IN, money("700.00"), source = own3401, destination = own3403),
                 ParsedEventDetails(occurredAtLocal = t),
                 Instant.parse("2026-08-10T09:00:30Z"),
             ),
@@ -489,15 +489,15 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                     "pe-b-buy",
                     "sms-b-buy",
                     MessageFamily.PURCHASE,
-                    money("51.99"),
-                    card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+                    money("46.85"),
+                    card = CardReference(Bank.BANK_ALJAZIRA, "7384"),
                     merchant = "Keeta",
                 ),
                 ParsedEventDetails(occurredAtLocal = t.plusHours(1)),
                 Instant.parse("2026-08-10T10:00:00Z"),
             ),
             Triple(
-                event("pe-b-ext", "sms-b-ext", MessageFamily.TRANSFER_OUT, money("120.00"), source = own3001, counterparty = "TEST_PERSON"),
+                event("pe-b-ext", "sms-b-ext", MessageFamily.TRANSFER_OUT, money("120.00"), source = own3401, counterparty = "TEST_PERSON"),
                 ParsedEventDetails(occurredAtLocal = t.plusHours(2)),
                 Instant.parse("2026-08-10T11:00:00Z"),
             ),
@@ -505,9 +505,9 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
 
         suspend fun seedAndReconcile(incremental: Boolean): List<com.baraa.masroof.domain.model.FinancialTransaction> {
             db.clearAllTables()
-            confirmation.confirmAccountOwned(own3001)
-            confirmation.confirmAccountOwned(own3003)
-            confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7271"))
+            confirmation.confirmAccountOwned(own3401)
+            confirmation.confirmAccountOwned(own3403)
+            confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7384"))
             for ((event, details, at) in batch) {
                 persistEvent(smsId = event.rawSmsId, event = event, details = details, at = at)
                 if (incremental) reconciliation.reconcileAffectedRawSmsIds(listOf(event.rawSmsId))
@@ -544,11 +544,11 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 rawSmsId = "sms-re",
                 family = MessageFamily.PURCHASE,
                 amount = money("11.00"),
-                card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+                card = CardReference(Bank.BANK_ALJAZIRA, "7384"),
                 channel = PurchaseChannel.POS,
             ),
         )
-        confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7271"))
+        confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7384"))
         reconciliation.reconcileStoredEventsDetailed()
         val txId = ftRepo.findByRawSmsId("sms-re")!!.id
 
@@ -558,7 +558,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 rawSmsId = "sms-re",
                 family = MessageFamily.PURCHASE,
                 amount = money("11.00"),
-                card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+                card = CardReference(Bank.BANK_ALJAZIRA, "7384"),
                 channel = PurchaseChannel.ONLINE,
                 merchant = "Updated",
             ),
@@ -577,7 +577,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 rawSmsId = "sms-bill",
                 family = MessageFamily.BILL_PAYMENT,
                 amount = money("80.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
             ),
         )
         val summary = reconciliation.reconcileStoredEventsDetailed().summary
@@ -588,15 +588,15 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
 
     @Test
     fun containerIds_areBankScopedAndNamespaced() {
-        val a1 = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001")
-        val a2 = FinancialContainerIdFactory.accountId(Bank("D360"), "3001")
-        val c1 = FinancialContainerIdFactory.cardId(Bank.BANK_ALJAZIRA, "3001")
+        val a1 = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401")
+        val a2 = FinancialContainerIdFactory.accountId(Bank("D360"), "3401")
+        val c1 = FinancialContainerIdFactory.cardId(Bank.BANK_ALJAZIRA, "3401")
         assertNotEquals(a1, a2)
         assertNotEquals(a1, c1)
-        assertEquals(a1, FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"))
-        assertNull(FinancialContainerIdFactory.accountId(AccountReference(Bank.UNKNOWN, "6810")))
+        assertEquals(a1, FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"))
+        assertNull(FinancialContainerIdFactory.accountId(AccountReference(Bank.UNKNOWN, "6724")))
         try {
-            FinancialContainerIdFactory.accountId(Bank.UNKNOWN, "6810")
+            FinancialContainerIdFactory.accountId(Bank.UNKNOWN, "6724")
             fail("expected IllegalArgumentException for Bank.UNKNOWN")
         } catch (_: IllegalArgumentException) {
             // expected
@@ -613,7 +613,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
     @Test
     fun bankUnknown_cannotBeConfirmed_still() = runBlocking {
         try {
-            confirmation.confirmAccountOwned(AccountReference(Bank.UNKNOWN, "6810"))
+            confirmation.confirmAccountOwned(AccountReference(Bank.UNKNOWN, "6724"))
             fail("expected")
         } catch (_: IllegalArgumentException) {
         }
@@ -622,15 +622,15 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
 
     @Test
     fun financingInstallmentFromOwnedAccount_autoConfirmsLoanAndAssemblesRepayment() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
         loans.observe(LoanReference(Bank.BANK_ALJAZIRA, LoanType.PERSONAL), "sms-loan")
         val body = """
             خصم: قسط تمويل
-            من: 3001
-            القسط: SAR 3,036.11
-            المبلغ المتبقي: SAR 33,397.25
+            من: 3401
+            القسط: SAR 2,871.46
+            المبلغ المتبقي: SAR 31,586.06
             لـ: تمويل شخصي
-            في: 2026-08-27 01:10
+            في: 2026-08-27 01:25
         """.trimIndent()
         persistEvent(
             smsId = "sms-loan",
@@ -639,15 +639,15 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
                 id = "evt-loan",
                 rawSmsId = "sms-loan",
                 family = MessageFamily.FINANCING_INSTALLMENT,
-                amount = money("3036.11"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+                amount = money("2871.46"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
                 counterparty = "تمويل شخصي",
             ),
             details = ParsedEventDetails(
-                outstandingBalance = money("33397.25"),
+                outstandingBalance = money("31586.06"),
                 loanType = LoanType.PERSONAL,
             ),
-            at = Instant.parse("2026-08-27T01:10:00Z"),
+            at = Instant.parse("2026-08-27T01:25:00Z"),
         )
 
         val summary = reconciliation.reconcileStoredEventsDetailed().summary
@@ -657,7 +657,7 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
         val tx = ftRepo.listAll().single()
         assertEquals(FinancialTransactionType.LOAN_REPAYMENT, tx.type)
         assertEquals(
-            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
+            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
             tx.sourceContainerId,
         )
         assertEquals(
@@ -668,33 +668,33 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
 
     @Test
     fun staleFeeFinancingInstallment_upgradesToLoanRepaymentOnReconcile() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
         loans.observe(LoanReference(Bank.BANK_ALJAZIRA, LoanType.PERSONAL), "sms-loan")
         persistEvent(
             smsId = "sms-loan",
             body = """
                 خصم: قسط تمويل
-                من: 3001
-                القسط: SAR 3,036.11
+                من: 3401
+                القسط: SAR 2,871.46
                 لـ: تمويل شخصي
             """.trimIndent(),
             event = event(
                 id = "evt-loan",
                 rawSmsId = "sms-loan",
                 family = MessageFamily.FINANCING_INSTALLMENT,
-                amount = money("3036.11"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+                amount = money("2871.46"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
                 counterparty = "تمويل شخصي",
             ),
             details = ParsedEventDetails(loanType = LoanType.PERSONAL),
-            at = Instant.parse("2026-08-27T01:10:00Z"),
+            at = Instant.parse("2026-08-27T01:25:00Z"),
         )
         val staleFee = com.baraa.masroof.domain.model.FinancialTransaction(
             id = TransactionIdFactory.fromRawSmsIds(listOf("sms-loan")),
             type = FinancialTransactionType.FEE,
-            amount = money("3036.11"),
-            occurredAt = Instant.parse("2026-08-27T01:10:00Z"),
-            sourceContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
+            amount = money("2871.46"),
+            occurredAt = Instant.parse("2026-08-27T01:25:00Z"),
+            sourceContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
             destinationContainerId = null,
             merchant = null,
             counterparty = "تمويل شخصي",
@@ -715,27 +715,27 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
 
     @Test
     fun financingInstallment_doesNotReconfirmExternalLoan() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
         loans.observe(LoanReference(Bank.BANK_ALJAZIRA, LoanType.PERSONAL), "sms-loan")
         confirmation.markLoanExternal(LoanReference(Bank.BANK_ALJAZIRA, LoanType.PERSONAL))
         persistEvent(
             smsId = "sms-loan",
             body = """
                 خصم: قسط تمويل
-                من: 3001
-                القسط: SAR 3,036.11
+                من: 3401
+                القسط: SAR 2,871.46
                 لـ: تمويل شخصي
             """.trimIndent(),
             event = event(
                 id = "evt-loan",
                 rawSmsId = "sms-loan",
                 family = MessageFamily.FINANCING_INSTALLMENT,
-                amount = money("3036.11"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+                amount = money("2871.46"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
                 counterparty = "تمويل شخصي",
             ),
             details = ParsedEventDetails(loanType = LoanType.PERSONAL),
-            at = Instant.parse("2026-08-27T01:10:00Z"),
+            at = Instant.parse("2026-08-27T01:25:00Z"),
         )
 
         reconciliation.reconcileStoredEventsDetailed()
@@ -750,30 +750,30 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
     /** A FEE row the heal cannot turn into a repayment is kept as is, not counted as a failure on every pass. */
     @Test
     fun staleFeeFinancingInstallment_withoutLoanType_staysFeeAndDoesNotFailReconciliation() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
         persistEvent(
             smsId = "sms-loan",
             body = """
                 خصم: قسط تمويل
-                من: 3001
-                القسط: SAR 3,036.11
+                من: 3401
+                القسط: SAR 2,871.46
             """.trimIndent(),
             event = event(
                 id = "evt-loan",
                 rawSmsId = "sms-loan",
                 family = MessageFamily.FINANCING_INSTALLMENT,
-                amount = money("3036.11"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+                amount = money("2871.46"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
             ),
             details = ParsedEventDetails(loanType = null),
-            at = Instant.parse("2026-08-27T01:10:00Z"),
+            at = Instant.parse("2026-08-27T01:25:00Z"),
         )
         val staleFee = com.baraa.masroof.domain.model.FinancialTransaction(
             id = TransactionIdFactory.fromRawSmsIds(listOf("sms-loan")),
             type = FinancialTransactionType.FEE,
-            amount = money("3036.11"),
-            occurredAt = Instant.parse("2026-08-27T01:10:00Z"),
-            sourceContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
+            amount = money("2871.46"),
+            occurredAt = Instant.parse("2026-08-27T01:25:00Z"),
+            sourceContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
             destinationContainerId = null,
             merchant = null,
             counterparty = null,
@@ -791,27 +791,27 @@ class TransactionReconciliationServiceTest : ReconciliationTestFixture() {
     /** Ownership is a write; it needs the same parse-status gate as posting. */
     @Test
     fun financingInstallmentNotYetValidated_doesNotConfirmLoanOwnership() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
         loans.observe(LoanReference(Bank.BANK_ALJAZIRA, LoanType.PERSONAL), "sms-loan")
         persistEvent(
             smsId = "sms-loan",
             body = """
                 خصم: قسط تمويل
-                من: 3001
-                القسط: SAR 3,036.11
+                من: 3401
+                القسط: SAR 2,871.46
                 لـ: تمويل شخصي
             """.trimIndent(),
             event = event(
                 id = "evt-loan",
                 rawSmsId = "sms-loan",
                 family = MessageFamily.FINANCING_INSTALLMENT,
-                amount = money("3036.11"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+                amount = money("2871.46"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
                 counterparty = "تمويل شخصي",
                 status = ParseStatus.REVIEW_REQUIRED,
             ),
             details = ParsedEventDetails(loanType = LoanType.PERSONAL),
-            at = Instant.parse("2026-08-27T01:10:00Z"),
+            at = Instant.parse("2026-08-27T01:25:00Z"),
         )
 
         reconciliation.reconcileStoredEventsDetailed()

@@ -36,6 +36,18 @@ interface ProcessingRetryDao {
         }
     }
 
+    @Query("SELECT * FROM processing_retry WHERE rawSmsId IN (:rawSmsIds)")
+    suspend fun listByRawSmsIds(rawSmsIds: List<String>): List<ProcessingRetryEntity>
+
+    @Query("DELETE FROM processing_retry WHERE rawSmsId = :rawSmsId AND createdAtEpochMillis = :createdAtEpochMillis")
+    suspend fun deleteMark(rawSmsId: String, createdAtEpochMillis: Long)
+
+    /** One transaction. A row written again since [marks] was read has another time and stays. */
+    @Transaction
+    suspend fun deleteMarksAtomic(marks: Map<String, Long>) {
+        for ((rawSmsId, createdAtEpochMillis) in marks) deleteMark(rawSmsId, createdAtEpochMillis)
+    }
+
     /** Oldest receipt first. An SMS whose latest outcome decision posts nothing stays closed and is not returned. */
     @Query(
         """

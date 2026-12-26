@@ -1,18 +1,18 @@
 {
   "id": "financing_installment_ar_001",
   "sender": "AlJazira",
-  "body": "خصم: قسط تمويل\nمن: 3001\nالقسط: SAR 3,036.11\nالمبلغ المتبقي: SAR 33,397.25\nلـ: تمويل شخصي\nفي: 2026-08-27 01:10",
+  "body": "خصم: قسط تمويل\nمن: 3401\nالقسط: SAR 2,871.46\nالمبلغ المتبقي: SAR 31,586.06\nلـ: تمويل شخصي\nفي: 2026-08-27 01:25",
   "expected": {
     "bank": "BANK_ALJAZIRA",
     "messageFamily": "FINANCING_INSTALLMENT",
     "direction": "OUTGOING",
-    "amount": "3036.11",
+    "amount": "2871.46",
     "currency": "SAR",
-    "sourceAccountLast4": "3001",
+    "sourceAccountLast4": "3401",
     "counterparty": "تمويل شخصي",
-    "occurredAt": "2026-08-27T01:10:00",
+    "occurredAt": "2026-08-27T01:25:00",
     "parseStatus": "SUCCESS",
-    "outstandingBalance": "33397.25",
+    "outstandingBalance": "31586.06",
     "loanType": "PERSONAL"
   }
 }

@@ -115,7 +115,7 @@ class SettingsBanksJourneyTest {
             back()
             click(R.string.settings_bank_accounts_title)
             click(R.string.settings_add_account_manual)
-            input("manual-last4", "3001")
+            input("manual-last4", "3401")
             androidx.test.espresso.Espresso.closeSoftKeyboard()
             click(R.string.pattern_financial_account_owned)
             compose.onNodeWithTag("sheet-apply").assertIsEnabled().performClick()
@@ -124,13 +124,13 @@ class SettingsBanksJourneyTest {
             back()
             click(R.string.settings_bank_cards_title)
             click(R.string.settings_add_card_manual)
-            input("manual-last4", "8219")
+            input("manual-last4", "8405")
             androidx.test.espresso.Espresso.closeSoftKeyboard()
             click(R.string.settings_manual_card_owned)
             compose.onNodeWithTag("sheet-apply").assertIsEnabled().performClick()
             compose.onNodeWithTag("card-type-CREDIT").performScrollTo().performClick()
             compose.onNodeWithTag("sheet-apply").performClick()
-            compose.waitUntil(10_000) { runBlocking { container.storage.cardRegistryRepository.get(CardReference(Bank(bankId), "8219"))?.cardType == CardType.CREDIT } }
+            compose.waitUntil(10_000) { runBlocking { container.storage.cardRegistryRepository.get(CardReference(Bank(bankId), "8405"))?.cardType == CardType.CREDIT } }
             assertTrue(container.storage.financialTransactionRepository.listAll().isEmpty())
             compose.waitUntil(10_000) { compose.onAllNodesWithTag("masroof-bottom-sheet").fetchSemanticsNodes().isEmpty() }
             back(); back(); back()

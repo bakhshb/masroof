@@ -40,6 +40,39 @@ class DashboardEntityScreenTest {
     @get:Rule val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     @Test
+    fun callingATransfersOtherAccountHis_isOfferedOnlyWithOne_andAsksFirst() {
+        val bank = Bank("BANK_D360")
+        val offered = mutableStateOf(false)
+        val name = "بنك تجريبي"
+        var confirmed = 0
+        val type = com.baraa.masroof.domain.model.FinancialTransactionType.EXTERNAL_TRANSFER_OUT
+        val amount = Money.of("64.00", Currency.SAR)
+        val transfer = TransactionPreviewUi("t", null, amount, LocalDate.of(2026, 10, 6), "", "", type, type,
+            TransactionDirectionUi.OUTWARD, null, searchText = "")
+        compose.setContent {
+            val localized = AppLocaleContext.wrap(LocalContext.current, "ar")
+            CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides localized.resources.configuration,
+                com.baraa.masroof.presentation.settings.LocalSettingsBankNames provides mapOf(bank.id to name)) {
+                MasroofTheme(darkTheme = false) {
+                    TransactionDetailScreen(transfer, emptyList(), false, false, false, false, onBack = {}, onReclassify = {}, onIgnore = {},
+                        ownAccountCandidate = com.baraa.masroof.domain.model.AccountReference(bank, "5107").takeIf { offered.value },
+                        onConfirmOwnAccount = { confirmed++ })
+                }
+            }
+        }
+        compose.onNodeWithText(ar(R.string.transaction_detail_own_account)).assertDoesNotExist()
+        compose.runOnIdle { offered.value = true }
+        compose.onNodeWithText(ar(R.string.transaction_detail_own_account)).performScrollTo().performClick()
+        compose.onNodeWithText(name, substring = true).assertIsDisplayed()
+        compose.onNodeWithText("5107", substring = true).assertIsDisplayed()
+        compose.onNodeWithText(bank.id, substring = true).assertDoesNotExist()
+        capture("own-account-confirm")
+        compose.runOnIdle { assertTrue("nothing is saved before the answer", confirmed == 0) }
+        compose.onNodeWithText(ar(R.string.transaction_detail_own_account_confirm_action)).performClick()
+        compose.runOnIdle { assertTrue(confirmed == 1) }
+    }
+
+    @Test
     fun creditSummaryAndDetail_matchBothThemes_andChartChangesSelectedDay() {
         val dark = mutableStateOf(false)
         val selected = mutableStateOf<CreditCardDashboardRow?>(null)
@@ -132,12 +165,12 @@ class DashboardEntityScreenTest {
             zero, zero, zero, Money.of("2400", Currency.SAR), Money.of("500", Currency.SAR),
             Money.of("800", Currency.SAR), Money.of("200", Currency.SAR), Money.of("1200", Currency.SAR),
             zero, selfTransfersOut = zero)
-        val account = OwnedAccountUi(Bank.BANK_ALJAZIRA, "3001", "حساب الراتب", summary)
+        val account = OwnedAccountUi(Bank.BANK_ALJAZIRA, "3401", "حساب الراتب", summary)
         val original = fixture()
         val originalTrends = requireNotNull(original.spendingTrends)
         val state = original.copy(ownedAccounts = listOf(account), currentAccount = summary,
             accountsFleet = AccountsSummary(listOf(OwnedAccountPeriodSummary(account.bank, account.maskedNumber, summary))),
-            spendingTrends = originalTrends.copy(byAccount = mapOf("${account.bank.id}:3001" to originalTrends.overall)))
+            spendingTrends = originalTrends.copy(byAccount = mapOf("${account.bank.id}:3401" to originalTrends.overall)))
         compose.setContent {
             val localized = AppLocaleContext.wrap(LocalContext.current, "ar")
             CompositionLocalProvider(LocalContext provides localized, LocalConfiguration provides localized.resources.configuration) {
@@ -195,7 +228,7 @@ class DashboardEntityScreenTest {
         val original = fixture()
         val trend = requireNotNull(original.spendingTrends).overall
         val bank = Bank.BANK_ALJAZIRA
-        val debit = DebitCardOverview(bank, "2210", "بطاقة مدى", "حساب الراتب", "3001",
+        val debit = DebitCardOverview(bank, "2210", "بطاقة مدى", "حساب الراتب", "3401",
             CardNetwork.MADA, trend.totalSpending, null)
         val state = original.copy(
             creditFacilities = CreditFacilitiesOverview(emptyList(), listOf(debit), Currency.SAR),
@@ -290,7 +323,7 @@ class DashboardEntityScreenTest {
                     MasroofTheme(darkTheme = false) {
                         com.baraa.masroof.presentation.settings.SettingsRenameAccountDialog(
                             target = com.baraa.masroof.presentation.settings.ManagedAccountUi("test", Bank.BANK_ALJAZIRA,
-                                "3001", com.baraa.masroof.domain.model.OwnershipStatus.OWNED, "حساب ٣٠٠١"),
+                                "3401", com.baraa.masroof.domain.model.OwnershipStatus.OWNED, "حساب ٣٤٠١"),
                             updating = false, onDismiss = {}, onSave = { savedName.value = it })
                     }
                 }
@@ -298,7 +331,7 @@ class DashboardEntityScreenTest {
             compose.waitForIdle()
             capture("ascii-account-input-light")
             compose.onNodeWithText(ar(R.string.settings_save)).performClick()
-            compose.runOnIdle { org.junit.Assert.assertEquals("حساب ٣٠٠١", savedName.value) }
+            compose.runOnIdle { org.junit.Assert.assertEquals("حساب ٣٤٠١", savedName.value) }
         } finally {
             instrumentation.runOnMainSync { hostResources.updateConfiguration(originalConfiguration, hostResources.displayMetrics) }
         }

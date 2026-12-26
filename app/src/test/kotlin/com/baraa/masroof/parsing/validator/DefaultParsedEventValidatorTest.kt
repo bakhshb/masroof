@@ -53,9 +53,9 @@ class DefaultParsedEventValidatorTest {
                 bank = Bank.BANK_ALJAZIRA,
                 messageFamily = MessageFamily.TRANSFER_OUT,
                 direction = MoneyDirection.OUTGOING,
-                amount = Money.of("3001.00", Currency.SAR),
-                sourceAccountRef = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                cardRef = CardReference(Bank.BANK_ALJAZIRA, "3001"),
+                amount = Money.of("3401.00", Currency.SAR),
+                sourceAccountRef = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                cardRef = CardReference(Bank.BANK_ALJAZIRA, "3401"),
                 confidence = Confidence(0.9),
                 parseStatus = ParseStatus.SUCCESS,
             ),
@@ -129,14 +129,14 @@ class DefaultParsedEventValidatorTest {
 
     @Test
     fun malformedSuffixes_areV013AndV014() {
-        assertBlocked(validPurchase().copy(cardRef = CardReference(Bank.BANK_ALJAZIRA, "72A1")), "V-013")
-        assertBlocked(validPurchase().copy(cardRef = CardReference(Bank.BANK_ALJAZIRA, "727")), "V-013")
+        assertBlocked(validPurchase().copy(cardRef = CardReference(Bank.BANK_ALJAZIRA, "73A4")), "V-013")
+        assertBlocked(validPurchase().copy(cardRef = CardReference(Bank.BANK_ALJAZIRA, "738")), "V-013")
         assertBlocked(
-            validPurchase().copy(sourceAccountRef = AccountReference(Bank.BANK_ALJAZIRA, "30012")),
+            validPurchase().copy(sourceAccountRef = AccountReference(Bank.BANK_ALJAZIRA, "34012")),
             "V-014",
         )
         assertBlocked(
-            validPurchase().copy(destinationAccountRef = AccountReference(Bank.UNKNOWN, "٣٠٠١")),
+            validPurchase().copy(destinationAccountRef = AccountReference(Bank.UNKNOWN, "٣٤٠١")),
             "V-014",
         )
     }
@@ -162,7 +162,7 @@ class DefaultParsedEventValidatorTest {
 
     @Test
     fun conflictingStrongFacts_areV016AndV017() {
-        val sameAccount = AccountReference(Bank.BANK_ALJAZIRA, "3001")
+        val sameAccount = AccountReference(Bank.BANK_ALJAZIRA, "3401")
         assertBlocked(
             validPurchase().copy(
                 messageFamily = MessageFamily.TRANSFER_OUT,
@@ -186,7 +186,7 @@ class DefaultParsedEventValidatorTest {
 
     @Test
     fun amountWithUnprovenEvidence_isV006() {
-        val unproven = AmountCandidate(Money.of("51.99", Currency.SAR), "engine:unproven-amount", AmountSourceKind.OTHER)
+        val unproven = AmountCandidate(Money.of("46.85", Currency.SAR), "engine:unproven-amount", AmountSourceKind.OTHER)
         val draft = validPurchase().copy(amountCandidates = listOf(unproven), selectedAmount = unproven)
         assertBlocked(draft, "V-006")
         assertTrue(finalizer.finalize(draft, "evt-1") is ParseResult.ReviewRequired)
@@ -220,7 +220,7 @@ class DefaultParsedEventValidatorTest {
     }
 
     private fun validPurchase(): ParsedEventDraft {
-        val amount = Money.of("51.99", Currency.SAR)
+        val amount = Money.of("46.85", Currency.SAR)
         val selected = AmountCandidate(amount, "بمبلغ", AmountSourceKind.TRANSACTION_AMOUNT)
         return ParsedEventDraft(
             rawSmsId = "sms-5",
@@ -229,11 +229,11 @@ class DefaultParsedEventValidatorTest {
             direction = MoneyDirection.OUTGOING,
             amount = amount,
             purchaseChannel = PurchaseChannel.ONLINE,
-            cardRef = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+            cardRef = CardReference(Bank.BANK_ALJAZIRA, "7384"),
             merchant = "Keeta",
             confidence = Confidence(0.95),
             parseStatus = ParseStatus.SUCCESS,
-            details = ParsedEventDetails(occurredAtLocal = LocalDateTime.of(2026, 8, 3, 14, 32)),
+            details = ParsedEventDetails(occurredAtLocal = LocalDateTime.of(2026, 8, 3, 14, 47)),
             amountCandidates = listOf(selected),
             selectedAmount = selected,
         )

@@ -1,8 +1,8 @@
 # Pattern facts and financial write gate
 
 Configured banks now use the existing live and historical processing paths.
-Teaching and the STC bundle still create preview-only patterns: financial use needs
-separate explicit approval. AlJazira now uses the same configured adapter and store,
+The STC bundle and patterns taught in earlier versions can be preview-only: financial use
+needs separate explicit approval. AlJazira now uses the same configured adapter and store,
 with preapproved role definitions preserving its existing behavior.
 
 ## Definition and conversion
@@ -40,7 +40,11 @@ Unknown roles block use; explicitly ignored slots remain ignored.
   account. A different observed reference does not use that link. No padding or
   automatic suffix matching resolves a partial key. Context-only reference fields
   need an explicit choice and never become account/card identities.
-- Shared OTP evidence wins. Existing non-execution and notice-context safeguards
+- Shared OTP evidence wins, with one exception: in Barq's marketplace purchase, recognized line by line as a whole
+  message (`MessageSafetyPolicy`), the label «رمز التفعيل» names the voucher he bought and is not OTP evidence. Any
+  other OTP evidence in it still wins, and the voucher code is an ignored slot, never a fact or evidence.
+- A purchase with neither a card nor an account (read or linked) stays in review.
+- Existing non-execution and notice-context safeguards
   also block pattern financial use.
 
 Every mapped value has original UTF-16 evidence offsets, a definition source
@@ -81,14 +85,16 @@ check. Existing protection of already linked manual decisions remains in force.
   container admits work. Opening Settings is not required for intake. User banks,
   their senders, overlapping senders and disabled revisions are preserved: a bundled
   bank whose sender another bank owns is not installed, and an installed bank gains
-  only missing patterns by id, retaining teaching and disabled revisions. Dynamic routing evaluates every adapter and retains conflicts.
+  only missing patterns by id, retaining earlier taught patterns and disabled revisions. Dynamic routing evaluates every adapter and retains conflicts.
 - Explicit account confirmation uses the existing ownership service. Approval
   validates the complete proposed configuration through the production finalizer,
   checks the full prior fingerprint and current ownership under exclusive access,
   then creates a revision. Save does not reparse or resolve a review. Back discards
-  the approval draft; review-source text remains read-only.
+  the approval draft.
 - Approval uses one page with up to ten uniquely matching, unprotected imported
-  examples from the existing bounded pending scope. The user explicitly chooses
+  examples from the existing bounded pending scope. For a built-in rule these are also the
+  messages that only lack the link this approval gives (`LINK_NEEDED`), and the page shows how many
+  wait; one that is incomplete for another reason is not counted, and none is processed before approval. The user explicitly chooses
   whether SMS references identify their own account or only the counterparty;
   the latter binds the selected confirmed account as a pattern constant. Inline
   validation is read-only. Save makes approval visible and exposes separate,
@@ -120,7 +126,7 @@ check. Existing protection of already linked manual decisions remains in force.
   core: a confirmed owned transfer leg can become an external transfer. Internal
   wording does not establish self-ownership; incoming amounts are not income merely
   because of their pattern label.
-- The user-provided real STC OTP is stored with its code removed. It mentions a
+- The sample STC OTP holds a placeholder for its code. It mentions a
   transfer and amount but stays OTP/non-financial in the adapter contract and actual
   ingestion pipeline.
 

@@ -8,5 +8,5 @@
     <string name="onboarding_discovered_entry">Discovered from messages</string>
     <string name="onboarding_manual_entry">Added manually</string>
     <string name="onboarding_no_candidates">No accounts or cards discovered yet. Add them manually or finish setting up bank messages later.</string>
-    <string name="onboarding_bank_teach_later">After setup, finish teaching or approving this bank’s messages in Settings → Banks.</string>
+    <string name="onboarding_bank_not_automatic">Masroof does not record this bank’s messages by itself yet. If it has patterns, approve them in Settings → Banks after setup; otherwise its messages stay in Review.</string>
 </resources>

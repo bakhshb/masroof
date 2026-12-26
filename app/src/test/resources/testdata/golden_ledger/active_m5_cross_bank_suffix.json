@@ -2,16 +2,16 @@
   "id": "m5_cross_bank_suffix",
   "status": "ACTIVE",
   "periodAnchor": "2026-09-10",
-  "description": "AlJazira account 3001 spends 100 SAR and OTHER_BANK account 3001 spends 250 SAR. Fleet outflow is 350 SAR. The banks stay separate.",
+  "description": "AlJazira account 3401 spends 100 SAR and OTHER_BANK account 3401 spends 250 SAR. Fleet outflow is 350 SAR. The banks stay separate.",
   "ownedAccounts": [
-    {"bank": "BANK_ALJAZIRA", "masked": "3001"},
-    {"bank": "OTHER_BANK", "masked": "3001"}
+    {"bank": "BANK_ALJAZIRA", "masked": "3401"},
+    {"bank": "OTHER_BANK", "masked": "3401"}
   ],
   "seedRows": [
     {
-      "providerMessageId": "seed-alj-3001",
+      "providerMessageId": "seed-alj-3401",
       "sender": "AlJazira",
-      "body": "Anonymized AlJazira account 3001 purchase of 100 SAR.",
+      "body": "Anonymized AlJazira account 3401 purchase of 100 SAR.",
       "receivedAt": "2026-09-02T07:00:00Z",
       "bank": "BANK_ALJAZIRA",
       "family": "PURCHASE",
@@ -19,15 +19,15 @@
       "direction": "OUTGOING",
       "amount": "100.00",
       "currency": "SAR",
-      "sourceAccount": "3001",
+      "sourceAccount": "3401",
       "merchant": "TEST_GROCER",
       "transactionType": "EXPENSE",
       "occurredAt": "2026-09-02T07:00:00Z"
     },
     {
-      "providerMessageId": "seed-other-3001",
+      "providerMessageId": "seed-other-3401",
       "sender": "OtherBank",
-      "body": "Anonymized OTHER_BANK account 3001 purchase of 250 SAR.",
+      "body": "Anonymized OTHER_BANK account 3401 purchase of 250 SAR.",
       "receivedAt": "2026-09-03T07:00:00Z",
       "bank": "OTHER_BANK",
       "family": "PURCHASE",
@@ -35,7 +35,7 @@
       "direction": "OUTGOING",
       "amount": "250.00",
       "currency": "SAR",
-      "sourceAccount": "3001",
+      "sourceAccount": "3401",
       "merchant": "TEST_OTHER",
       "transactionType": "EXPENSE",
       "occurredAt": "2026-09-03T07:00:00Z"
@@ -50,7 +50,7 @@
         "amount": "100.00",
         "currency": "SAR",
         "bank": "BANK_ALJAZIRA",
-        "sourceAccount": "3001"
+        "sourceAccount": "3401"
       },
       {
         "family": "PURCHASE",
@@ -58,7 +58,7 @@
         "amount": "250.00",
         "currency": "SAR",
         "bank": "OTHER_BANK",
-        "sourceAccount": "3001"
+        "sourceAccount": "3401"
       }
     ],
     "transactions": [
@@ -66,14 +66,14 @@
         "type": "EXPENSE",
         "amount": "100.00",
         "currency": "SAR",
-        "source": "account:BANK_ALJAZIRA:3001",
+        "source": "account:BANK_ALJAZIRA:3401",
         "linkedRawSmsCount": 1
       },
       {
         "type": "EXPENSE",
         "amount": "250.00",
         "currency": "SAR",
-        "source": "account:OTHER_BANK:3001",
+        "source": "account:OTHER_BANK:3401",
         "linkedRawSmsCount": 1
       }
     ],
@@ -82,14 +82,14 @@
         "type": "EXPENSE",
         "amount": "100.00",
         "currency": "SAR",
-        "source": "account:BANK_ALJAZIRA:3001",
+        "source": "account:BANK_ALJAZIRA:3401",
         "linkedRawSmsCount": 1
       },
       {
         "type": "EXPENSE",
         "amount": "250.00",
         "currency": "SAR",
-        "source": "account:OTHER_BANK:3001",
+        "source": "account:OTHER_BANK:3401",
         "linkedRawSmsCount": 1
       }
     ],
@@ -101,13 +101,13 @@
     "accounts": [
       {
         "bank": "BANK_ALJAZIRA",
-        "masked": "3001",
+        "masked": "3401",
         "posPurchases": "100.00",
         "cashPosition": "-100.00"
       },
       {
         "bank": "OTHER_BANK",
-        "masked": "3001",
+        "masked": "3401",
         "posPurchases": "250.00",
         "cashPosition": "-250.00"
       }

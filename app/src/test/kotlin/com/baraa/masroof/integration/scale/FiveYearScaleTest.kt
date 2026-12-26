@@ -47,7 +47,7 @@ import java.time.YearMonth
 @Config(sdk = [28])
 class FiveYearScaleTest {
     private val bank = Bank.BANK_ALJAZIRA
-    private val card = "7271"
+    private val card = "7384"
 
     @Test
     fun fiveYearsOfHistory_keepDashboardAndLiveProcessingFast() = runBlocking<Unit> {

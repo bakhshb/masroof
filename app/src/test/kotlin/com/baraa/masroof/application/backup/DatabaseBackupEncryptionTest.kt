@@ -37,7 +37,7 @@ import com.baraa.masroof.testsupport.storedPatterns
 @Config(sdk = [28])
 class DatabaseBackupEncryptionTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val card = CardReference(Bank.BANK_ALJAZIRA, "7271")
+    private val card = CardReference(Bank.BANK_ALJAZIRA, "7384")
     private val passphrase = "passphrase-DO-NOT-LOG-7f3a".toCharArray()
 
     @Test

@@ -1,36 +1,15 @@
 <resources>
-    <string name="teaching_title">Teach Masroof</string>
-    <string name="teaching_catalog">What you taught me</string>
+    <string name="teaching_catalog">This bank’s patterns</string>
     <string name="teaching_pattern_disabled">Disabled</string>
-    <string name="teaching_kind_title">What type of transaction?</string>
-    <string name="teaching_step_kind">Message</string>
-    <string name="teaching_step_fields">Fields</string>
-    <string name="teaching_step_confirm">Review</string>
     <string name="teaching_next">Next</string>
-    <string name="teaching_field_title">Where is %1$s?</string>
-    <string name="teaching_field_progress">%1$d of %2$d</string>
-    <string name="teaching_required">Required</string>
-    <string name="teaching_optional">Optional</string>
-    <string name="teaching_select_value">Select a value</string>
-    <string name="teaching_opening_value">The opening words identify the message, so they cannot be a value. Choose “Not present” for this field.</string>
-    <string name="teaching_values">Message values</string>
-    <string name="teaching_ignore_value">Ignore value</string>
-    <string name="teaching_sample_title">Does another message match?</string>
-    <string name="teaching_confirm_field">Confirm and continue</string>
-    <string name="teaching_skip_field">Not present</string>
-    <string name="teaching_preview_title">Are these details correct?</string>
-    <string name="teaching_try_another">Try another message</string>
-    <string name="teaching_saved_title">Pattern saved for preview</string>
-    <string name="teaching_saved_scope">Saving alone posts nothing. Approve the pattern to switch it on, then apply it to matching messages.</string>
-    <string name="teaching_fixed_values">These values stay fixed in the pattern: %1$s. Use “Ignore value” on any that change between messages.</string>
-    <string name="teaching_edit_resets_approval">After saving, the pattern is checked again with its previous approval settings. If the check passes it stays approved; otherwise approve it again.</string>
     <string name="teaching_return_review">Return to message review</string>
     <string name="teaching_saved_patterns">Patterns</string>
-    <string name="teaching_review_title">Help me understand this message</string>
-    <string name="teaching_review_pending">Unknown format; not posted as a transaction.</string>
-    <string name="teaching_review_action">Teach Masroof this message</string>
+    <string name="teaching_review_title">Masroof did not understand this message</string>
+    <string name="teaching_review_pending">Its format is unknown and it was not recorded. If it is financial, correct it with the buttons below; otherwise choose “Not a financial transaction”.</string>
+    <string name="review_action_link">Link your account or card</string>
+    <string name="review_link_hint">Masroof understands this message and only needs you to choose your account or card at this bank. Link it once and every similar message is read.</string>
     <string name="teaching_correct_type">Correct transaction type</string>
-    <string name="teaching_correct_type_help">Choose the transaction type for this message and save. Masroof uses the available facts; this action does not create a new message pattern or guess missing amounts or accounts.</string>
+    <string name="teaching_correct_type_help">Choose the type for this message only, then save. Masroof uses the available details and never guesses a missing amount or account.</string>
     <string name="review_report_action">Share this message to get it supported</string>
     <string name="review_report_title">A message Masroof could not read</string>
     <string name="review_report_preview">Text that will be shared</string>
@@ -39,13 +18,10 @@
     <string name="review_report_text">A message Masroof could not read\nSender: %1$s\nBank: %2$s\nApp version: %3$s\n\n%4$s</string>
     <string name="teaching_review_why">Why does this need review?</string>
     <string name="teaching_not_financial">Not a financial transaction</string>
-    <string name="teaching_apply_current">Apply to this message</string>
-    <string name="teaching_no_match">The message was not posted. It may not match, may be protected by an earlier decision, or may still need review.</string>
-    <string name="teaching_apply_posted">Transaction posted successfully</string>
     <string name="teaching_pending_help">Preview is read-only. Applying is a separate action and excludes posted transactions, corrections and manual decisions. Pattern conflicts are never resolved by guessing.</string>
-    <string name="teaching_choose_message_help">From settings: choose a bank and paste an example. From review: the message and sender are prefilled and the original text stays unchanged.</string>
     <plurals name="teaching_patterns_count">
         <item quantity="one">%1$d pattern</item>
         <item quantity="other">%1$d patterns</item>
     </plurals>
+    <string name="review_reason_pattern_conflict">Two active patterns of this bank read this message, so it was not recorded. Turn one off in Settings → Banks.</string>
 </resources>

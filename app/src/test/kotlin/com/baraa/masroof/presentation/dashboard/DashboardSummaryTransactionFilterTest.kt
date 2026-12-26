@@ -14,7 +14,7 @@ import java.time.LocalDate
 class DashboardSummaryTransactionFilterTest {
     @Test
     fun forAccount_matchesSourceOrDestinationContainer() {
-        val containerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "1234567890123001")
+        val containerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "1234567890123401")
         val otherAccountId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "1234567890128842")
         val transactions = listOf(
             preview(id = "1", source = containerId, destination = null),
@@ -25,7 +25,7 @@ class DashboardSummaryTransactionFilterTest {
         val filtered = DashboardSummaryTransactionFilter.forAccount(
             transactions = transactions,
             bank = Bank.BANK_ALJAZIRA,
-            maskedNumber = "1234567890123001",
+            maskedNumber = "1234567890123401",
         )
 
         assertEquals(listOf("1", "3"), filtered.map { it.id })
@@ -33,7 +33,7 @@ class DashboardSummaryTransactionFilterTest {
 
     @Test
     fun forAccount_matchesContainerLast4WhenMaskedNumberDiffers() {
-        val txContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001")
+        val txContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401")
         val transactions = listOf(
             preview(id = "1", source = txContainerId, destination = null),
             preview(id = "2", source = null, destination = txContainerId),
@@ -42,7 +42,7 @@ class DashboardSummaryTransactionFilterTest {
         val filtered = DashboardSummaryTransactionFilter.forAccount(
             transactions = transactions,
             bank = Bank.BANK_ALJAZIRA,
-            maskedNumber = "****3001",
+            maskedNumber = "****3401",
         )
 
         assertEquals(listOf("1", "2"), filtered.map { it.id })
@@ -50,7 +50,7 @@ class DashboardSummaryTransactionFilterTest {
 
     @Test
     fun forAccount_matchesSmsResolvedSourceViaInvolvementIndex() {
-        val containerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001")
+        val containerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401")
         val transactions = listOf(
             preview(id = "cash", source = null, destination = null),
         )
@@ -59,7 +59,7 @@ class DashboardSummaryTransactionFilterTest {
         val filtered = DashboardSummaryTransactionFilter.forAccount(
             transactions = transactions,
             bank = Bank.BANK_ALJAZIRA,
-            maskedNumber = "3001",
+            maskedNumber = "3401",
             involvementByTransactionId = involvement,
         )
 

@@ -70,7 +70,7 @@ class AccountFlowValueObjectsTest {
             posPurchases = Money.of("50", currency),
             fees = Money.zero(currency),
         )
-        val fleet = AccountsSummary(listOf("3001" to accountA, "3002" to accountB)
+        val fleet = AccountsSummary(listOf("3401" to accountA, "3402" to accountB)
             .map { (masked, summary) -> OwnedAccountPeriodSummary(Bank.BANK_ALJAZIRA, masked, summary) })
         assertEquals(Money.of("1000.00", currency), fleet.totalInflow)
         assertEquals(Money.of("250.00", currency), fleet.totalOutflow)

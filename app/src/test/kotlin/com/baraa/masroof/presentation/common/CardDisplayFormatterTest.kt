@@ -14,6 +14,6 @@ class CardDisplayFormatterTest {
 
     @Test
     fun formatCardLast4_normalLast4_passthrough() {
-        assertEquals("7271", formatCardLast4("7271"))
+        assertEquals("7384", formatCardLast4("7384"))
     }
 }

@@ -47,10 +47,10 @@ class MultiBankLearningTest {
             assertTrue("BANK_SNB" in service.assistedBanks())
             assertTrue("BANK_STC" in service.assistedBanks()) // Every bank remembers decisions.
             val snb = Bank("BANK_SNB")
-            c.review.onboardingOwnershipWorkflow.confirmAccountOwned(AccountReference(snb, "3001"))
+            c.review.onboardingOwnershipWorkflow.confirmAccountOwned(AccountReference(snb, "3401"))
             val at = LocalDateTime.now().minusMinutes(2).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
             fun body(amount: Int, remaining: Int) =
-                "سداد تمويل خاص\nمن: 3001\nالقسط: SAR $amount\nالمبلغ المتبقي: SAR $remaining\nلـ: تمويل شخصي\nفي: $at"
+                "سداد تمويل خاص\nمن: 3401\nالقسط: SAR $amount\nالمبلغ المتبقي: SAR $remaining\nلـ: تمويل شخصي\nفي: $at"
             fun raw(id: String, text: String) = RawSms(id, "SNB-AlAhli", text, Instant.now(), id, SmsBodyHasher.sha256Hex(text))
             service.synchronizeFeedback()
             c.sms.processRawSmsUseCase.ingest(raw("snb-loan-one", body(20, 300)))

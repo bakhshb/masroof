@@ -4,32 +4,32 @@
   "periodAnchor": "2026-09-10",
   "description": "Two owned 2,000 SAR self-transfers on different days are two movements. Per-account self-transfer out is 4,000 SAR.",
   "ownedAccounts": [
-    {"bank": "BANK_ALJAZIRA", "masked": "3001"},
-    {"bank": "BANK_ALJAZIRA", "masked": "3002"}
+    {"bank": "BANK_ALJAZIRA", "masked": "3401"},
+    {"bank": "BANK_ALJAZIRA", "masked": "3402"}
   ],
   "messages": [
     {
       "providerMessageId": "inbox-m1-out-02",
       "sender": "AlJazira",
-      "body": "حوالة صادرة الى حسابك الجاري\nمن: 3001\nمبلغ: SAR 2,000.00\nإلى: 3002\nفي: 2026-09-02 10:00",
+      "body": "حوالة صادرة الى حسابك الجاري\nمن: 3401\nمبلغ: SAR 2,000.00\nإلى: 3402\nفي: 2026-09-02 10:00",
       "receivedAt": "2026-09-02T07:00:00Z"
     },
     {
       "providerMessageId": "inbox-m1-in-02",
       "sender": "AlJazira",
-      "body": "حوالة واردة داخلية\nمبلغ: SAR 2,000.00\nإلى: 3002\nاسم المرسل: TEST_PERSON\nرقم حساب المرسل: 3001\nالبنك المرسل: بنك الجزيرة\nفي: 2026-09-02 10:00",
+      "body": "حوالة واردة داخلية\nمبلغ: SAR 2,000.00\nإلى: 3402\nاسم المرسل: TEST_PERSON\nرقم حساب المرسل: 3401\nالبنك المرسل: بنك الجزيرة\nفي: 2026-09-02 10:00",
       "receivedAt": "2026-09-02T07:00:05Z"
     },
     {
       "providerMessageId": "inbox-m1-out-09",
       "sender": "AlJazira",
-      "body": "حوالة صادرة الى حسابك الجاري\nمن: 3001\nمبلغ: SAR 2,000.00\nإلى: 3002\nفي: 2026-09-09 10:00",
+      "body": "حوالة صادرة الى حسابك الجاري\nمن: 3401\nمبلغ: SAR 2,000.00\nإلى: 3402\nفي: 2026-09-09 10:00",
       "receivedAt": "2026-09-09T07:00:00Z"
     },
     {
       "providerMessageId": "inbox-m1-in-09",
       "sender": "AlJazira",
-      "body": "حوالة واردة داخلية\nمبلغ: SAR 2,000.00\nإلى: 3002\nاسم المرسل: TEST_PERSON\nرقم حساب المرسل: 3001\nالبنك المرسل: بنك الجزيرة\nفي: 2026-09-09 10:00",
+      "body": "حوالة واردة داخلية\nمبلغ: SAR 2,000.00\nإلى: 3402\nاسم المرسل: TEST_PERSON\nرقم حساب المرسل: 3401\nالبنك المرسل: بنك الجزيرة\nفي: 2026-09-09 10:00",
       "receivedAt": "2026-09-09T07:00:05Z"
     }
   ],
@@ -42,8 +42,8 @@
         "amount": "2000.00",
         "currency": "SAR",
         "bank": "BANK_ALJAZIRA",
-        "sourceAccount": "3001",
-        "destinationAccount": "3002"
+        "sourceAccount": "3401",
+        "destinationAccount": "3402"
       },
       {
         "family": "TRANSFER_IN",
@@ -51,8 +51,8 @@
         "amount": "2000.00",
         "currency": "SAR",
         "bank": "BANK_ALJAZIRA",
-        "sourceAccount": "3001",
-        "destinationAccount": "3002"
+        "sourceAccount": "3401",
+        "destinationAccount": "3402"
       },
       {
         "family": "TRANSFER_OUT",
@@ -60,8 +60,8 @@
         "amount": "2000.00",
         "currency": "SAR",
         "bank": "BANK_ALJAZIRA",
-        "sourceAccount": "3001",
-        "destinationAccount": "3002"
+        "sourceAccount": "3401",
+        "destinationAccount": "3402"
       },
       {
         "family": "TRANSFER_IN",
@@ -69,8 +69,8 @@
         "amount": "2000.00",
         "currency": "SAR",
         "bank": "BANK_ALJAZIRA",
-        "sourceAccount": "3001",
-        "destinationAccount": "3002"
+        "sourceAccount": "3401",
+        "destinationAccount": "3402"
       }
     ],
     "transactions": [
@@ -78,16 +78,16 @@
         "type": "SELF_TRANSFER",
         "amount": "2000.00",
         "currency": "SAR",
-        "source": "account:BANK_ALJAZIRA:3001",
-        "destination": "account:BANK_ALJAZIRA:3002",
+        "source": "account:BANK_ALJAZIRA:3401",
+        "destination": "account:BANK_ALJAZIRA:3402",
         "linkedRawSmsCount": 2
       },
       {
         "type": "SELF_TRANSFER",
         "amount": "2000.00",
         "currency": "SAR",
-        "source": "account:BANK_ALJAZIRA:3001",
-        "destination": "account:BANK_ALJAZIRA:3002",
+        "source": "account:BANK_ALJAZIRA:3401",
+        "destination": "account:BANK_ALJAZIRA:3402",
         "linkedRawSmsCount": 2
       }
     ],
@@ -96,16 +96,16 @@
         "type": "SELF_TRANSFER",
         "amount": "2000.00",
         "currency": "SAR",
-        "source": "account:BANK_ALJAZIRA:3001",
-        "destination": "account:BANK_ALJAZIRA:3002",
+        "source": "account:BANK_ALJAZIRA:3401",
+        "destination": "account:BANK_ALJAZIRA:3402",
         "linkedRawSmsCount": 2
       },
       {
         "type": "SELF_TRANSFER",
         "amount": "2000.00",
         "currency": "SAR",
-        "source": "account:BANK_ALJAZIRA:3001",
-        "destination": "account:BANK_ALJAZIRA:3002",
+        "source": "account:BANK_ALJAZIRA:3401",
+        "destination": "account:BANK_ALJAZIRA:3402",
         "linkedRawSmsCount": 2
       }
     ],
@@ -117,13 +117,13 @@
     "accounts": [
       {
         "bank": "BANK_ALJAZIRA",
-        "masked": "3001",
+        "masked": "3401",
         "selfTransfersOut": "4000.00",
         "cashPosition": "-4000.00"
       },
       {
         "bank": "BANK_ALJAZIRA",
-        "masked": "3002",
+        "masked": "3402",
         "selfTransfersIn": "4000.00",
         "cashPosition": "4000.00"
       }

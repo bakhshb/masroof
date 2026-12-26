@@ -31,8 +31,8 @@ import com.baraa.masroof.testsupport.EmptyReviewRepository
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class TransferPairPersistenceTest : ReconciliationTestFixture() {
-    private val source = AccountReference(Bank.BANK_ALJAZIRA, "3001")
-    private val destination = AccountReference(Bank.BANK_ALJAZIRA, "3003")
+    private val source = AccountReference(Bank.BANK_ALJAZIRA, "3401")
+    private val destination = AccountReference(Bank.BANK_ALJAZIRA, "3403")
 
     @Test
     fun failedPairSave_postsNeitherLegAlone() = runBlocking {

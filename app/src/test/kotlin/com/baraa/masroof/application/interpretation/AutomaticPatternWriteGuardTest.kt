@@ -71,10 +71,11 @@ class AutomaticPatternWriteGuardTest {
     }
 
     private val bank = BankId("BANK_STC")
-    private val body = "Purchase\nAmount:10SAR"
+    private val body = "Purchase\nAmount:10SAR\nCard:4321"
     private val input = MessageInput("pattern-sms", "BANK", body, Instant.parse("2026-10-15T10:00:00Z"), true)
-    private val pattern = SavedMessagePattern.fromChoices("purchase", bank.value, input.sender, "PURCHASE", body,
-        listOf(FieldChoice("amount", 16, 21))).copy(factContract = PatternFactContract(MessageFamily.PURCHASE, MoneyDirection.OUTGOING))
+    private val pattern = taughtPattern("purchase", bank.value, input.sender, "PURCHASE", body,
+        listOf(FieldChoice("amount", 16, 21), FieldChoice("card", 27, 31)))
+        .copy(factContract = PatternFactContract(MessageFamily.PURCHASE, MoneyDirection.OUTGOING, cardBank = bank))
 
     private lateinit var fixtureDatabase: MasroofDatabase
 

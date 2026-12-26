@@ -240,7 +240,7 @@ class MessageIdentityAfterMoveTest {
         }
         val phone = Phone(emptyList())
         withAppContainer(context, phone) { app ->
-            app.storage.cardRegistryRepository.setOwnership(CardReference(Bank.BANK_ALJAZIRA, "7271"), OwnershipStatus.OWNED)
+            app.storage.cardRegistryRepository.setOwnership(CardReference(Bank.BANK_ALJAZIRA, "7384"), OwnershipStatus.OWNED)
             block(app, phone)
         }
     }
@@ -272,10 +272,10 @@ class MessageIdentityAfterMoveTest {
     )
 
     private fun sms(id: String, amount: Int, minute: Int, second: Int = 0) = ProviderSmsRecord(
-        id, "AlJazira", PURCHASE_BODY.replace("51.99", "$amount.00"), START.plusSeconds(minute * 60L + second))
+        id, "AlJazira", PURCHASE_BODY.replace("46.85", "$amount.00"), START.plusSeconds(minute * 60L + second))
 
     private companion object {
         const val SECRET = "synthetic-move"
-        val START: Instant = Instant.parse("2026-08-03T11:32:00Z")
+        val START: Instant = Instant.parse("2026-08-03T11:47:00Z")
     }
 }

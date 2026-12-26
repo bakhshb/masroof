@@ -39,7 +39,7 @@ class RegistryDeleteJourneyTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val name = "حساب الرواتب"
     private fun account(ownership: OwnershipStatus = OwnershipStatus.OWNED) =
-        ManagedAccountUi("areg_1", Bank.BANK_ALJAZIRA, "3001", ownership, displayName = name)
+        ManagedAccountUi("areg_1", Bank.BANK_ALJAZIRA, "3401", ownership, displayName = name)
 
     private fun show(request: RegistryDeleteUi, onDelete: () -> Unit = {}, onStop: () -> Unit = {}) {
         compose.setContent {

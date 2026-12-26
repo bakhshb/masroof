@@ -1,5 +1,6 @@
 package com.baraa.masroof.bank.patterns
 
+import com.baraa.masroof.engine.bank.patterns.taughtPattern
 import com.baraa.masroof.bank.InterpretationDraftMapper
 import com.baraa.masroof.data.patterns.MessagePatternConfigurationCodec
 import com.baraa.masroof.domain.model.Bank
@@ -13,7 +14,6 @@ import com.baraa.masroof.engine.bank.patterns.PatternAccountBinding
 import com.baraa.masroof.engine.bank.patterns.PatternAccountRole
 import com.baraa.masroof.engine.bank.patterns.PatternFactContract
 import com.baraa.masroof.engine.bank.patterns.PatternFactInterpreter
-import com.baraa.masroof.engine.bank.patterns.SavedMessagePattern
 import com.baraa.masroof.finance.value.BankId
 import com.baraa.masroof.finance.value.Currency
 import com.baraa.masroof.engine.bank.BankNetwork
@@ -30,12 +30,12 @@ class PatternTeachingAcrossBanksTest {
 
     // Observed Barq layouts: a card-funded wallet top-up and internal transfers without a local account.
     private val samples = listOf(
-        Sample("إضافة اموال لمحفظة برق\nالمبلغ: 400.0 SAR\nالبطاقة: **7271\nفي: 2026-10-22 20:31", MessageFamily.TRANSFER_IN,
-            "funding_reference", listOf("amount" to "400.0 SAR", "funding_reference" to "**7271", "occurred_at" to "2026-10-22 20:31")),
-        Sample("حوالة واردة داخلية\n100.00 SAR\nحساب المرسل: **1482\n2026-10-02 22:01", MessageFamily.TRANSFER_IN,
-            "account_reference", listOf("amount" to "100.00 SAR", "account_reference" to "**1482", "occurred_at" to "2026-10-02 22:01")),
-        Sample("حوالة صادرة داخلية\nالمبلغ: 250.00 SAR\nإلى : **0312\n2026-09-26 16:29", MessageFamily.TRANSFER_OUT,
-            "account_reference", listOf("amount" to "250.00 SAR", "account_reference" to "**0312", "occurred_at" to "2026-09-26 16:29")),
+        Sample("إضافة اموال لمحفظة برق\nالمبلغ: 430.0 SAR\nالبطاقة: **7384\nفي: 2026-10-22 20:46", MessageFamily.TRANSFER_IN,
+            "funding_reference", listOf("amount" to "430.0 SAR", "funding_reference" to "**7384", "occurred_at" to "2026-10-22 20:46")),
+        Sample("حوالة واردة داخلية\n100.00 SAR\nحساب المرسل: **1576\n2026-10-02 22:16", MessageFamily.TRANSFER_IN,
+            "account_reference", listOf("amount" to "100.00 SAR", "account_reference" to "**1576", "occurred_at" to "2026-10-02 22:16")),
+        Sample("حوالة صادرة داخلية\nالمبلغ: 245.00 SAR\nإلى : **0438\n2026-09-26 16:44", MessageFamily.TRANSFER_OUT,
+            "account_reference", listOf("amount" to "245.00 SAR", "account_reference" to "**0438", "occurred_at" to "2026-09-26 16:44")),
     )
     private val bundled = File("src/main/assets/bank-patterns").listFiles()!!.sorted()
         .map { MessagePatternConfigurationCodec.decode(it.readText()) }
@@ -44,7 +44,7 @@ class PatternTeachingAcrossBanksTest {
         contract: PatternFactContract = linkedContract(base, sample, family)): MessagePatternConfiguration {
         val bank = base.banks.single()
         val choices = sample.fields.map { (field, value) -> sample.body.indexOf(value).let { FieldChoice(field, it, it + value.length) } }
-        val pattern = SavedMessagePattern.fromChoices("user.taught", bank.bankId, bank.senders.first(), family.name, sample.body, choices)
+        val pattern = taughtPattern("user.taught", bank.bankId, bank.senders.first(), family.name, sample.body, choices)
         return base.copy(banks = listOf(bank.copy(patterns = bank.patterns + pattern.copy(factContract = contract))))
     }
 
@@ -94,34 +94,34 @@ class PatternTeachingAcrossBanksTest {
             assertTrue(sample.body, result.diagnostics.any { it.code.startsWith("MISSING_TRANSFER_") })
         }
         val topUp = PatternFactInterpreter(barq).interpretRouted(input(barq, samples.first()), BankId("BANK_BARQ"))
-        assertEquals(0, topUp.facts.amount!!.amount.compareTo("400".toBigDecimal()))
+        assertEquals(0, topUp.facts.amount!!.amount.compareTo("430".toBigDecimal()))
         assertEquals(BankNetwork.INTER_BANK, topUp.facts.bankNetwork)
     }
 
     @Test fun aTaughtReadingThatAgreesWithACompleteBuiltInPostsInsteadOfConflicting() {
         val aljazira = bundled.single { it.banks.single().bankId == "BANK_ALJAZIRA" }
-        fun purchase(amount: String) = Sample("شراء عبر الانترنت\nبطاقة ائتمانية: 7271\nمبلغ: SAR 60.99\nلدى: TEST\nفي: 2026-10-06 13:57",
-            MessageFamily.PURCHASE, "card", listOf("card" to "7271", "amount" to amount, "merchant" to "TEST", "occurred_at" to "2026-10-06 13:57"))
-        val input = input(aljazira, purchase("SAR 60.99"))
+        fun purchase(amount: String) = Sample("شراء عبر الانترنت\nبطاقة ائتمانية: 7384\nمبلغ: SAR 62.49\nلدى: TEST\nفي: 2026-10-06 14:12",
+            MessageFamily.PURCHASE, "card", listOf("card" to "7384", "amount" to amount, "merchant" to "TEST", "occurred_at" to "2026-10-06 14:12"))
+        val input = input(aljazira, purchase("SAR 62.49"))
         val builtIn = PatternFactInterpreter(aljazira).interpretRouted(input, BankId("BANK_ALJAZIRA"))
         assertEquals(builtIn.diagnostics.toString(), ParseStatus.SUCCESS, builtIn.status)
         fun teach(amount: String) = taught(aljazira, purchase(amount), MessageFamily.PURCHASE,
             PatternFactContract(MessageFamily.PURCHASE, MoneyDirection.OUTGOING, cardBank = BankId("BANK_ALJAZIRA")))
 
-        val agreeing = PatternFactInterpreter(teach("SAR 60.99")).interpretRouted(input, BankId("BANK_ALJAZIRA"))
+        val agreeing = PatternFactInterpreter(teach("SAR 62.49")).interpretRouted(input, BankId("BANK_ALJAZIRA"))
         assertEquals(agreeing.diagnostics.toString(), ParseStatus.SUCCESS, agreeing.status)
         assertEquals(builtIn.facts, agreeing.facts)
 
         // A different amount (here a slot ending early) is still a conflict for the user to settle.
-        val disagreeing = PatternFactInterpreter(teach("SAR 60.9")).interpretRouted(input, BankId("BANK_ALJAZIRA"))
+        val disagreeing = PatternFactInterpreter(teach("SAR 62.4")).interpretRouted(input, BankId("BANK_ALJAZIRA"))
         assertEquals(listOf("PATTERN_CONFLICT"), disagreeing.diagnostics.map { it.code })
     }
 
     @Test fun aTaughtFundingCardBesideACompleteBuiltInWithoutASourceIsNoConflict() {
         val aljazira = bundled.single { it.banks.single().bankId == "BANK_ALJAZIRA" }
-        val sample = Sample("حوالة واردة داخلية\nمبلغ: SAR 100.00\nإلى: 3003\nاسم المرسل: TEST_PERSON\nفي: 2026-08-03 10:38\nعبر: *7271",
+        val sample = Sample("حوالة واردة داخلية\nمبلغ: SAR 100.00\nإلى: 3403\nاسم المرسل: TEST_PERSON\nفي: 2026-08-03 10:53\nعبر: *7384",
             MessageFamily.TRANSFER_IN, "funding_reference",
-            listOf("amount" to "SAR 100.00", "destination_account" to "3003", "occurred_at" to "2026-08-03 10:38", "funding_reference" to "*7271"))
+            listOf("amount" to "SAR 100.00", "destination_account" to "3403", "occurred_at" to "2026-08-03 10:53", "funding_reference" to "*7384"))
         val input = input(aljazira, sample)
         val builtIn = PatternFactInterpreter(aljazira).interpretRouted(input, BankId("BANK_ALJAZIRA"))
         assertEquals(builtIn.diagnostics.toString(), ParseStatus.SUCCESS, builtIn.status)
@@ -138,9 +138,9 @@ class PatternTeachingAcrossBanksTest {
         val sample = samples.first()
         val input = input(barq, sample)
         assertEquals(ParseStatus.REVIEW_REQUIRED, PatternFactInterpreter(barq).interpretRouted(input, BankId("BANK_BARQ")).status)
-        // The amount slot catches the card digits: 7271 SAR, not the built-in 400 SAR.
+        // The amount slot catches the card digits: 7384 SAR, not the built-in 430 SAR.
         val wrongAmount = Sample(sample.body, sample.family, sample.reference,
-            sample.fields.filter { it.first != "funding_reference" }.map { if (it.first == "amount") "amount" to "7271" else it })
+            sample.fields.filter { it.first != "funding_reference" }.map { if (it.first == "amount") "amount" to "7384" else it })
         val config = taught(barq, wrongAmount, sample.family, linkedContract(barq, sample, sample.family).copy(currency = Currency.SAR))
         val result = PatternFactInterpreter(config).interpretRouted(input, BankId("BANK_BARQ"))
         assertEquals(listOf("PATTERN_CONFLICT"), result.diagnostics.map { it.code })

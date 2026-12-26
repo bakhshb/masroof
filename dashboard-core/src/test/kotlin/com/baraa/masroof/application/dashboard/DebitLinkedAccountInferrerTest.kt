@@ -12,7 +12,7 @@ class DebitLinkedAccountInferrerTest {
         val parsedRecords = listOf(
             parsedRecord(
                 cardLast4 = "2210",
-                debitSourceAccountLast4 = "3001",
+                debitSourceAccountLast4 = "3401",
                 id = "evt-2210",
                 rawSmsId = "sms-2210",
                 amount = null,
@@ -20,7 +20,7 @@ class DebitLinkedAccountInferrerTest {
         )
 
         assertEquals(
-            "3001",
+            "3401",
             DebitLinkedAccountInferrer.inferAccountLast4(
                 bank = Bank.BANK_ALJAZIRA,
                 cardLast4 = "2210",
@@ -33,10 +33,10 @@ class DebitLinkedAccountInferrerTest {
     fun inferAccountLast4_nullWhenFactMissing() {
         val parsedRecords = listOf(
             parsedRecord(
-                cardLast4 = "8219",
+                cardLast4 = "8405",
                 debitSourceAccountLast4 = null,
-                id = "evt-8219",
-                rawSmsId = "sms-8219",
+                id = "evt-8405",
+                rawSmsId = "sms-8405",
                 amount = null,
             ),
         )
@@ -44,7 +44,7 @@ class DebitLinkedAccountInferrerTest {
         assertNull(
             DebitLinkedAccountInferrer.inferAccountLast4(
                 bank = Bank.BANK_ALJAZIRA,
-                cardLast4 = "8219",
+                cardLast4 = "8405",
                 parsedRecords = parsedRecords,
             ),
         )

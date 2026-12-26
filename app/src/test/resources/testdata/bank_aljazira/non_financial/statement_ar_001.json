@@ -1,7 +1,7 @@
 {
   "id": "statement_ar_001",
   "sender": "AlJazira",
-  "body": "إصدار كشف حساب\nالمبلغ المستحق: 3921.11 SAR\nتاريخ الاستحقاق: 15/08/2026",
+  "body": "إصدار كشف حساب\nالمبلغ المستحق: 3648.29 SAR\nتاريخ الاستحقاق: 15/08/2026",
   "expected": {
     "bank": "BANK_ALJAZIRA",
     "messageFamily": "NON_FINANCIAL",

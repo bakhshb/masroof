@@ -195,7 +195,7 @@ class ReplicaSetupJourneyTest {
             click(R.string.nav_review)
             screenshot("09-review-after-ownership")
             // A genuinely new title stays in the original review flow, not the cards settings.
-            val body="سداد تمويل خاص\nمن: 3001\nالقسط: SAR 23\nالمبلغ المتبقي: SAR 298\nلـ: تمويل شخصي\nفي: "+java.time.LocalDateTime.now().minusMinutes(2).format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+            val body="سداد تمويل خاص\nمن: 3401\nالقسط: SAR 23\nالمبلغ المتبقي: SAR 298\nلـ: تمويل شخصي\nفي: "+java.time.LocalDateTime.now().minusMinutes(2).format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
             runBlocking {container.sms.processRawSmsUseCase.ingest(RawSms("ui-unknown-loan","AlJazira",body,java.time.Instant.now(),"ui-unknown-loan",com.baraa.masroof.sms.hash.SmsBodyHasher.sha256Hex(body)))}
             compose.runOnUiThread {review.refresh()}
             compose.waitUntil(20_000) {review.uiState.value.items.size==1}
@@ -233,7 +233,7 @@ class ReplicaSetupJourneyTest {
             screenshot("12-learned-template-source")
             compose.runOnUiThread { dashboard.closeTransactionDetail() }
 
-            val incoming = "حوالة محلية واردة\nبنك المرسل: بنك الرياض\nاودعت الى حساب: 3001\nمن: TEST_EMPLOYER\nمبلغ العملية: SAR 2000.00\nفي: " +
+            val incoming = "حوالة محلية واردة\nبنك المرسل: بنك الرياض\nاودعت الى حساب: 3401\nمن: TEST_EMPLOYER\nمبلغ العملية: SAR 2000.00\nفي: " +
                 java.time.LocalDateTime.now().minusMinutes(2).format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
             runBlocking { container.sms.processRawSmsUseCase.ingest(raw("ui-model-income",incoming)) }
             assertNull(runBlocking { container.storage.financialTransactionRepository.findByRawSmsId("ui-model-income") })

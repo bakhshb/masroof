@@ -46,8 +46,8 @@ class LoanOverviewBuilderTest {
         )
         val parsedRecords = listOf(
             financingInstallmentRecord(
-                occurredAt = Instant.parse("2026-08-27T01:10:00Z"),
-                outstandingBalance = Money.of("33397.25", Currency.SAR),
+                occurredAt = Instant.parse("2026-08-27T01:25:00Z"),
+                outstandingBalance = Money.of("31586.06", Currency.SAR),
             ),
         )
         val loanContainerId = FinancialContainerIdFactory.loanId(Bank.BANK_ALJAZIRA, LoanType.PERSONAL)
@@ -55,9 +55,9 @@ class LoanOverviewBuilderTest {
             FinancialTransaction(
                 id = TransactionIdFactory.fromRawSmsIds(listOf("sms-loan")),
                 type = FinancialTransactionType.LOAN_REPAYMENT,
-                amount = Money.of("3036.11", Currency.SAR),
-                occurredAt = Instant.parse("2026-08-27T01:10:00Z"),
-                sourceContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
+                amount = Money.of("2871.46", Currency.SAR),
+                occurredAt = Instant.parse("2026-08-27T01:25:00Z"),
+                sourceContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
                 destinationContainerId = loanContainerId,
                 merchant = null,
                 counterparty = "تمويل شخصي",
@@ -70,13 +70,13 @@ class LoanOverviewBuilderTest {
             loans = listOf(loan),
             transactions = transactions,
             parsedRecords = parsedRecords,
-            rawSmsById = mapOf("sms-loan" to rawSms("sms-loan", Instant.parse("2026-08-27T01:10:00Z"))),
+            rawSmsById = mapOf("sms-loan" to rawSms("sms-loan", Instant.parse("2026-08-27T01:25:00Z"))),
         )
 
         assertEquals(1, overview.loans.size)
         val personal = overview.loans.single()
-        assertEquals(Money.of("33397.25", Currency.SAR), personal.remainingBalance)
-        assertEquals(BigDecimal("3036.11"), personal.salaryPeriodPayment.amount)
+        assertEquals(Money.of("31586.06", Currency.SAR), personal.remainingBalance)
+        assertEquals(BigDecimal("2871.46"), personal.salaryPeriodPayment.amount)
     }
 
     @Test
@@ -91,15 +91,15 @@ class LoanOverviewBuilderTest {
             lastSeenRawSmsId = "sms-loan",
         )
         val parsedRecords = listOf(
-            financingInstallmentRecord(occurredAt = Instant.parse("2026-08-27T01:10:00Z"), outstandingBalance = null),
+            financingInstallmentRecord(occurredAt = Instant.parse("2026-08-27T01:25:00Z"), outstandingBalance = null),
         )
         val transactions = listOf(
             FinancialTransaction(
                 id = TransactionIdFactory.fromRawSmsIds(listOf("sms-loan")),
                 type = FinancialTransactionType.FEE,
-                amount = Money.of("3036.11", Currency.SAR),
-                occurredAt = Instant.parse("2026-08-27T01:10:00Z"),
-                sourceContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
+                amount = Money.of("2871.46", Currency.SAR),
+                occurredAt = Instant.parse("2026-08-27T01:25:00Z"),
+                sourceContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
                 destinationContainerId = null,
                 merchant = null,
                 counterparty = "تمويل شخصي",
@@ -112,16 +112,16 @@ class LoanOverviewBuilderTest {
             loans = listOf(loan),
             transactions = transactions,
             parsedRecords = parsedRecords,
-            rawSmsById = mapOf("sms-loan" to rawSms("sms-loan", Instant.parse("2026-08-27T01:10:00Z"))),
+            rawSmsById = mapOf("sms-loan" to rawSms("sms-loan", Instant.parse("2026-08-27T01:25:00Z"))),
         )
 
-        assertEquals(BigDecimal("3036.11"), overview.loans.single().salaryPeriodPayment.amount)
+        assertEquals(BigDecimal("2871.46"), overview.loans.single().salaryPeriodPayment.amount)
     }
 
     @Test
     fun build_usesOccurredAtLocalWhenParsedEventOccurredAtNull() {
         val zoneId = ZoneId.of("Asia/Riyadh")
-        val localTime = LocalDateTime.parse("2026-08-27T04:10:00")
+        val localTime = LocalDateTime.parse("2026-08-27T04:25:00")
         val loan = LoanRegistryEntry(
             id = "loan-1",
             bank = Bank.BANK_ALJAZIRA,
@@ -134,7 +134,7 @@ class LoanOverviewBuilderTest {
         val parsedRecords = listOf(
             financingInstallmentRecord(
                 occurredAt = null,
-                outstandingBalance = Money.of("33397.25", Currency.SAR),
+                outstandingBalance = Money.of("31586.06", Currency.SAR),
                 occurredAtLocal = localTime,
             ),
         )
@@ -147,7 +147,7 @@ class LoanOverviewBuilderTest {
         )
 
         val personal = overview.loans.single()
-        assertEquals(Money.of("33397.25", Currency.SAR), personal.remainingBalance)
+        assertEquals(Money.of("31586.06", Currency.SAR), personal.remainingBalance)
         assertEquals(localTime.atZone(zoneId).toInstant(), personal.remainingBalanceAsOf)
     }
 
@@ -177,7 +177,7 @@ class LoanOverviewBuilderTest {
                 eventId = "evt-loan-current",
                 rawSmsId = "sms-loan-current",
                 occurredAt = Instant.parse("2026-08-28T01:10:00Z"),
-                outstandingBalance = Money.of("33397.25", Currency.SAR),
+                outstandingBalance = Money.of("31586.06", Currency.SAR),
             ),
         )
         val rawSmsById = mapOf(
@@ -198,7 +198,7 @@ class LoanOverviewBuilderTest {
         )
 
         assertEquals(Money.of("40000.00", Currency.SAR), previousOverview.loans.single().remainingBalance)
-        assertEquals(Money.of("33397.25", Currency.SAR), currentOverview.loans.single().remainingBalance)
+        assertEquals(Money.of("31586.06", Currency.SAR), currentOverview.loans.single().remainingBalance)
     }
 
     @Test
@@ -265,12 +265,12 @@ class LoanOverviewBuilderTest {
             bank = Bank.BANK_ALJAZIRA,
             messageFamily = MessageFamily.FINANCING_INSTALLMENT,
             direction = MoneyDirection.OUTGOING,
-            amount = Money.of("3036.11", Currency.SAR),
+            amount = Money.of("2871.46", Currency.SAR),
             purchaseChannel = null,
             cardRef = null,
             sourceAccountRef = com.baraa.masroof.domain.model.AccountReference(
                 Bank.BANK_ALJAZIRA,
-                "3001",
+                "3401",
             ),
             destinationAccountRef = null,
             merchant = null,

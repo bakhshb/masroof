@@ -10,24 +10,24 @@ class ForeignPurchaseSarConverterTest {
     @Test
     fun usdPurchase_convertsWithFee() {
         val sar = ForeignPurchaseSarConverter.foreignToSar(
-            foreignAmount = Money.of("23.00", Currency.USD),
-            exchangeRate = java.math.BigDecimal("3.756957"),
-            internationalFee = Money.of("1.99", Currency.SAR),
+            foreignAmount = Money.of("24.00", Currency.USD),
+            exchangeRate = java.math.BigDecimal("3.761428"),
+            internationalFee = Money.of("2.07", Currency.SAR),
         )
         assertNotNull(sar)
         assertEquals(Currency.SAR, sar!!.currency)
-        // 23 * 3.756957 = 86.409011 + 1.99 fee
-        assertEquals(Money.of("88.40", Currency.SAR), sar)
+        // 24 * 3.761428 = 90.274272 + 2.07 fee
+        assertEquals(Money.of("92.34", Currency.SAR), sar)
     }
 
     @Test
     fun usdRefund_withoutFeeWhenRateInSameSms() {
         val sar = ForeignPurchaseSarConverter.foreignToSar(
-            foreignAmount = Money.of("6.51", Currency.USD),
-            exchangeRate = java.math.BigDecimal("3.756957"),
+            foreignAmount = Money.of("7.24", Currency.USD),
+            exchangeRate = java.math.BigDecimal("3.761428"),
         )
         assertNotNull(sar)
-        assertEquals(Money.of("24.46", Currency.SAR), sar)
+        assertEquals(Money.of("27.23", Currency.SAR), sar)
     }
 
     @Test
@@ -53,21 +53,21 @@ class ForeignPurchaseSarConverterTest {
     @Test
     fun feeInPurchaseCurrency_isConvertedNotAddedAsSar() {
         val sar = ForeignPurchaseSarConverter.foreignToSar(
-            foreignAmount = Money.of("23.00", Currency.USD),
-            exchangeRate = java.math.BigDecimal("3.756957"),
+            foreignAmount = Money.of("24.00", Currency.USD),
+            exchangeRate = java.math.BigDecimal("3.761428"),
             internationalFee = Money.of("2.50", Currency.USD),
         )
-        // 86.41 + 2.50 * 3.756957 (9.39)
-        assertEquals(Money.of("95.80", Currency.SAR), sar)
+        // 90.27 + 2.50 * 3.761428 (9.40)
+        assertEquals(Money.of("99.67", Currency.SAR), sar)
     }
 
     @Test
     fun feeInAnUnrelatedCurrency_isLeftOut() {
         val sar = ForeignPurchaseSarConverter.foreignToSar(
-            foreignAmount = Money.of("23.00", Currency.USD),
-            exchangeRate = java.math.BigDecimal("3.756957"),
+            foreignAmount = Money.of("24.00", Currency.USD),
+            exchangeRate = java.math.BigDecimal("3.761428"),
             internationalFee = Money.of("2.50", Currency.EUR),
         )
-        assertEquals(Money.of("86.41", Currency.SAR), sar)
+        assertEquals(Money.of("90.27", Currency.SAR), sar)
     }
 }

@@ -65,8 +65,8 @@ class DashboardFixtureCharacterizationTest {
             // Card seen only in one old plain credit SMS: a real row, not a registry placeholder.
             assertTrue(facilities.any { it.primary.last4 == "3333" && it.primary.statementPeriodLabel != null })
             val debitCards = projections.flatMap { it.creditFacilities.debitCards }
-            assertTrue(debitCards.any { it.last4 == "2210" && it.linkedAccountMaskedNumber == "3001" })
-            assertTrue(debitCards.any { it.last4 == "6666" && it.linkedAccountMaskedNumber == "3002" })
+            assertTrue(debitCards.any { it.last4 == "2210" && it.linkedAccountMaskedNumber == "3401" })
+            assertTrue(debitCards.any { it.last4 == "6666" && it.linkedAccountMaskedNumber == "3402" })
             val loans = projections.flatMap { requireNotNull(it.loansOverview).loans }
             assertTrue(loans.any { it.loanType == LoanType.PERSONAL && it.remainingBalance != null })
             assertTrue(loans.any { it.loanType == LoanType.AUTO && it.latestInstallmentAmount != null })
@@ -174,10 +174,10 @@ class DashboardFixtureCharacterizationTest {
         val tx = FinancialTransaction(
             id = "tx-salary",
             type = FinancialTransactionType.EXTERNAL_TRANSFER_IN,
-            amount = Money.of("3191.68", Currency.SAR),
-            occurredAt = Instant.parse("2026-07-27T01:12:00Z"),
+            amount = Money.of("3248.35", Currency.SAR),
+            occurredAt = Instant.parse("2026-07-27T01:27:00Z"),
             sourceContainerId = null,
-            destinationContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
+            destinationContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
             merchant = null,
             counterparty = null,
             categoryId = null,
@@ -191,10 +191,10 @@ class DashboardFixtureCharacterizationTest {
     fun debitPurchaseFixture_infersLinkedAccountFromParseFact() {
         val record = AlJaziraFixtureParseHarness.parseRecord("purchase_pos_ar_debit_001")
         assertEquals(CardSmsChannel.DEBIT, record.details.cardSmsChannel)
-        assertEquals("3001", record.details.debitSourceAccountLast4)
+        assertEquals("3401", record.details.debitSourceAccountLast4)
 
         assertEquals(
-            "3001",
+            "3401",
             DebitLinkedAccountInferrer.inferAccountLast4(
                 bank = Bank.BANK_ALJAZIRA,
                 cardLast4 = "2210",
@@ -211,9 +211,9 @@ class DashboardFixtureCharacterizationTest {
         val tx = FinancialTransaction(
             id = TransactionIdFactory.fromRawSmsIds(listOf(record.event.rawSmsId)),
             type = FinancialTransactionType.FEE,
-            amount = Money.of("3036.11", Currency.SAR),
-            occurredAt = Instant.parse("2026-08-27T01:10:00Z"),
-            sourceContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
+            amount = Money.of("2871.46", Currency.SAR),
+            occurredAt = Instant.parse("2026-08-27T01:25:00Z"),
+            sourceContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
             destinationContainerId = null,
             merchant = null,
             counterparty = record.event.counterparty,
@@ -233,7 +233,7 @@ class DashboardFixtureCharacterizationTest {
 
         val entry = CardRegistryEntry.forTest(
             bank = Bank.BANK_ALJAZIRA,
-            last4 = "8219",
+            last4 = "8405",
             ownership = OwnershipStatus.OWNED,
             cardType = null,
             firstSeenRawSmsId = record.event.rawSmsId,
@@ -255,7 +255,7 @@ class DashboardFixtureCharacterizationTest {
 
         val entry = CardRegistryEntry.forTest(
             bank = Bank.BANK_ALJAZIRA,
-            last4 = "7271",
+            last4 = "7384",
             ownership = OwnershipStatus.OWNED,
             // Untyped, so only the parsed SMS channel can keep it off the debit list.
             cardType = null,

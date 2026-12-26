@@ -48,11 +48,11 @@ class DashboardCardFiltersTest {
         val state = DashboardUiState(
             creditFacilities = CreditFacilitiesOverview(
                 facilities = emptyList(),
-                debitCards = listOf(debit("8219")),
+                debitCards = listOf(debit("8405")),
                 currency = Currency.SAR,
             ),
             ownedCards = listOf(
-                OwnedCardUi(Bank.BANK_ALJAZIRA, "8219", cardNetwork = CardNetwork.MADA),
+                OwnedCardUi(Bank.BANK_ALJAZIRA, "8405", cardNetwork = CardNetwork.MADA),
             ),
         )
 
@@ -60,7 +60,7 @@ class DashboardCardFiltersTest {
 
         assertNotNull(filtered)
         assertEquals(0, filtered!!.facilities.size)
-        assertEquals(listOf("8219"), filtered.debitCards.map { it.last4 })
+        assertEquals(listOf("8405"), filtered.debitCards.map { it.last4 })
     }
 
     @Test

@@ -34,7 +34,7 @@ class ReplicaMachineLearningTest {
         TestRuntime.reset(host)
         val c=TestRuntime.container(host)
         c.maintenance.awaitPostStartupBackgroundWorkForTesting()
-        c.review.onboardingOwnershipWorkflow.confirmAccountOwned(AccountReference(bank,"3001"))
+        c.review.onboardingOwnershipWorkflow.confirmAccountOwned(AccountReference(bank,"3401"))
         return c
     }
     private suspend fun await(timeoutMillis: Long = 15_000, condition: suspend ()->Boolean) =
@@ -47,8 +47,8 @@ class ReplicaMachineLearningTest {
 
     @Test fun explicitExternalDirectionsTeachFromTheCommittedTypesAndSurviveColdReopen() = runBlocking {
         var c=fresh()
-        val incoming="حوالة محلية واردة\nبنك المرسل: بنك الرياض\nاودعت الى حساب: 3001\nمن: TEST_PERSON\nمبلغ العملية: SAR 20.00\nفي: ${at()}"
-        val outgoing="حوالة صادرة الى حسابك الجاري\nمن: 3001\nمبلغ: SAR 21.00\nإلى: 3999\nفي: ${at()}"
+        val incoming="حوالة محلية واردة\nبنك المرسل: بنك الرياض\nاودعت الى حساب: 3401\nمن: TEST_PERSON\nمبلغ العملية: SAR 20.00\nفي: ${at()}"
+        val outgoing="حوالة صادرة الى حسابك الجاري\nمن: 3401\nمبلغ: SAR 21.00\nإلى: 3999\nفي: ${at()}"
         try {
             val service=requireNotNull(c.learning.interpretationService)
             service.synchronizeFeedback()
@@ -67,7 +67,7 @@ class ReplicaMachineLearningTest {
                 c.storage.parsedEventRepository.save(parsed.event.copy(id="legacy-external-in",rawSmsId="external-in",
                     messageFamily=MessageFamily.TRANSFER_IN,direction=MoneyDirection.INCOMING,
                     amount=com.baraa.masroof.core.money.Money.of(java.math.BigDecimal("20.00"),com.baraa.masroof.core.money.Currency.SAR),
-                    sourceAccountRef=null,destinationAccountRef=AccountReference(bank,"3001"),bankNetworkType=BankNetworkType.INTER_BANK),parsed.details)
+                    sourceAccountRef=null,destinationAccountRef=AccountReference(bank,"3401"),bankNetworkType=BankNetworkType.INTER_BANK),parsed.details)
                 for(id in listOf("external-in","external-out"))
                     c.storage.reviewRepository.upsertRequired(id,ReviewKind.PENDING_MATCH,listOf("transfer_pending_match"),Instant.now())
             }
@@ -108,7 +108,7 @@ class ReplicaMachineLearningTest {
         try {
             val service=requireNotNull(c.learning.interpretationService)
             service.synchronizeFeedback()
-            val body="سداد تمويل خاص\nمن: 3001\nالقسط: SAR 20\nالمبلغ المتبقي: SAR 300\nلـ: تمويل شخصي\nفي: ${at()}"
+            val body="سداد تمويل خاص\nمن: 3401\nالقسط: SAR 20\nالمبلغ المتبقي: SAR 300\nلـ: تمويل شخصي\nفي: ${at()}"
             c.storage.rawSmsRepository.insertIfAbsent(evidence("pending-evidence",body))
             val correctedAt=Instant.now()
             c.storage.userDecisionRepository.recordWith(com.baraa.masroof.domain.model.UserDecision("pending-evidence",
@@ -122,7 +122,7 @@ class ReplicaMachineLearningTest {
     }
     @Test fun explicitFamilyFeedbackIsNotHiddenBySettlementMetadataAndMerchantEditsDoNotTeachFamilies() = runBlocking {
         val c=fresh()
-        val body="سداد تمويل خاص\nمن: 3001\nالقسط: SAR 20\nالمبلغ المتبقي: SAR 300\nلـ: تمويل شخصي\nفي: ${at()}"
+        val body="سداد تمويل خاص\nمن: 3401\nالقسط: SAR 20\nالمبلغ المتبقي: SAR 300\nلـ: تمويل شخصي\nفي: ${at()}"
         try {
             val service=requireNotNull(c.learning.interpretationService)
             service.synchronizeFeedback()
@@ -143,7 +143,7 @@ class ReplicaMachineLearningTest {
     }
     @Test fun aPostedCorrectionBlocksTheSameTemplateAfterCorruptCacheAndColdReopen() = runBlocking {
         var c=fresh()
-        val body="سداد تمويل خاص\nمن: 3001\nالقسط: SAR 20\nالمبلغ المتبقي: SAR 300\nلـ: تمويل شخصي\nفي: ${at()}"
+        val body="سداد تمويل خاص\nمن: 3401\nالقسط: SAR 20\nالمبلغ المتبقي: SAR 300\nلـ: تمويل شخصي\nفي: ${at()}"
         try {
             requireNotNull(c.learning.interpretationService).synchronizeFeedback()
             c.sms.processRawSmsUseCase.ingest(evidence("cycle-teach",body))
@@ -175,7 +175,7 @@ class ReplicaMachineLearningTest {
         try {
             val service=requireNotNull(c.learning.interpretationService)
             service.synchronizeFeedback()
-            val body="حوالة محلية واردة\nبنك المرسل: بنك الرياض\nاودعت الى حساب: 3001\nمن: TEST_EMPLOYER\nمبلغ العملية: SAR 2000.00\nفي: ${at()}"
+            val body="حوالة محلية واردة\nبنك المرسل: بنك الرياض\nاودعت الى حساب: 3401\nمن: TEST_EMPLOYER\nمبلغ العملية: SAR 2000.00\nفي: ${at()}"
             c.sms.processRawSmsUseCase.ingest(evidence("ml-income",body))
             assertTrue(c.storage.financialTransactionRepository.listAll().isEmpty())
             val review=requireNotNull(c.storage.reviewRepository.findByRawSmsId("ml-income"))
@@ -189,7 +189,7 @@ class ReplicaMachineLearningTest {
     }
     @Test fun aRealManualLoanDecisionTeachesPendingAndFutureMessagesAfterColdReopen() = runBlocking {
         var c=fresh()
-        fun body(amount: Int,remaining: Int)="سداد تمويل خاص\nمن: 3001\nالقسط: SAR $amount\nالمبلغ المتبقي: SAR $remaining\nلـ: تمويل شخصي\nفي: ${at()}"
+        fun body(amount: Int,remaining: Int)="سداد تمويل خاص\nمن: 3401\nالقسط: SAR $amount\nالمبلغ المتبقي: SAR $remaining\nلـ: تمويل شخصي\nفي: ${at()}"
         try {
             c.sms.processRawSmsUseCase.ingest(evidence("ml-loan-one",body(20,300)))
             c.sms.processRawSmsUseCase.ingest(evidence("ml-loan-pending",body(21,299)))
@@ -223,8 +223,8 @@ class ReplicaMachineLearningTest {
     @Test fun corruptLearningCacheDoesNotBlockKnownRulesOrChangeFinancialHistory() = runBlocking {
         var c=fresh()
         try {
-            c.review.onboardingOwnershipWorkflow.confirmCardOwned(CardReference(bank,"7271"))
-            fun body(amount: Int)="شراء عبر الانترنت\nبطاقة ائتمانية: 7271\nمبلغ: SAR $amount\nلدى: TEST_SHOP\nفي: ${at()}"
+            c.review.onboardingOwnershipWorkflow.confirmCardOwned(CardReference(bank,"7384"))
+            fun body(amount: Int)="شراء عبر الانترنت\nبطاقة ائتمانية: 7384\nمبلغ: SAR $amount\nلدى: TEST_SHOP\nفي: ${at()}"
             c.sms.processRawSmsUseCase.ingest(evidence("ml-known-one",body(12)))
             requireNotNull(c.learning.interpretationService).synchronizeFeedback()
             val before=c.storage.financialTransactionRepository.listAll()
@@ -248,7 +248,7 @@ class ReplicaMachineLearningTest {
 
     @Test fun oldFeatureLabelsAreRebuiltFromHumanDecisionsWithoutChangingPostedHistory() = runBlocking {
         var c=fresh()
-        fun body(amount: Int)="سداد تمويل خاص\nمن: 3001\nالقسط: SAR $amount\nالمبلغ المتبقي: SAR 300\nلـ: تمويل شخصي\nفي: ${at()}"
+        fun body(amount: Int)="سداد تمويل خاص\nمن: 3401\nالقسط: SAR $amount\nالمبلغ المتبقي: SAR 300\nلـ: تمويل شخصي\nفي: ${at()}"
         try {
             c.sms.processRawSmsUseCase.ingest(evidence("old-model-human",body(20)))
             val review=requireNotNull(c.storage.reviewRepository.findByRawSmsId("old-model-human"))
@@ -287,8 +287,8 @@ class ReplicaMachineLearningTest {
     @Test fun aRuleUpgradeRefreshesUnresolvedEvidenceWithoutRewritingPostedHistory() = runBlocking {
         var c=fresh()
         try {
-            c.review.onboardingOwnershipWorkflow.confirmCardOwned(CardReference(bank,"7271"))
-            c.sms.processRawSmsUseCase.ingest(evidence("rule-posted","شراء عبر الانترنت\nبطاقة ائتمانية: 7271\nمبلغ: SAR 12\nلدى: TEST\nفي: ${at()}"))
+            c.review.onboardingOwnershipWorkflow.confirmCardOwned(CardReference(bank,"7384"))
+            c.sms.processRawSmsUseCase.ingest(evidence("rule-posted","شراء عبر الانترنت\nبطاقة ائتمانية: 7384\nمبلغ: SAR 12\nلدى: TEST\nفي: ${at()}"))
             c.sms.processRawSmsUseCase.ingest(evidence("rule-old-loyalty","رصيد نقاطك في برنامج مكافآتي هو 99 نقطة."))
             val old=requireNotNull(c.storage.parsedEventRepository.findByRawSmsId("rule-old-loyalty"))
             c.storage.parsedEventRepository.save(old.event.copy(messageFamily=MessageFamily.UNKNOWN,parseStatus=ParseStatus.REVIEW_REQUIRED,

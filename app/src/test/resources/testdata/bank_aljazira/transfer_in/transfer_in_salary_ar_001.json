@@ -1,17 +1,17 @@
 {
   "id": "transfer_in_salary_ar_001",
   "sender": "AlJazira",
-  "body": "حوالة واردة راتب\nمبلغ: SAR 3,191.68\nإلى: 3001\nاسم المرسل: وزارة الحج والعمرة\nالبنك المرسل: بنك الجزيرة\nفي: 2026-07-27 01:12",
+  "body": "حوالة واردة راتب\nمبلغ: SAR 3,248.35\nإلى: 3401\nاسم المرسل: شركة المثال للتجارة\nالبنك المرسل: بنك الجزيرة\nفي: 2026-07-27 01:27",
   "expected": {
     "bank": "BANK_ALJAZIRA",
     "messageFamily": "TRANSFER_IN",
     "direction": "INCOMING",
-    "amount": "3191.68",
+    "amount": "3248.35",
     "currency": "SAR",
     "bankNetworkType": "INTRA_BANK",
-    "destinationAccountLast4": "3001",
-    "counterparty": "وزارة الحج والعمرة",
-    "occurredAt": "2026-07-27T01:12:00",
+    "destinationAccountLast4": "3401",
+    "counterparty": "شركة المثال للتجارة",
+    "occurredAt": "2026-07-27T01:27:00",
     "parseStatus": "SUCCESS",
     "salaryIncomeWording": true
   },

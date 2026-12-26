@@ -48,9 +48,9 @@ import java.time.Instant
 @Config(sdk = [28])
 class ManualTransactionTypeTest {
     private val at = Instant.parse("2026-08-11T12:00:00Z")
-    private val source = AccountReference(Bank.BANK_ALJAZIRA, "3001")
-    private val destination = AccountReference(Bank.BANK_ALJAZIRA, "3002")
-    private val card = CardReference(Bank.BANK_ALJAZIRA, "7271")
+    private val source = AccountReference(Bank.BANK_ALJAZIRA, "3401")
+    private val destination = AccountReference(Bank.BANK_ALJAZIRA, "3402")
+    private val card = CardReference(Bank.BANK_ALJAZIRA, "7384")
     private lateinit var db: MasroofDatabase
     private lateinit var transactions: RoomFinancialTransactionRepository
     private lateinit var wiring: RoomReviewWiring
@@ -69,9 +69,9 @@ class ManualTransactionTypeTest {
 
     @Test
     fun aTypeTakesTheMoneyFromAndToTheSamePlacesOnBothScreens() = runBlocking {
-        val from = "account:BANK_ALJAZIRA:3001"
-        val to = "account:BANK_ALJAZIRA:3002"
-        val onCard = "card:BANK_ALJAZIRA:7271"
+        val from = "account:BANK_ALJAZIRA:3401"
+        val to = "account:BANK_ALJAZIRA:3402"
+        val onCard = "card:BANK_ALJAZIRA:7384"
         val expected = mapOf(
             FinancialTransactionType.EXPENSE to "$onCard > null",
             FinancialTransactionType.INCOME to "null > $to",
@@ -99,7 +99,7 @@ class ManualTransactionTypeTest {
             chosenOnBothScreens(FinancialTransactionType.LOAN_REPAYMENT, source, details = details))
         assertEquals(OwnershipStatus.UNKNOWN, wiring.resolver.resolveLoan(loan))
 
-        val movement = "account:BANK_ALJAZIRA:3002 > loan:BANK_ALJAZIRA:PERSONAL"
+        val movement = "account:BANK_ALJAZIRA:3402 > loan:BANK_ALJAZIRA:PERSONAL"
         assertEquals(movement to movement,
             chosenOnBothScreens(FinancialTransactionType.LOAN_REPAYMENT, destination, details = details))
         assertEquals(OwnershipStatus.OWNED, wiring.resolver.resolveLoan(loan))
@@ -112,7 +112,7 @@ class ManualTransactionTypeTest {
             override suspend fun setOwnership(reference: LoanReference, status: OwnershipStatus) = error("registry unavailable")
         })
         wiring.confirmation.confirmAccountOwned(source)
-        val movement = "account:BANK_ALJAZIRA:3001 > loan:BANK_ALJAZIRA:PERSONAL"
+        val movement = "account:BANK_ALJAZIRA:3401 > loan:BANK_ALJAZIRA:PERSONAL"
         assertEquals(movement to movement, chosenOnBothScreens(FinancialTransactionType.LOAN_REPAYMENT, source,
             details = ParsedEventDetails(loanType = LoanType.PERSONAL)))
     }
@@ -121,7 +121,7 @@ class ManualTransactionTypeTest {
     @Test
     fun aCreditPurchaseTurnedIntoAFeeOrABillStaysOnItsCard() = runBlocking {
         for (type in listOf(FinancialTransactionType.FEE, FinancialTransactionType.BILL_PAYMENT)) {
-            val onCard = "card:BANK_ALJAZIRA:7271 > null"
+            val onCard = "card:BANK_ALJAZIRA:7384 > null"
             // A message that does not say which kind of card keeps it too, as the purchase it was did.
             for (channel in listOf(CardSmsChannel.CREDIT, null)) {
                 assertEquals("$type $channel", onCard to onCard,

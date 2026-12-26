@@ -115,6 +115,11 @@ data class DashboardUiState(
     val markingCommitment: Boolean = false,
     val markCommitmentError: String? = null,
     val markCommitmentSuccess: Boolean = false,
+    /** The open external transfer's other account, while the user may still call it his. */
+    val ownAccountCandidate: com.baraa.masroof.domain.model.AccountReference? = null,
+    val savingOwnAccount: Boolean = false,
+    val ownAccountFailed: Boolean = false,
+    val ownAccountSaved: Boolean = false,
     val committedSourceTransactionIds: Set<String> = emptySet(),
     val unknownCards: List<UnknownCardCandidateUi> = emptyList(),
     val ownedCards: List<OwnedCardUi> = emptyList(),

@@ -150,8 +150,8 @@ class ReviewWorkflowServiceTest {
                 rawSmsId = "sms-out",
                 family = MessageFamily.TRANSFER_OUT,
                 amount = money("500.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                destination = AccountReference(Bank.UNKNOWN, "6810"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                destination = AccountReference(Bank.UNKNOWN, "6724"),
                 network = BankNetworkType.INTER_BANK,
             ),
         )
@@ -165,7 +165,7 @@ class ReviewWorkflowServiceTest {
 
     @Test
     fun refresh_unmatchedOwnedTransfer_postsExternalAndClearsReview() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
         persistEvent(
             smsId = "sms-out",
             event = event(
@@ -173,8 +173,8 @@ class ReviewWorkflowServiceTest {
                 rawSmsId = "sms-out",
                 family = MessageFamily.TRANSFER_OUT,
                 amount = money("500.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                destination = AccountReference(Bank.UNKNOWN, "6810"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                destination = AccountReference(Bank.UNKNOWN, "6724"),
                 network = BankNetworkType.INTER_BANK,
             ),
         )
@@ -204,7 +204,7 @@ class ReviewWorkflowServiceTest {
                 rawSmsId = "sms-fee",
                 family = MessageFamily.FEE,
                 amount = money("1.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
             ),
         )
         workflow.refreshReviewQueue()
@@ -239,7 +239,7 @@ class ReviewWorkflowServiceTest {
 
     @Test
     fun missingAmountCorrection_createsExpenseAndResolves() = runBlocking {
-        confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7271"))
+        confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7384"))
         persistEvent(
             smsId = "sms-buy",
             event = event(
@@ -247,7 +247,7 @@ class ReviewWorkflowServiceTest {
                 rawSmsId = "sms-buy",
                 family = MessageFamily.PURCHASE,
                 amount = null,
-                card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+                card = CardReference(Bank.BANK_ALJAZIRA, "7384"),
                 channel = PurchaseChannel.ONLINE,
             ),
         )
@@ -258,13 +258,13 @@ class ReviewWorkflowServiceTest {
         val parsedBefore = parsedRepo.findByRawSmsId("sms-buy")!!.event
         val result = workflow.applyCorrection(
             reviewId = ReviewIdFactory.fromRawSmsId("sms-buy"),
-            correctedAmount = money("51.99"),
+            correctedAmount = money("46.85"),
         ) as ReviewWorkflowResult.Success
 
         assertEquals(ReviewStatus.RESOLVED, result.review.status)
         assertEquals(ReviewResolutionKind.USER_CORRECTION, result.review.resolutionKind)
         assertEquals(FinancialTransactionType.EXPENSE, result.transaction!!.type)
-        assertEquals(money("51.99"), result.transaction.amount)
+        assertEquals(money("46.85"), result.transaction.amount)
         assertEquals(bodyBefore, rawRepo.getById("sms-buy")!!.body)
         assertNull(parsedRepo.findByRawSmsId("sms-buy")!!.event.amount)
         assertEquals(parsedBefore.id, parsedRepo.findByRawSmsId("sms-buy")!!.event.id)
@@ -280,13 +280,13 @@ class ReviewWorkflowServiceTest {
                 rawSmsId = "sms-r",
                 family = MessageFamily.PURCHASE,
                 amount = null,
-                card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+                card = CardReference(Bank.BANK_ALJAZIRA, "7384"),
             ),
         )
         workflow.refreshReviewQueue()
         workflow.applyCorrection(
             reviewId = ReviewIdFactory.fromRawSmsId("sms-r"),
-            correctedAmount = money("51.99"),
+            correctedAmount = money("46.85"),
         )
         // Replace parser evidence with E2 (same RawSms).
         parsedRepo.save(
@@ -295,14 +295,14 @@ class ReviewWorkflowServiceTest {
                 rawSmsId = "sms-r",
                 family = MessageFamily.PURCHASE,
                 amount = null,
-                card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+                card = CardReference(Bank.BANK_ALJAZIRA, "7384"),
             ),
             ParsedEventDetails(),
         )
         val effective = EffectiveParsedEventProvider(parsedRepo, com.baraa.masroof.data.repository.RoomUserDecisionRepository(db))
             .findEffectiveByRawSmsId("sms-r")!!
         assertEquals("e2", effective.event.id)
-        assertEquals(money("51.99"), effective.event.amount)
+        assertEquals(money("46.85"), effective.event.amount)
         assertEquals("sms-r", correctionRepo.latestCorrectionFor("sms-r")!!.rawSmsId)
     }
 
@@ -316,7 +316,7 @@ class ReviewWorkflowServiceTest {
                 family = MessageFamily.PURCHASE,
                 amount = money("100.00"),
                 merchant = "X",
-                card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+                card = CardReference(Bank.BANK_ALJAZIRA, "7384"),
             ),
         )
         db.saveCorrection(
@@ -353,7 +353,7 @@ class ReviewWorkflowServiceTest {
                 rawSmsId = "sms-fee",
                 family = MessageFamily.FEE,
                 amount = money("1.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
             ),
         )
         workflow.refreshReviewQueue()
@@ -425,7 +425,7 @@ class ReviewWorkflowServiceTest {
 
     @Test
     fun resolveTransferAsExternal_out_notExpense() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
         persistEvent(
             smsId = "sms-out",
             event = event(
@@ -433,8 +433,8 @@ class ReviewWorkflowServiceTest {
                 rawSmsId = "sms-out",
                 family = MessageFamily.TRANSFER_OUT,
                 amount = money("500.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                destination = AccountReference(Bank.UNKNOWN, "6810"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                destination = AccountReference(Bank.UNKNOWN, "6724"),
                 network = BankNetworkType.INTER_BANK,
             ),
         )
@@ -455,7 +455,7 @@ class ReviewWorkflowServiceTest {
         assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, result.transaction!!.type)
         assertNotEquals(FinancialTransactionType.EXPENSE, result.transaction.type)
         assertEquals(
-            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
+            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
             result.transaction.sourceContainerId,
         )
         assertNull(result.transaction.destinationContainerId)
@@ -463,14 +463,41 @@ class ReviewWorkflowServiceTest {
         assertEquals(ReviewResolutionKind.USER_EXTERNAL_TRANSFER, result.review.resolutionKind)
         assertNull(
             RoomAccountRegistryRepository.from(db)
-                .get(AccountReference(Bank.UNKNOWN, "6810")),
+                .get(AccountReference(Bank.UNKNOWN, "6724")),
         )
     }
 
     @Test
+    fun anExternalTransferIsOfferedExactlyWhenItsWriteWouldNotBeRefused() = runBlocking {
+        val mine = AccountReference(Bank.BANK_ALJAZIRA, "3401")
+        val stranger = AccountReference(Bank.BANK_ALJAZIRA, "7777")
+        confirmation.confirmAccountOwned(mine)
+        val out = event("pe-out", "sms-out", MessageFamily.TRANSFER_OUT, money("10.00"), source = mine)
+        val incoming = event("pe-in", "sms-in", MessageFamily.TRANSFER_IN, money("10.00"), destination = mine)
+        val refusals = listOf(
+            out.copy(sourceAccountRef = null) to "missing_source",
+            out.copy(sourceAccountRef = stranger) to "source_not_owned",
+            out.copy(amount = null) to "missing_amount",
+            out.copy(destinationAccountRef = mine) to "same_transfer_account",
+            // The paying side of a top-up is named, but it is never the account the money entered.
+            incoming.copy(sourceAccountRef = mine, destinationAccountRef = null) to "missing_destination",
+            incoming.copy(destinationAccountRef = stranger) to "destination_not_owned",
+        )
+        (refusals + listOf(out to null, incoming to null)).forEachIndexed { index, (template, refusal) ->
+            val smsId = "sms-$index"
+            persistEvent(smsId, template.copy(id = "pe-$index", rawSmsId = smsId))
+            val review = reviewRepo.upsertRequired(smsId, ReviewKind.NEEDS_REVIEW, listOf("missing_facts"), clock.now())
+            assertEquals("$refusal", refusal == null, workflow.canResolveTransferAsExternal(smsId))
+            val direction = if (template.messageFamily == MessageFamily.TRANSFER_IN) ExternalTransferDirection.INCOMING
+                else ExternalTransferDirection.OUTGOING
+            assertEquals(refusal, (workflow.resolveTransferAsExternal(review.id, direction) as? ReviewWorkflowResult.Rejected)?.reason)
+        }
+    }
+
+    @Test
     fun resolveTransferAsExternal_toOwnedAccount_leavesOneAccountAndEntersTheOther() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3002"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3402"))
         persistEvent(
             smsId = "sms-own",
             event = event(
@@ -478,8 +505,8 @@ class ReviewWorkflowServiceTest {
                 rawSmsId = "sms-own",
                 family = MessageFamily.TRANSFER_OUT,
                 amount = money("500.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                destination = AccountReference(Bank.BANK_ALJAZIRA, "3002"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                destination = AccountReference(Bank.BANK_ALJAZIRA, "3402"),
                 network = BankNetworkType.INTRA_BANK,
             ),
         )
@@ -489,13 +516,13 @@ class ReviewWorkflowServiceTest {
         val tx = (workflow.resolveTransferAsExternal(ReviewIdFactory.fromRawSmsId("sms-own"),
             ExternalTransferDirection.OUTGOING) as ReviewWorkflowResult.Success).transaction!!
         assertEquals(FinancialTransactionType.SELF_TRANSFER, tx.type)
-        assertEquals(FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"), tx.sourceContainerId)
-        assertEquals(FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3002"), tx.destinationContainerId)
+        assertEquals(FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"), tx.sourceContainerId)
+        assertEquals(FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3402"), tx.destinationContainerId)
     }
 
     @Test
     fun resolveTransferAsExternal_in_notIncome() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
         persistEvent(
             smsId = "sms-in",
             event = event(
@@ -504,7 +531,7 @@ class ReviewWorkflowServiceTest {
                 family = MessageFamily.TRANSFER_IN,
                 amount = money("200.00"),
                 source = AccountReference(Bank.UNKNOWN, "9999"),
-                destination = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+                destination = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
                 network = BankNetworkType.INTER_BANK,
                 direction = MoneyDirection.OUTGOING,
             ),
@@ -522,7 +549,7 @@ class ReviewWorkflowServiceTest {
         assertNotEquals(FinancialTransactionType.INCOME, result.transaction.type)
         assertNull(result.transaction.sourceContainerId)
         assertEquals(
-            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
+            FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
             result.transaction.destinationContainerId,
         )
     }
@@ -591,8 +618,8 @@ class ReviewWorkflowServiceTest {
 
     @Test
     fun resolveSelfTransferPair_rejectsWhenAlreadyLinked() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-        confirmation.confirmAccountOwned(AccountReference(Bank("D360"), "6810"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+        confirmation.confirmAccountOwned(AccountReference(Bank("D360"), "6724"))
         persistEvent(
             smsId = "sms-out",
             event = event(
@@ -600,7 +627,7 @@ class ReviewWorkflowServiceTest {
                 rawSmsId = "sms-out",
                 family = MessageFamily.TRANSFER_OUT,
                 amount = money("500.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
                 destination = AccountReference(Bank.UNKNOWN, "9999"),
             ),
         )
@@ -612,7 +639,7 @@ class ReviewWorkflowServiceTest {
                 bank = Bank("D360"),
                 family = MessageFamily.TRANSFER_IN,
                 amount = money("500.00"),
-                destination = AccountReference(Bank("D360"), "6810"),
+                destination = AccountReference(Bank("D360"), "6724"),
                 direction = MoneyDirection.OUTGOING,
             ),
         )
@@ -636,7 +663,7 @@ class ReviewWorkflowServiceTest {
                 type = FinancialTransactionType.EXTERNAL_TRANSFER_OUT,
                 amount = money("500.00"),
                 occurredAt = Instant.parse("2026-08-01T12:00:00Z"),
-                sourceContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3001"),
+                sourceContainerId = FinancialContainerIdFactory.accountId(Bank.BANK_ALJAZIRA, "3401"),
                 destinationContainerId = null,
                 merchant = null,
                 counterparty = null,
@@ -665,7 +692,7 @@ class ReviewWorkflowServiceTest {
                 rawSmsId = "sms-bill",
                 family = MessageFamily.BILL_PAYMENT,
                 amount = money("80.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
             ),
         )
         workflow.refreshReviewQueue()
@@ -717,7 +744,7 @@ class ReviewWorkflowServiceTest {
                 rawSmsId = "sms-zero",
                 family = MessageFamily.UNKNOWN,
                 amount = money("0.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
             ),
         )
         workflow.refreshReviewQueue()
@@ -741,7 +768,7 @@ class ReviewWorkflowServiceTest {
                 family = MessageFamily.PURCHASE,
                 amount = money("100.00"),
                 merchant = "X",
-                card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+                card = CardReference(Bank.BANK_ALJAZIRA, "7384"),
             ),
         )
         val createdAt = Instant.parse("2026-08-11T10:00:00.000Z")
@@ -773,7 +800,7 @@ class ReviewWorkflowServiceTest {
 
     @Test
     fun resolveAsFinancialType_loanRepayment_confirmsLoanOwnership() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
         loans.observe(LoanReference(Bank.BANK_ALJAZIRA, LoanType.PERSONAL), "sms-loan")
         persistEvent(
             smsId = "sms-loan",
@@ -781,8 +808,8 @@ class ReviewWorkflowServiceTest {
                 id = "pe-loan",
                 rawSmsId = "sms-loan",
                 family = MessageFamily.FINANCING_INSTALLMENT,
-                amount = money("3036.11"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+                amount = money("2871.46"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
                 counterparty = "تمويل شخصي",
             ),
             details = ParsedEventDetails(loanType = LoanType.PERSONAL),
@@ -853,15 +880,15 @@ class ReviewWorkflowServiceTest {
                 rawSmsId = "sms-out",
                 family = MessageFamily.TRANSFER_OUT,
                 amount = money("500.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                destination = AccountReference(Bank.UNKNOWN, "6810"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                destination = AccountReference(Bank.UNKNOWN, "6724"),
                 network = BankNetworkType.INTER_BANK,
             ),
         )
         workflow.refreshReviewQueue()
         assertEquals(ReviewStatus.REQUIRED, reviewRepo.findByRawSmsId("sms-out")!!.status)
 
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
         workflow.refreshReviewQueue()
         val auto = reviewRepo.findByRawSmsId("sms-out")!!
         assertEquals(ReviewStatus.RESOLVED, auto.status)
@@ -939,8 +966,8 @@ class ReviewWorkflowServiceTest {
         val expected = local.atZone(riyadh).toInstant()
         assertTrue(expected.isBefore(receivedAt))
 
-        confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7271"))
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+        confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7384"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
         val newYorkWiring = wiring(reconcileWithReviews = false)
         val auto = newYorkWiring.reconciliation
         val manual = newYorkWiring.workflow
@@ -954,7 +981,7 @@ class ReviewWorkflowServiceTest {
                 rawSmsId = "sms-auto-purchase",
                 family = MessageFamily.PURCHASE,
                 amount = money("12.00"),
-                card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+                card = CardReference(Bank.BANK_ALJAZIRA, "7384"),
                 channel = PurchaseChannel.ONLINE,
                 merchant = "Shop",
             ),
@@ -968,8 +995,8 @@ class ReviewWorkflowServiceTest {
                 rawSmsId = "sms-auto-transfer",
                 family = MessageFamily.TRANSFER_OUT,
                 amount = money("40.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                destination = AccountReference(Bank.UNKNOWN, "6810"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                destination = AccountReference(Bank.UNKNOWN, "6724"),
                 network = BankNetworkType.INTER_BANK,
             ),
         )
@@ -991,7 +1018,7 @@ class ReviewWorkflowServiceTest {
                 rawSmsId = "sms-manual-purchase",
                 family = MessageFamily.PURCHASE,
                 amount = money("12.00"),
-                card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+                card = CardReference(Bank.BANK_ALJAZIRA, "7384"),
                 channel = PurchaseChannel.ONLINE,
                 merchant = "Shop",
             ),
@@ -1005,8 +1032,8 @@ class ReviewWorkflowServiceTest {
                 rawSmsId = "sms-manual-transfer",
                 family = MessageFamily.TRANSFER_OUT,
                 amount = money("40.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
-                destination = AccountReference(Bank.UNKNOWN, "6810"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
+                destination = AccountReference(Bank.UNKNOWN, "6724"),
                 network = BankNetworkType.INTER_BANK,
             ),
         )
@@ -1062,7 +1089,7 @@ class ReviewWorkflowServiceTest {
 
     @Test
     fun applyCorrection_nonthrowingConflict_keepsTheCorrectionAndStaysIncomplete() = runBlocking {
-        confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7271"))
+        confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7384"))
         persistEvent(
             smsId = "sms-conflict",
             event = event(
@@ -1070,7 +1097,7 @@ class ReviewWorkflowServiceTest {
                 rawSmsId = "sms-conflict",
                 family = MessageFamily.PURCHASE,
                 amount = null,
-                card = CardReference(Bank.BANK_ALJAZIRA, "7271"),
+                card = CardReference(Bank.BANK_ALJAZIRA, "7384"),
                 channel = PurchaseChannel.ONLINE,
             ),
         )
@@ -1091,12 +1118,12 @@ class ReviewWorkflowServiceTest {
 
         val result = conflicting.applyCorrection(
             reviewId = ReviewIdFactory.fromRawSmsId("sms-conflict"),
-            correctedAmount = money("51.99"),
+            correctedAmount = money("46.85"),
         )
 
         assertTrue(result is ReviewWorkflowResult.Rejected)
         assertEquals("reconciliation_incomplete", (result as ReviewWorkflowResult.Rejected).reason)
-        assertEquals(money("51.99"), correctionRepo.latestCorrectionFor("sms-conflict")!!.amount)
+        assertEquals(money("46.85"), correctionRepo.latestCorrectionFor("sms-conflict")!!.amount)
         assertEquals(0, ftRepo.listAll().size)
         val review = reviewRepo.findByRawSmsId("sms-conflict")!!
         assertEquals(ReviewStatus.REQUIRED, review.status)
@@ -1138,13 +1165,13 @@ class ReviewWorkflowServiceTest {
 
     /** An outgoing and an incoming leg between two of his banks, each waiting in review for its match. */
     private suspend fun persistPendingPair(amount: String) {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-        confirmation.confirmAccountOwned(AccountReference(Bank("D360"), "6810"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+        confirmation.confirmAccountOwned(AccountReference(Bank("D360"), "6724"))
         persistEvent(
             smsId = "sms-out",
             event = event(
                 id = "pe-out", rawSmsId = "sms-out", family = MessageFamily.TRANSFER_OUT, amount = money(amount),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"), destination = AccountReference(Bank.UNKNOWN, "9999"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"), destination = AccountReference(Bank.UNKNOWN, "9999"),
                 network = BankNetworkType.INTER_BANK,
             ),
         )
@@ -1152,7 +1179,7 @@ class ReviewWorkflowServiceTest {
             smsId = "sms-in",
             event = event(
                 id = "pe-in", rawSmsId = "sms-in", bank = Bank("D360"), family = MessageFamily.TRANSFER_IN,
-                amount = money(amount), destination = AccountReference(Bank("D360"), "6810"),
+                amount = money(amount), destination = AccountReference(Bank("D360"), "6724"),
                 network = BankNetworkType.INTER_BANK,
                 direction = MoneyDirection.OUTGOING,
             ),

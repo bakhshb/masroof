@@ -1,6 +1,7 @@
 package com.baraa.masroof.ledger
 
 import com.baraa.masroof.domain.model.AccountReference
+import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.domain.model.BankNetworkType
 import com.baraa.masroof.domain.model.CardReference
 import com.baraa.masroof.domain.model.FinancialTransactionType
@@ -22,7 +23,7 @@ import org.junit.jupiter.api.Test
 class LedgerProjectorKeepStoredTest {
     private val ownedA = account("1111")
     private val ownedB = account("2222")
-    private val card = CardReference(AJ, "7271")
+    private val card = CardReference(AJ, "7384")
     private val owned = OwnershipFacts(
         accounts = mapOf(ownedA to OwnershipStatus.OWNED, ownedB to OwnershipStatus.OWNED),
         cards = mapOf(card to OwnershipStatus.OWNED),
@@ -77,11 +78,56 @@ class LedgerProjectorKeepStoredTest {
     @Test
     fun aRowThatNoLongerDerivesStaysAsStored_staleEvidenceOrOwnership() {
         val stale = storedRow("stale")
-        val disowned = storedRow("disowned", source = "card:BANK_ALJAZIRA:7271")
+        val disowned = storedRow("disowned", source = "card:BANK_ALJAZIRA:7384")
         val events = listOf(purchase("stale", ParseStatus.REVIEW_REQUIRED), purchase("disowned"))
         val registry = owned.copy(cards = mapOf(card to OwnershipStatus.EXTERNAL))
         // "stale" is not automation-eligible today and "disowned" uses a card that is no longer owned.
         assertKept(project(events, registry = registry, stored = StoredFacts(rows = listOf(stale, disowned))), stale, disowned)
+    }
+
+    /** Owner, 2026-12-26: only the other side's answer, on an undecided row of his own account, releases it. */
+    @Test
+    fun aStoredTransferChangesTypeOnlyWhenItsOtherAccountIsMarkedAndHisOwnIsOwned() {
+        val other = account("1234", Bank("BANK_X"))
+        val transfer = evidence(event("t", MessageFamily.TRANSFER_OUT, source = ownedA, destination = other, network = BankNetworkType.INTER_BANK), T0)
+        val external = storedRow("t", type = FinancialTransactionType.EXTERNAL_TRANSFER_OUT)
+        val self = storedRow("t", type = FinancialTransactionType.SELF_TRANSFER)
+        fun facts(own: OwnershipStatus, counterparty: OwnershipStatus) = OwnershipFacts(accounts = mapOf(ownedA to own, other to counterparty))
+        fun typeAfter(row: LedgerRow, registry: OwnershipFacts) =
+            project(listOf(transfer), registry = registry, stored = StoredFacts(rows = listOf(row))).rows.single().transaction.type
+
+        assertEquals(FinancialTransactionType.SELF_TRANSFER, typeAfter(external, facts(OwnershipStatus.OWNED, OwnershipStatus.OWNED)))
+        assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, typeAfter(self, facts(OwnershipStatus.OWNED, OwnershipStatus.EXTERNAL)))
+
+        for (registry in listOf(facts(OwnershipStatus.EXTERNAL, OwnershipStatus.OWNED), facts(OwnershipStatus.OWNED, OwnershipStatus.UNKNOWN))) {
+            assertKept(project(listOf(transfer), registry = registry, stored = StoredFacts(rows = listOf(external))), external)
+        }
+        for (registry in listOf(facts(OwnershipStatus.EXTERNAL, OwnershipStatus.EXTERNAL), facts(OwnershipStatus.OWNED, OwnershipStatus.UNKNOWN))) {
+            assertKept(project(listOf(transfer), registry = registry, stored = StoredFacts(rows = listOf(self))), self)
+        }
+        val decided = fold(listOf(UserDecision("t", UserDecisionKind.EXTERNAL_TRANSFER, T0)))
+        assertKept(project(listOf(transfer), decided, facts(OwnershipStatus.OWNED, OwnershipStatus.OWNED), StoredFacts(rows = listOf(external))), external)
+    }
+
+    /** Two same transfers out and two in, one bank, one minute: which pair is unknown, so no row leaves the ledger. */
+    @Test
+    fun aMarkedTransferKeepsItsStoredRowWhileItsPairIsAmbiguous_bothDirections() {
+        val other = account("9999")
+        fun leg(id: String, family: MessageFamily) =
+            evidence(event(id, family, source = ownedA, destination = other, network = BankNetworkType.INTRA_BANK), T0)
+        val outs = listOf("o1", "o2").map { leg(it, MessageFamily.TRANSFER_OUT) }
+        val ins = listOf("i1", "i2").map { leg(it, MessageFamily.TRANSFER_IN) }
+        fun check(status: OwnershipStatus, storedLegs: List<String>, type: FinancialTransactionType, events: List<LedgerEvidence>) {
+            val registry = OwnershipFacts(accounts = mapOf(ownedA to OwnershipStatus.OWNED, other to status))
+            val stored = storedLegs.map { storedRow(it, type = type) }
+            val first = project(events, registry = registry, stored = StoredFacts(rows = stored))
+            assertTrue(first.rows.containsAll(stored), "$status $type: ${first.rows}")
+            assertEquals(first.rows, project(events, registry = registry, stored = StoredFacts(rows = first.rows)).rows)
+            assertTrue(first.reviewCandidates.none { it.rawSmsId in storedLegs })
+        }
+        check(OwnershipStatus.OWNED, listOf("o1", "o2"), FinancialTransactionType.EXTERNAL_TRANSFER_OUT, outs + ins)
+        check(OwnershipStatus.OWNED, listOf("o1"), FinancialTransactionType.EXTERNAL_TRANSFER_OUT, outs + ins)
+        check(OwnershipStatus.EXTERNAL, listOf("o1"), FinancialTransactionType.SELF_TRANSFER, outs + ins)
     }
 
     @Test

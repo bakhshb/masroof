@@ -78,7 +78,7 @@ class StatementReconciliationViewModelTest {
     private fun sampleReport(): StatementReconciliationReport {
         val missing = BankStatementEntry(
             bank = Bank.BANK_ALJAZIRA,
-            accountMasked = "3001",
+            accountMasked = "3401",
             bookedDate = LocalDate.parse("2026-03-10"),
             bookedAtTime = null,
             direction = StatementDirection.DEBIT,
@@ -129,7 +129,7 @@ class StatementReconciliationViewModelTest {
         name = name,
         type = type,
         bank = Bank.BANK_ALJAZIRA,
-        accountMasked = "3001",
+        accountMasked = "3401",
         direction = StatementDirection.DEBIT,
         amount = BigDecimal("5.00"),
         currency = Currency.SAR,
@@ -139,7 +139,7 @@ class StatementReconciliationViewModelTest {
 
     private fun total(currency: Currency, matchedDebit: String) = StatementCurrencyTotal(
         bankId = "BANK_ALJAZIRA",
-        accountMasked = "3001",
+        accountMasked = "3401",
         periodStart = LocalDate.parse("2026-03-01"),
         periodEnd = LocalDate.parse("2026-03-10"),
         currency = currency,

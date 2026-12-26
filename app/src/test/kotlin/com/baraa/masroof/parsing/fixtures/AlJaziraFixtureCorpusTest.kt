@@ -75,20 +75,20 @@ class AlJaziraFixtureCorpusTest {
         assertTrue(ids.contains("otp_ar_001"))
 
         val ccPurchase = fixtures.first { it.id == "purchase_pos_ar_cc_001" }
-        assertEquals("178.02", ccPurchase.expected.amount)
-        assertEquals("7271", ccPurchase.expected.cardLast4)
+        assertEquals("163.47", ccPurchase.expected.amount)
+        assertEquals("7384", ccPurchase.expected.cardLast4)
         assertEquals("POS", ccPurchase.expected.purchaseChannel)
-        assertEquals("18346.84", ccPurchase.expected.availableBalance)
-        assertEquals("802.62", ccPurchase.expected.outstandingBalance)
+        assertEquals("17594.21", ccPurchase.expected.availableBalance)
+        assertEquals("764.38", ccPurchase.expected.outstandingBalance)
 
         val onlineAr = fixtures.first { it.id == "purchase_online_ar_001" }
-        assertEquals("51.99", onlineAr.expected.amount)
-        assertEquals("7271", onlineAr.expected.cardLast4)
-        assertEquals("17230.03", onlineAr.expected.availableBalance)
+        assertEquals("46.85", onlineAr.expected.amount)
+        assertEquals("7384", onlineAr.expected.cardLast4)
+        assertEquals("16482.57", onlineAr.expected.availableBalance)
 
         val outgoing = fixtures.first { it.id == "transfer_out_inter_ar_001" }
-        assertEquals("3002", outgoing.expected.sourceAccountLast4)
-        assertEquals("0593", outgoing.expected.destinationAccountLast4)
+        assertEquals("3402", outgoing.expected.sourceAccountLast4)
+        assertEquals("0684", outgoing.expected.destinationAccountLast4)
         assertEquals("TEST_REFERENCE_1", outgoing.expected.transactionReference)
         assertTrue(outgoing.expected.sourceAccountLast4 != outgoing.expected.destinationAccountLast4)
 
@@ -141,7 +141,7 @@ class AlJaziraFixtureCorpusTest {
 
         val debitPos = fixtures.first { it.id == "purchase_pos_ar_debit_001" }
         assertEquals("DEBIT", debitPos.expected.cardSmsChannel)
-        assertEquals("3001", debitPos.expected.debitSourceAccountLast4)
+        assertEquals("3401", debitPos.expected.debitSourceAccountLast4)
 
         val statement = fixtures.first { it.id == "statement_ar_001" }
         assertEquals("STATEMENT", statement.expected.cardSmsChannel)

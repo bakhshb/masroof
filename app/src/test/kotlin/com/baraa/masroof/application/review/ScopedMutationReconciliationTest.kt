@@ -17,6 +17,7 @@ import com.baraa.masroof.data.repository.RoomLoanRegistryRepository
 import com.baraa.masroof.data.repository.RoomParsedEventRepository
 import com.baraa.masroof.data.repository.RoomRawSmsRepository
 import com.baraa.masroof.data.repository.RoomReviewRepository
+import com.baraa.masroof.data.repository.appendDecision
 import com.baraa.masroof.data.room.MasroofDatabase
 import com.baraa.masroof.domain.ids.ReviewIdFactory
 import com.baraa.masroof.domain.model.AccountReference
@@ -32,6 +33,8 @@ import com.baraa.masroof.domain.model.RawSms
 import com.baraa.masroof.domain.model.ReviewKind
 import com.baraa.masroof.domain.model.ReviewResolutionKind
 import com.baraa.masroof.domain.model.ReviewStatus
+import com.baraa.masroof.domain.model.UserDecision
+import com.baraa.masroof.domain.model.UserDecisionKind
 import com.baraa.masroof.domain.ownership.OwnershipConfirmationService
 import com.baraa.masroof.domain.repository.FinancialTransactionRepository
 import com.baraa.masroof.parsing.model.ParsedEventDetails
@@ -122,8 +125,8 @@ class ScopedMutationReconciliationTest {
 
     @Test
     fun correction_onePurchase_doesNotScanUnrelatedHistory() = runBlocking {
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
-        confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7271"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+        confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7384"))
         persistPurchase(smsId = "sms-buy", eventId = "pe-buy", amount = null)
         persistTransfer(smsId = "sms-old", eventId = "pe-old")
         reviewRepo.upsertRequired(
@@ -137,7 +140,7 @@ class ScopedMutationReconciliationTest {
 
         val result = workflow.applyCorrection(
             reviewId = ReviewIdFactory.fromRawSmsId("sms-buy"),
-            correctedAmount = money("51.99"),
+            correctedAmount = money("46.85"),
         )
 
         assertTrue(result is ReviewWorkflowResult.Success)
@@ -145,7 +148,7 @@ class ScopedMutationReconciliationTest {
         assertEquals(ReviewStatus.RESOLVED, success.review.status)
         assertEquals(ReviewResolutionKind.USER_CORRECTION, success.review.resolutionKind)
         assertEquals(FinancialTransactionType.EXPENSE, success.transaction!!.type)
-        assertEquals(money("51.99"), success.transaction.amount)
+        assertEquals(money("46.85"), success.transaction.amount)
         assertNull(transactions.findByRawSmsId("sms-old"))
         assertNoGlobalScan()
         assertTrue(parsed.loadedRawSmsIdSets.flatten().contains("sms-buy"))
@@ -154,8 +157,8 @@ class ScopedMutationReconciliationTest {
 
     @Test
     fun restore_onePurchase_doesNotScanUnrelatedHistory() = runBlocking {
-        confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7271"))
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+        confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7384"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
         persistPurchase(smsId = "sms-buy", eventId = "pe-buy", amount = "40.00")
         persistTransfer(smsId = "sms-old", eventId = "pe-old")
         val review = reviewRepo.upsertRequired(
@@ -186,33 +189,29 @@ class ScopedMutationReconciliationTest {
 
     @Test
     fun cardOwnership_reconcilesThatCardAndLeavesOtherHistory() = runBlocking {
-        persistPurchase(smsId = "sms-owned", eventId = "pe-owned", amount = "12.00", last4 = "7271")
+        persistPurchase(smsId = "sms-owned", eventId = "pe-owned", amount = "12.00", last4 = "7384")
         persistPurchase(smsId = "sms-other", eventId = "pe-other", amount = "9.00", last4 = "1111")
-        confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7271"))
+        confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7384"))
         parsed.reset()
         transactions.reset()
 
-        workflow.reconcileOwnershipChange(
-            ReviewWorkflowService.OwnershipChange.Card(CardReference(Bank.BANK_ALJAZIRA, "7271")),
-        )
+        workflow.reconcileOwnershipChange { ReviewWorkflowService.OwnershipChange.Card(CardReference(Bank.BANK_ALJAZIRA, "7384")) }
 
         val posted = transactions.findByRawSmsId("sms-owned")!!
         assertEquals(FinancialTransactionType.EXPENSE, posted.type)
         assertEquals(money("12.00"), posted.amount)
         assertNull(transactions.findByRawSmsId("sms-other"))
-        assertEquals(listOf("sms-owned"), parsedDelegate.listRawSmsIdsReferencingCard(CardReference(Bank.BANK_ALJAZIRA, "7271")))
+        assertEquals(listOf("sms-owned"), parsedDelegate.listRawSmsIdsReferencingCard(CardReference(Bank.BANK_ALJAZIRA, "7384")))
         assertNoGlobalScan()
         assertEquals(listOf(setOf("sms-owned")), parsed.loadedRawSmsIdSets.map { it.toSet() }.distinct())
     }
 
     @Test
     fun cardOwnership_matchesFullReconcileForTheAffectedCard() = runBlocking {
-        persistPurchase(smsId = "sms-owned", eventId = "pe-owned", amount = "12.00", last4 = "7271")
-        confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7271"))
+        persistPurchase(smsId = "sms-owned", eventId = "pe-owned", amount = "12.00", last4 = "7384")
+        confirmation.confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7384"))
 
-        workflow.reconcileOwnershipChange(
-            ReviewWorkflowService.OwnershipChange.Card(CardReference(Bank.BANK_ALJAZIRA, "7271")),
-        )
+        workflow.reconcileOwnershipChange { ReviewWorkflowService.OwnershipChange.Card(CardReference(Bank.BANK_ALJAZIRA, "7384")) }
         val scoped = transactions.findByRawSmsId("sms-owned")!!
 
         val fullDb = openDatabase()
@@ -228,12 +227,12 @@ class ScopedMutationReconciliationTest {
             val fullAccounts = RoomAccountRegistryRepository.from(fullDb)
             val fullLoans = RoomLoanRegistryRepository.from(fullDb)
             OwnershipConfirmationService(fullAccounts, fullCards, fullLoans)
-                .confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7271"))
+                .confirmCardOwned(CardReference(Bank.BANK_ALJAZIRA, "7384"))
             persistPurchase(
                 smsId = "sms-owned",
                 eventId = "pe-owned",
                 amount = "12.00",
-                last4 = "7271",
+                last4 = "7384",
                 raw = fullRaw,
                 parsedEvents = fullParsed,
             )
@@ -255,16 +254,14 @@ class ScopedMutationReconciliationTest {
 
     @Test
     fun accountOwnership_reconcilesReferencingTransferOnly() = runBlocking {
-        persistTransfer(smsId = "sms-out", eventId = "pe-out", source = "3001", destination = "6810")
-        persistTransfer(smsId = "sms-other", eventId = "pe-other", source = "3003", destination = "6810")
-        persistPurchase(smsId = "sms-buy", eventId = "pe-buy", amount = "15.00", last4 = "7271")
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+        persistTransfer(smsId = "sms-out", eventId = "pe-out", source = "3401", destination = "6724")
+        persistTransfer(smsId = "sms-other", eventId = "pe-other", source = "3403", destination = "6724")
+        persistPurchase(smsId = "sms-buy", eventId = "pe-buy", amount = "15.00", last4 = "7384")
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
         parsed.reset()
         transactions.reset()
 
-        workflow.reconcileOwnershipChange(
-            ReviewWorkflowService.OwnershipChange.Account(AccountReference(Bank.BANK_ALJAZIRA, "3001")),
-        )
+        workflow.reconcileOwnershipChange { ReviewWorkflowService.OwnershipChange.Account(AccountReference(Bank.BANK_ALJAZIRA, "3401")) }
 
         val posted = transactions.findByRawSmsId("sms-out")!!
         assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, posted.type)
@@ -272,14 +269,74 @@ class ScopedMutationReconciliationTest {
         assertNull(transactions.findByRawSmsId("sms-buy"))
         assertEquals(
             listOf("sms-out"),
-            parsedDelegate.listRawSmsIdsReferencingAccount(AccountReference(Bank.BANK_ALJAZIRA, "3001")),
+            parsedDelegate.listRawSmsIdsReferencingAccount(AccountReference(Bank.BANK_ALJAZIRA, "3401")),
         )
         assertNoGlobalScan()
     }
 
     @Test
+    fun counterpartyConfirmedOwned_storedExternalTransfersBecomeSelfTransfers_exceptADecidedOne() = runBlocking {
+        val unreadBank = AccountReference(Bank("BANK_X"), "1234")
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+        persistCounterpartyTransfers(unreadBank)
+        workflow.refreshReviewQueue()
+        assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, typeOf("sms-out"))
+        assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_IN, typeOf("sms-in"))
+        val decided = transactions.findByRawSmsId("sms-decided")!!
+        db.appendDecision(UserDecision.posting(UserDecisionKind.RECLASSIFY, "sms-decided", decided, clock.now()))
+
+        confirmation.confirmAccountOwned(unreadBank)
+        workflow.reconcileOwnershipChange { ReviewWorkflowService.OwnershipChange.Account(unreadBank) }
+
+        val own = listOf("sms-out" to FinancialTransactionType.SELF_TRANSFER, "sms-in" to FinancialTransactionType.SELF_TRANSFER,
+            "sms-decided" to FinancialTransactionType.EXTERNAL_TRANSFER_OUT)
+        assertEquals(own, own.map { (id, _) -> id to typeOf(id) })
+        workflow.refreshReviewQueue()
+        assertEquals("a full pass keeps the same result", own, own.map { (id, _) -> id to typeOf(id) })
+
+        confirmation.markAccountExternal(unreadBank)
+        workflow.reconcileOwnershipChange { ReviewWorkflowService.OwnershipChange.Account(unreadBank) }
+        assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, typeOf("sms-out"))
+        assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_IN, typeOf("sms-in"))
+    }
+
+    @Test
+    fun transferToAnAlreadyOwnedUnreadAccount_postsAsSelfTransfer_andIsExternalAgainOnceNotHis() = runBlocking {
+        val unreadBank = AccountReference(Bank("BANK_X"), "1234")
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
+        confirmation.confirmAccountOwned(unreadBank)
+        persistCounterpartyTransfers(unreadBank)
+        workflow.refreshReviewQueue()
+        assertEquals(FinancialTransactionType.SELF_TRANSFER, typeOf("sms-out"))
+        assertEquals(FinancialTransactionType.SELF_TRANSFER, typeOf("sms-in"))
+
+        confirmation.markAccountExternal(unreadBank)
+        workflow.reconcileOwnershipChange { ReviewWorkflowService.OwnershipChange.Account(unreadBank) }
+        assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, typeOf("sms-out"))
+        assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_IN, typeOf("sms-in"))
+    }
+
+    private suspend fun typeOf(smsId: String) = transactions.findByRawSmsId(smsId)?.type
+
+    /** One transfer out, one in and one out for a decision, days apart, between account 3401 and [other]. */
+    private suspend fun persistCounterpartyTransfers(other: AccountReference) {
+        val own = AccountReference(Bank.BANK_ALJAZIRA, "3401")
+        suspend fun transfer(name: String, family: MessageFamily, day: Int, from: AccountReference, to: AccountReference) = persist(
+            smsId = "sms-$name",
+            at = Instant.parse("2026-08-0${day}T04:36:00Z"),
+            event = event(
+                id = "pe-$name", rawSmsId = "sms-$name", family = family, amount = money("$day.00"),
+                source = from, destination = to, network = BankNetworkType.INTER_BANK,
+            ),
+        )
+        transfer("out", MessageFamily.TRANSFER_OUT, 2, own, other)
+        transfer("in", MessageFamily.TRANSFER_IN, 4, other, own)
+        transfer("decided", MessageFamily.TRANSFER_OUT, 6, own, other)
+    }
+
+    @Test
     fun referencingQueries_matchOnlyTheChangedInstrument() = runBlocking {
-        persistTransfer(smsId = "sms-src", eventId = "pe-src", source = "3001", destination = "6810")
+        persistTransfer(smsId = "sms-src", eventId = "pe-src", source = "3401", destination = "6724")
         persist(
             smsId = "sms-dest",
             at = Instant.parse("2026-08-06T04:36:00Z"),
@@ -289,13 +346,13 @@ class ScopedMutationReconciliationTest {
                 family = MessageFamily.TRANSFER_IN,
                 amount = money("80.00"),
                 source = AccountReference(Bank.BANK_ALJAZIRA, "4100"),
-                destination = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+                destination = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
                 network = BankNetworkType.INTRA_BANK,
                 merchant = "Shop",
             ),
         )
-        persistTransfer(smsId = "sms-else", eventId = "pe-else", source = "3003", destination = "6810")
-        persistPurchase(smsId = "sms-card", eventId = "pe-card", amount = "8.00", last4 = "7271")
+        persistTransfer(smsId = "sms-else", eventId = "pe-else", source = "3403", destination = "6724")
+        persistPurchase(smsId = "sms-card", eventId = "pe-card", amount = "8.00", last4 = "7384")
         persist(
             smsId = "sms-loan",
             at = Instant.parse("2026-08-06T04:36:00Z"),
@@ -305,7 +362,7 @@ class ScopedMutationReconciliationTest {
                 rawSmsId = "sms-loan",
                 family = MessageFamily.FINANCING_INSTALLMENT,
                 amount = money("500.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
                 merchant = "Shop",
             ),
         )
@@ -318,22 +375,22 @@ class ScopedMutationReconciliationTest {
                 rawSmsId = "sms-auto",
                 family = MessageFamily.FINANCING_INSTALLMENT,
                 amount = money("700.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3003"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3403"),
                 merchant = "Shop",
             ),
         )
 
         assertEquals(
             listOf("sms-dest", "sms-loan", "sms-src"),
-            parsedDelegate.listRawSmsIdsReferencingAccount(AccountReference(Bank.BANK_ALJAZIRA, "3001")).sorted(),
+            parsedDelegate.listRawSmsIdsReferencingAccount(AccountReference(Bank.BANK_ALJAZIRA, "3401")).sorted(),
         )
         assertEquals(
             emptyList<String>(),
-            parsedDelegate.listRawSmsIdsReferencingAccount(AccountReference(Bank("D360"), "3001")),
+            parsedDelegate.listRawSmsIdsReferencingAccount(AccountReference(Bank("D360"), "3401")),
         )
         assertEquals(
             listOf("sms-card"),
-            parsedDelegate.listRawSmsIdsReferencingCard(CardReference(Bank.BANK_ALJAZIRA, "7271")),
+            parsedDelegate.listRawSmsIdsReferencingCard(CardReference(Bank.BANK_ALJAZIRA, "7384")),
         )
         assertEquals(
             listOf("sms-loan"),
@@ -356,19 +413,17 @@ class ScopedMutationReconciliationTest {
                 rawSmsId = "sms-loan",
                 family = MessageFamily.FINANCING_INSTALLMENT,
                 amount = money("500.00"),
-                source = AccountReference(Bank.BANK_ALJAZIRA, "3001"),
+                source = AccountReference(Bank.BANK_ALJAZIRA, "3401"),
                 merchant = "Shop",
             ),
         )
-        persistPurchase(smsId = "sms-buy", eventId = "pe-buy", amount = "15.00", last4 = "7271")
+        persistPurchase(smsId = "sms-buy", eventId = "pe-buy", amount = "15.00", last4 = "7384")
         confirmation.confirmLoanOwned(LoanReference(Bank.BANK_ALJAZIRA, LoanType.PERSONAL))
-        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
+        confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3401"))
         parsed.reset()
         transactions.reset()
 
-        workflow.reconcileOwnershipChange(
-            ReviewWorkflowService.OwnershipChange.Loan(LoanReference(Bank.BANK_ALJAZIRA, LoanType.PERSONAL)),
-        )
+        workflow.reconcileOwnershipChange { ReviewWorkflowService.OwnershipChange.Loan(LoanReference(Bank.BANK_ALJAZIRA, LoanType.PERSONAL)) }
 
         assertNull(transactions.findByRawSmsId("sms-buy"))
         assertNoGlobalScan()
@@ -412,7 +467,7 @@ class ScopedMutationReconciliationTest {
         smsId: String,
         eventId: String,
         amount: String?,
-        last4: String = "7271",
+        last4: String = "7384",
         raw: RoomRawSmsRepository = rawRepo,
         parsedEvents: ParsedEventRepository = parsedDelegate,
     ) {
@@ -435,8 +490,8 @@ class ScopedMutationReconciliationTest {
     private suspend fun persistTransfer(
         smsId: String,
         eventId: String,
-        source: String = "3001",
-        destination: String = "6810",
+        source: String = "3401",
+        destination: String = "6724",
     ) {
         persist(
             smsId = smsId,
