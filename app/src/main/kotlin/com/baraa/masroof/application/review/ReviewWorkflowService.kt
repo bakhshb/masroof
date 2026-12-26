@@ -34,6 +34,7 @@ import com.baraa.masroof.domain.model.ReviewResolutionKind
 import com.baraa.masroof.domain.model.ReviewStatus
 import com.baraa.masroof.domain.model.UserDecision
 import com.baraa.masroof.domain.model.UserDecisionKind
+import com.baraa.masroof.domain.model.ParsedEvent
 import com.baraa.masroof.domain.ownership.OwnershipConfirmationService
 import com.baraa.masroof.domain.ownership.OwnershipResolver
 import com.baraa.masroof.domain.repository.FinancialTransactionRepository
@@ -241,49 +242,52 @@ class ReviewWorkflowService(
         if (event.messageFamily != confirmedDirection.family) {
             return ReviewWorkflowResult.Rejected("transfer_evidence_changed")
         }
-        if ((event.amount?.amount?.signum() ?: 0) <= 0) return ReviewWorkflowResult.Rejected("missing_amount")
         val raw = rawSmsRepository.getById(review.rawSmsId)
             ?: return ReviewWorkflowResult.Rejected("raw_sms_missing")
+        val (type, sourceId, destId) = externalTransferSides(event) { return ReviewWorkflowResult.Rejected(it) }
 
-        val (type, sourceId, destId) = when (event.messageFamily) {
+        return saveSingle(review, record, raw.receivedAt, type, sourceId, destId,
+            ReviewResolutionKind.USER_EXTERNAL_TRANSFER, "Resolved external transfer")
+    }
+
+    /** True when [resolveTransferAsExternal] would record this transfer, so the action is offered only then. */
+    suspend fun canResolveTransferAsExternal(rawSmsId: String): Boolean {
+        val event = effectiveParsedEventProvider.findEffectiveByRawSmsId(rawSmsId)?.event ?: return false
+        externalTransferSides(event) { return false }
+        return true
+    }
+
+    /** The recorded type with its source and destination; a transfer that names no owned side of the user is [refused]. */
+    private suspend inline fun externalTransferSides(
+        event: ParsedEvent,
+        refused: (String) -> Nothing,
+    ): Triple<FinancialTransactionType, String?, String?> {
+        if ((event.amount?.amount?.signum() ?: 0) <= 0) refused("missing_amount")
+        val sides = when (event.messageFamily) {
             MessageFamily.TRANSFER_OUT -> {
-                val sourceRef = event.sourceAccountRef
-                    ?: return ReviewWorkflowResult.Rejected("missing_source")
-                if (ownershipResolver.resolveAccount(sourceRef) != OwnershipStatus.OWNED) {
-                    return ReviewWorkflowResult.Rejected("source_not_owned")
-                }
-                val sourceContainerId = FinancialContainerIdFactory.accountId(sourceRef)
-                    ?: return ReviewWorkflowResult.Rejected("source_not_durable")
+                val sourceRef = event.sourceAccountRef ?: refused("missing_source")
+                if (ownershipResolver.resolveAccount(sourceRef) != OwnershipStatus.OWNED) refused("source_not_owned")
                 Triple(
                     transferTypeFor(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, event.destinationAccountRef),
-                    sourceContainerId,
+                    FinancialContainerIdFactory.accountId(sourceRef) ?: refused("source_not_durable"),
                     event.destinationAccountRef?.let(FinancialContainerIdFactory::accountId),
                 )
             }
 
             MessageFamily.TRANSFER_IN -> {
-                val destRef = event.destinationAccountRef
-                    ?: return ReviewWorkflowResult.Rejected("missing_destination")
-                if (ownershipResolver.resolveAccount(destRef) != OwnershipStatus.OWNED) {
-                    return ReviewWorkflowResult.Rejected("destination_not_owned")
-                }
-                val destContainerId = FinancialContainerIdFactory.accountId(destRef)
-                    ?: return ReviewWorkflowResult.Rejected("destination_not_durable")
+                val destRef = event.destinationAccountRef ?: refused("missing_destination")
+                if (ownershipResolver.resolveAccount(destRef) != OwnershipStatus.OWNED) refused("destination_not_owned")
                 Triple(
                     transferTypeFor(FinancialTransactionType.EXTERNAL_TRANSFER_IN, event.sourceAccountRef),
                     event.sourceAccountRef?.let(FinancialContainerIdFactory::accountId),
-                    destContainerId,
+                    FinancialContainerIdFactory.accountId(destRef) ?: refused("destination_not_durable"),
                 )
             }
 
-            else -> return ReviewWorkflowResult.Rejected("not_a_transfer")
+            else -> refused("not_a_transfer")
         }
-        if (type == FinancialTransactionType.SELF_TRANSFER && sourceId == destId) {
-            return ReviewWorkflowResult.Rejected("same_transfer_account")
-        }
-
-        return saveSingle(review, record, raw.receivedAt, type, sourceId, destId,
-            ReviewResolutionKind.USER_EXTERNAL_TRANSFER, "Resolved external transfer")
+        if (sides.first == FinancialTransactionType.SELF_TRANSFER && sides.second == sides.third) refused("same_transfer_account")
+        return sides
     }
 
     /** True when resolving this transfer review records a movement between two owned accounts. */

@@ -29,6 +29,6 @@
     <string name="pattern_pending_refresh">Refresh preview</string>
     <string name="pattern_pending_limited">The first 1,000 review messages are checked; up to 50 bank results are shown. This is not full message coverage.</string>
     <string name="pattern_pending_row">Message %1$d — %2$s</string>
-    <string-array name="pattern_pending_statuses"><item>One match</item><item>No match</item><item>Pattern conflict</item><item>Bank conflict</item><item>Needs teaching</item></string-array>
+    <string-array name="pattern_pending_statuses"><item>One match</item><item>No match</item><item>Pattern conflict</item><item>Bank conflict</item><item>Needs teaching</item><item>Needs your account link</item></string-array>
     <string name="pattern_pending_open">Open review message</string>
 </resources>

@@ -21,10 +21,15 @@ import com.baraa.masroof.domain.model.ReviewItem
 import com.baraa.masroof.domain.model.ReviewStatus
 import com.baraa.masroof.engine.bank.MessageInput
 import com.baraa.masroof.engine.bank.ParseStatus as EngineParseStatus
+import com.baraa.masroof.engine.bank.MoneyDirection
+import com.baraa.masroof.engine.bank.patterns.MessagePatternConfiguration
+import com.baraa.masroof.engine.bank.patterns.PatternAccountBinding
+import com.baraa.masroof.engine.bank.patterns.PatternAccountRole
 import com.baraa.masroof.engine.bank.patterns.PatternFactInterpreter
 import com.baraa.masroof.finance.value.BankId
 
-enum class PendingPatternStatus { MATCHED, NO_MATCH, PATTERN_CONFLICT, BANK_CONFLICT, INCOMPLETE }
+/** [LINK_NEEDED]: a built-in pattern reads everything except the account or card its approval links. Never processed as it is. */
+enum class PendingPatternStatus { MATCHED, NO_MATCH, PATTERN_CONFLICT, BANK_CONFLICT, INCOMPLETE, LINK_NEEDED }
 data class PendingPatternRow(val reviewId: String, val status: PendingPatternStatus, val matches: List<PatternMatch>)
 data class PendingPatternReport(val generation: Long, val bankId: String, val rows: List<PendingPatternRow>, val limited: Boolean,
     val requiredReviewCount: Int = rows.size) {
@@ -65,6 +70,21 @@ class PendingPatternsWorkflow(
             reviewRows.mapNotNull { (row, review) -> raw[review.rawSmsId]?.let {
                 PatternApprovalExample(row.reviewId, it.body, row.matches.single().fields)
             } }
+        }
+    }
+
+    /** The pattern whose approval is all this waiting review needs to be read; null when approving would not help. */
+    suspend fun awaitingApproval(bankId: String, reviewId: String): String? = withContext(Dispatchers.IO) {
+        accessGate.withAccess {
+            val configuration = store.load()
+            val bank = configuration.banks.singleOrNull { it.bankId == bankId } ?: return@withAccess null
+            val row = preview(bankId, configuration.generation, reviewId).rows.singleOrNull() ?: return@withAccess null
+            val patternId = row.matches.singleOrNull()?.patternId
+            when (row.status) {
+                PendingPatternStatus.LINK_NEEDED -> patternId
+                PendingPatternStatus.MATCHED -> patternId?.takeIf { id -> bank.currentPatterns.single { it.id == id }.factContract == null }
+                else -> null
+            }
         }
     }
 
@@ -133,6 +153,8 @@ class PendingPatternsWorkflow(
             })
             require(configuration.banks.any { it.bankId == bankId }) { "Unknown bank" }
             val interpreter = PatternFactInterpreter(configuration)
+            // Only asks which readings a link would complete; its accounts are placeholders and are never shown or stored.
+            val linkedInterpreter by lazy { PatternFactInterpreter(configuration.withPlaceholderLinks(bankId)) }
             val required = if (reviewId == null) reviews.listRequired()
                 else listOfNotNull(reviews.getById(reviewId)?.takeIf { it.status == ReviewStatus.REQUIRED })
             val rows = mutableListOf<PendingPatternRow>()
@@ -171,8 +193,8 @@ class PendingPatternsWorkflow(
                         continue
                     }
                     // One engine pass gives the matched patterns and the decision processing would make.
-                    val routed = interpreter.previewRouted(MessageInput(message.id, message.sender, message.body, message.receivedAt,
-                        durableSmsReceipt = true), BankId(bankId))
+                    val input = MessageInput(message.id, message.sender, message.body, message.receivedAt, durableSmsReceipt = true)
+                    val routed = interpreter.previewRouted(input, BankId(bankId))
                     val matches = routed.matches.map { (pattern, preview) ->
                         PatternMatch(pattern.id, pattern.revision, pattern.label, preview.fields.displayFields())
                     }
@@ -187,13 +209,29 @@ class PendingPatternsWorkflow(
                         matches.isEmpty() -> PendingPatternStatus.NO_MATCH
                         chosen.size == 1 && (interpretation == null || interpretation.status == EngineParseStatus.SUCCESS) ->
                             PendingPatternStatus.MATCHED
+                        chosen.size == 1 && linkedInterpreter.interpretRouted(input, BankId(bankId)).let {
+                            it.status == EngineParseStatus.SUCCESS && it.patternProvenance?.patternId == chosen.single().patternId
+                        } -> PendingPatternStatus.LINK_NEEDED
                         chosen.size == 1 || matches.size == 1 -> PendingPatternStatus.INCOMPLETE
                         else -> PendingPatternStatus.PATTERN_CONFLICT
                     }
-                    rows += PendingPatternRow(review.id, status, if (status == PendingPatternStatus.MATCHED) chosen else matches)
+                    rows += PendingPatternRow(review.id, status, if (status == PendingPatternStatus.MATCHED ||
+                        status == PendingPatternStatus.LINK_NEEDED) chosen else matches)
                 }
             }
             PendingPatternReport(generation, bankId, rows, limited, requiredReviewCount)
         }
     }
 }
+
+/** Every unlinked built-in rule of [bankId] with the links approval could give it; the engine decides which one a message takes. */
+private fun MessagePatternConfiguration.withPlaceholderLinks(bankId: String) = copy(banks = banks.map { bank ->
+    if (bank.bankId != bankId) bank else bank.copy(patterns = bank.currentPatterns.map { pattern ->
+        val contract = pattern.factContract
+        if (pattern.roleProfile == null || contract == null || contract.accountBindings.isNotEmpty()) pattern else {
+            val account = if (contract.direction == MoneyDirection.INCOMING) PatternAccountRole.DESTINATION else PatternAccountRole.SOURCE
+            pattern.copy(factContract = contract.copy(version = 2, accountBindings = listOf(account, PatternAccountRole.CARD)
+                .map { PatternAccountBinding(it, BankId(bankId), "0000") }))
+        }
+    })
+})

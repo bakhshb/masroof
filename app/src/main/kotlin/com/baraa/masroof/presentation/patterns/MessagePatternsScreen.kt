@@ -28,19 +28,20 @@ import kotlinx.coroutines.launch
 /** Bank-scoped catalog; teaching, approval and application remain separate explicit actions. */
 @Composable
 fun MessagePatternsScreen(workflow: MessagePatternsWorkflow, initialBankId: String? = null,
-    source: PatternTeachingSource? = null, onOpenReview: ((String) -> Unit)? = null, onBack: () -> Unit,
+    source: PatternTeachingSource? = null, approvalPatternId: String? = null, onOpenReview: ((String) -> Unit)? = null, onBack: () -> Unit,
     onImportBank: ((String) -> Unit)? = null, onOpenAccounts: (() -> Unit)? = null) {
     val bankScope = source?.bankId ?: initialBankId
     var snapshot by remember { mutableStateOf<PatternCatalog?>(null) }
     var selectedBank by rememberSaveable { mutableStateOf(bankScope) }
-    var selectedPattern by rememberSaveable { mutableStateOf<String?>(null) }
+    // Opened from a review for one pattern's approval: Back returns to that review.
+    var selectedPattern by rememberSaveable { mutableStateOf(approvalPatternId) }
     var teaching by rememberSaveable { mutableStateOf(source != null) }
     var addingBank by rememberSaveable { mutableStateOf(false) }
     var name by rememberSaveable { mutableStateOf("") }
     var sender by rememberSaveable { mutableStateOf(source?.sender.orEmpty()) }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
-    var approving by rememberSaveable { mutableStateOf(false) }
+    var approving by rememberSaveable { mutableStateOf(approvalPatternId != null) }
     var savedTeaching by rememberSaveable { mutableStateOf(false) }
     // Text the user typed; a Review message is never copied here because it is read again from the source.
     var savedBody by rememberSaveable { mutableStateOf("") }
@@ -74,8 +75,8 @@ fun MessagePatternsScreen(workflow: MessagePatternsWorkflow, initialBankId: Stri
         when {
             history -> history = false
             // Leaving the teach-then-approve flow drops the built-in it would replace, so a later approval cannot switch it off.
-            approving -> { approving = false; replacingPattern = null }
-            selectedPattern != null && source != null -> onBack()
+            approving -> { approving = false; replacingPattern = null; if (approvalPatternId != null) onBack() }
+            selectedPattern != null && (source != null || approvalPatternId != null) -> onBack()
             selectedPattern != null -> { selectedPattern = null; savedTeaching = false; savedApproval = false; applied = null; replacingPattern = null }
             teaching && source != null -> onBack()
             teaching -> { teaching = false; replacingPattern = null }
@@ -136,7 +137,7 @@ fun MessagePatternsScreen(workflow: MessagePatternsWorkflow, initialBankId: Stri
                 snapshot = saved; approving = false; savedTeaching = false; savedApproval = true; applied = null
                 // Never switch the built-in off: it still recognizes its other wordings, which would then all go to review.
                 replacingPattern = null
-            }, onBack = { approving = false; replacingPattern = null })
+            }, onBack = { approving = false; replacingPattern = null; if (approvalPatternId != null) onBack() })
         return
     }
     if (bank != null && pattern != null && history) {
@@ -177,7 +178,7 @@ fun MessagePatternsScreen(workflow: MessagePatternsWorkflow, initialBankId: Stri
         title = pattern?.let { patternOperationName(it.label) } ?: bank?.let { it.displayName ?: it.bankId } ?: stringResource(R.string.teaching_title),
         onBack = ::back,
         backContentDescription = stringResource(when {
-            pattern != null && source != null -> R.string.teaching_return_review
+            pattern != null && (source != null || approvalPatternId != null) -> R.string.teaching_return_review
             pattern != null -> R.string.teaching_saved_patterns
             else -> R.string.settings_back
         }),

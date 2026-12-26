@@ -29,6 +29,8 @@
     <string name="teaching_review_title">Help me understand this message</string>
     <string name="teaching_review_pending">Unknown format; not posted as a transaction.</string>
     <string name="teaching_review_action">Teach Masroof this message</string>
+    <string name="review_action_link">Link your account or card</string>
+    <string name="review_link_hint">Masroof understands this message and only needs you to choose your account or card at this bank. Link it once and every similar message is read.</string>
     <string name="teaching_correct_type">Correct transaction type</string>
     <string name="teaching_correct_type_help">Choose the transaction type for this message and save. Masroof uses the available facts; this action does not create a new message pattern or guess missing amounts or accounts.</string>
     <string name="review_report_action">Share this message to get it supported</string>

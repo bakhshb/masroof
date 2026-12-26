@@ -139,6 +139,11 @@ gate, a merchant alone does not, and the notice says whether the message posted 
 The sheet is not offered for ignored, informational or never parsed messages, nor for posted
 transactions.
 
+A transfer is offered as external only when `ReviewWorkflowService.resolveTransferAsExternal` would record it:
+the detail and the write share one check of the owned side, and the write checks again. A message that one of the
+bank's patterns would read once the user approves it with an account or card offers that approval page instead
+(`PendingPatternsWorkflow.awaitingApproval`); Back returns to the message and reloads it.
+
 A match is never posting authority. The mapper/finalizer validates facts;
 application guards check the current fingerprint, revision, ownership and human
 decisions inside the financial transaction before existing financial policies run.

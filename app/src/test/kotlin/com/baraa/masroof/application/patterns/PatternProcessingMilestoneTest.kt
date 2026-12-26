@@ -319,13 +319,13 @@ class PatternProcessingMilestoneTest {
         }
     }
 
-    @Test fun bundledRoleThatCannotCompleteAMessageAsksForTeachingInsteadOfOfferingProcessing() = runBlocking {
+    @Test fun bundledRoleThatOnlyLacksItsLinkIsNotOfferedForProcessing() = runBlocking {
         fixture { c ->
             val w = c.patterns.messagePatternsWorkflow
             c.sms.processRawSmsUseCase.ingest(sms("barq-in", "حوالة واردة داخلية\n100.00 SAR\nحساب المرسل: **1482\n2026-10-02 22:01",
                 sender = "barq app"))
             val report = w.previewPending("BANK_BARQ", w.catalog().generation)
-            assertEquals(PendingPatternStatus.INCOMPLETE, report.rows.single().status)
+            assertEquals(PendingPatternStatus.LINK_NEEDED, report.rows.single().status)
             assertEquals(0, report.matchingCount("barq.transfer-in"))
         }
     }

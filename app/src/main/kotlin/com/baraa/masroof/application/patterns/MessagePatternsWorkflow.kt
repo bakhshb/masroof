@@ -74,6 +74,10 @@ class MessagePatternsWorkflow(
     suspend fun previewPending(bankId: String, generation: Long, forceEnabledPatternId: String? = null) =
         requireNotNull(pendingPreview) { "Pending preview is unavailable" }.preview(bankId, generation, forceEnabledPatternId = forceEnabledPatternId)
 
+    /** The pattern whose approval is all this waiting review needs, so Review can open that approval. */
+    suspend fun patternAwaitingApproval(bankId: String, reviewId: String): String? =
+        if (canApprove) pendingPreview?.awaitingApproval(bankId, reviewId) else null
+
     suspend fun catalog(): PatternCatalog = load().toCatalog()
 
     suspend fun load() = withContext(ioDispatcher) {

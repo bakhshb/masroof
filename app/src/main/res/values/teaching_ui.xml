@@ -29,6 +29,8 @@
     <string name="teaching_review_title">ساعدني أفهم الرسالة</string>
     <string name="teaching_review_pending">صيغة غير معروفة؛ لم تسجل كعملية.</string>
     <string name="teaching_review_action">علم مصروف هذه الرسالة</string>
+    <string name="review_action_link">اربط حسابك أو بطاقتك</string>
+    <string name="review_link_hint">مصروف يفهم هذه الرسالة، وينقصه فقط أن تختار حسابك أو بطاقتك في هذا البنك. اربطه مرة واحدة لتقرأ كل الرسائل المشابهة.</string>
     <string name="teaching_correct_type">تصحيح نوع الحركة</string>
     <string name="teaching_correct_type_help">اختر نوع الحركة لهذه الرسالة فقط، ثم احفظ. يستخدم مصروف التفاصيل المتاحة؛ لا ينشئ هذا الإجراء نمط رسائل جديدا ولا يكمل المبلغ أو الحساب الناقص بالتخمين.</string>
     <string name="review_report_action">مشاركة الرسالة لدعم صيغتها</string>
