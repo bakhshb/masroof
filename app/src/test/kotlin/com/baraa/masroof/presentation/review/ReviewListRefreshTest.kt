@@ -486,25 +486,25 @@ class ReviewListRefreshTest {
     }
 
     @Test
-    fun returnFromTeachingKeepsPendingDetailUntilProcessingActuallyResolvesIt() = runTest {
+    fun returnFromPatternApprovalKeepsPendingDetailUntilProcessingActuallyResolvesIt() = runTest {
         World().use { world ->
-            val id = world.requireReview("teaching-return", "unsupported_format")
+            val id = world.requireReview("approval-return", "unsupported_format")
             world.viewModel.openDetail(id)
             advanceUntilIdle()
             world.parsed.reset()
-            world.viewModel.refreshAfterPatternTeaching()
+            world.viewModel.refreshAfterPatternApproval()
             advanceUntilIdle()
             assertEquals(id, world.viewModel.uiState.value.selectedDetail?.id)
             assertNull(world.viewModel.uiState.value.message)
-            assertNull(world.transactions.findByRawSmsId("teaching-return"))
-            world.viewModel.refreshAfterPatternTeaching()
+            assertNull(world.transactions.findByRawSmsId("approval-return"))
+            world.viewModel.refreshAfterPatternApproval()
             world.viewModel.closeDetail()
             advanceUntilIdle()
             assertNull(world.viewModel.uiState.value.selectedDetail)
             world.viewModel.openDetail(id)
             advanceUntilIdle()
             world.reviewRepo.markResolved(id, ReviewResolutionKind.USER_FINANCIAL_TYPE, clock.now(), null)
-            world.viewModel.refreshAfterPatternTeaching()
+            world.viewModel.refreshAfterPatternApproval()
             advanceUntilIdle()
             assertNull(world.viewModel.uiState.value.selectedDetail)
             assertTrue(world.viewModel.uiState.value.items.isEmpty())

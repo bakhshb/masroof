@@ -37,7 +37,6 @@ class BundledPatternApprovalTest {
             val view = w.catalog().banks.single { it.bankId == BARQ }.currentPatterns.single { it.id == "barq.transfer-in" }
             assertEquals(PatternApprovalStatus.BUNDLED, view.status)
             assertEquals("1234", view.approval?.accountLast4)
-            assertFalse(view.canEdit)
             assertEquals(1, w.applyPending(BARQ, w.catalog().generation).posted)
             c.sms.processRawSmsUseCase.ingest(sms("live", incoming.replace("100.00", "40.00")))
             val legs = c.storage.parsedEventRepository.findByRawSmsId("live")!!.event

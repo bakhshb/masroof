@@ -16,7 +16,6 @@ class PatternCatalogTest {
         assertEquals(listOf("من حساب", "حساب المرسل", "from a/c", "البطاقة", "card number"), incoming.fieldLabels["source_account"])
         assertTrue(incoming.fields.isEmpty())
         assertTrue(incoming.canApprove)
-        assertFalse(incoming.canEdit)
         assertTrue(patterns.getValue("barq.fee").canApprove)
         assertTrue(patterns.getValue("barq.installment").canApprove)
         assertFalse(patterns.getValue("barq.notice").canApprove)
