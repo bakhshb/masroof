@@ -3,7 +3,6 @@ package com.baraa.masroof.application.patterns
 import com.baraa.masroof.testsupport.ingest
 import com.baraa.masroof.testsupport.uniqueStorageContext
 import com.baraa.masroof.testsupport.withAppContainer
-import android.content.Context
 import com.baraa.masroof.application.AppContainer
 import com.baraa.masroof.domain.model.*
 import com.baraa.masroof.engine.bank.patterns.PatternAccountRole

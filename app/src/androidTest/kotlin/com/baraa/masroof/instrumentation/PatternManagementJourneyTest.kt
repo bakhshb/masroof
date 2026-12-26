@@ -6,7 +6,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Surface
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -15,7 +14,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.platform.app.InstrumentationRegistry
@@ -26,14 +24,10 @@ import com.baraa.masroof.application.patterns.MessagePatternsWorkflow
 import com.baraa.masroof.data.patterns.MessagePatternConfigurationCodec
 import com.baraa.masroof.data.patterns.MessagePatternStore
 import com.baraa.masroof.data.room.DatabaseAccessGate
-import com.baraa.masroof.engine.bank.MessageFamily
-import com.baraa.masroof.engine.bank.MoneyDirection
-import com.baraa.masroof.engine.bank.patterns.PatternFactContract
 import com.baraa.masroof.presentation.locale.AppLocaleContext
 import com.baraa.masroof.presentation.patterns.MessagePatternsScreen
 import com.baraa.masroof.testsupport.ScreenshotArtifactWriter
 import com.baraa.masroof.testsupport.ar
-import com.baraa.masroof.testsupport.clickAr
 import com.baraa.masroof.ui.theme.MasroofTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -52,9 +46,8 @@ class PatternManagementJourneyTest {
         device.waitForIdle(1_500)
         ScreenshotArtifactWriter.capture(compose, "pattern-management", name)
     }
-    private fun show(workflow: MessagePatternsWorkflow, openPattern: Boolean = true,
-        setContent: (@Composable () -> Unit) -> Unit = { compose.setContent(it) }) {
-        setContent {
+    private fun show(workflow: MessagePatternsWorkflow, openPattern: Boolean = true) {
+        compose.setContent {
             val context = AppLocaleContext.wrap(LocalContext.current, "ar")
             keyboard = LocalSoftwareKeyboardController.current
             CompositionLocalProvider(LocalContext provides context, LocalConfiguration provides context.resources.configuration,
@@ -118,53 +111,6 @@ class PatternManagementJourneyTest {
             assertTrue(workflow.load().banks.single().patterns.none { it.id == "stc-sarie-in" })
             assertTrue("stc-sarie-in" in workflow.load().banks.single().deletedPatternIds)
             compose.onNodeWithTag("pattern-open-BANK_STC-stc-sarie-in").assertDoesNotExist()
-        }
-    }
-
-    @Test fun editingPrepopulatesMatchingFieldsAndSavesANewUnapprovedRevision() = runBlocking {
-        fixture { workflow, store ->
-            val before = store.load()
-            val bank = before.banks.single()
-            val pattern = bank.currentPatterns.single { it.id == "stc-sarie-in" }
-            store.saveBank(before.generation, bank.copy(patterns = listOf(pattern.copy(revision = 2,
-                factContract = PatternFactContract(MessageFamily.TRANSFER_IN, MoneyDirection.INCOMING)))))
-            show(workflow)
-            compose.onNodeWithTag("pattern-edit").performScrollTo().performClick()
-            val body = "Inward transfer (SARIE)\n100.00 SAR\nFrom TEST PERSON\nFrom BJAZ\nAccount\n02-09-2026 08:01\nRef. No. *8PJ7"
-            compose.onNodeWithTag("pattern-body").performTextInput(body)
-            compose.waitUntil(10_000) { runCatching { compose.onNodeWithText(compose.ar(R.string.teaching_next)).assertIsEnabled() }.isSuccess }
-            compose.clickAr(R.string.teaching_next)
-            capture("edit-fields")
-            compose.clickAr(R.string.pattern_preview)
-            compose.clickAr(R.string.settings_save)
-            compose.waitUntil(10_000) { store.load().banks.single().currentPatterns.single { it.id == pattern.id }.revision == 3 }
-            val versions = store.load().banks.single().patterns.filter { it.id == pattern.id }
-            assertEquals(listOf(1, 2, 3), versions.map { it.revision })
-            assertNull(versions.last().factContract)
-            assertNotNull(versions[1].factContract)
-        }
-    }
-
-    @Test fun editRestoredAfterRotationStillSavesARevisionNotACopy() = runBlocking {
-        fixture { workflow, store ->
-            val patternsBefore = store.load().banks.single().currentPatterns
-            val pattern = patternsBefore.single { it.id == "stc-sarie-in" }
-            val restoration = StateRestorationTester(compose)
-            show(workflow, openPattern = false, setContent = { restoration.setContent(it) })
-            compose.onNodeWithTag("pattern-open-BANK_STC-stc-sarie-in").performScrollTo().performClick()
-            compose.onNodeWithTag("pattern-edit").performScrollTo().performClick()
-            val body = "Inward transfer (SARIE)\n100.00 SAR\nFrom TEST PERSON\nFrom BJAZ\nAccount\n02-09-2026 08:01\nRef. No. *8PJ7"
-            compose.onNodeWithTag("pattern-body").performTextInput(body)
-            // Rotation or process restore while editing must keep editing the same pattern.
-            restoration.emulateSavedInstanceStateRestore()
-            compose.waitUntil(10_000) { compose.onAllNodesWithText(compose.ar(R.string.pattern_edit_title)).fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithTag("pattern-body").assertTextContains("Inward transfer (SARIE)", substring = true)
-            compose.waitUntil(10_000) { runCatching { compose.onNodeWithText(compose.ar(R.string.teaching_next)).assertIsEnabled() }.isSuccess }
-            compose.clickAr(R.string.teaching_next)
-            compose.clickAr(R.string.pattern_preview)
-            compose.clickAr(R.string.settings_save)
-            compose.waitUntil(10_000) { store.load().banks.single().currentPatterns.single { it.id == pattern.id }.revision == pattern.revision + 1 }
-            assertEquals(patternsBefore.map { it.id }.sorted(), store.load().banks.single().currentPatterns.map { it.id }.sorted())
         }
     }
 

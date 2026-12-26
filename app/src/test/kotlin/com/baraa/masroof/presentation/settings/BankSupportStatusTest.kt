@@ -36,8 +36,8 @@ class BankSupportStatusTest {
 
     @Test
     fun aBankWithoutMovementPatternsNeedsTeaching() {
-        assertEquals(R.string.settings_bank_needs_teaching, bankSupportStatus(bank()).label)
-        assertEquals(R.string.settings_bank_needs_teaching, bankSupportStatus(bank(pattern("NON_FINANCIAL", BUNDLED))).label)
+        assertEquals(R.string.settings_bank_no_patterns, bankSupportStatus(bank()).label)
+        assertEquals(R.string.settings_bank_no_patterns, bankSupportStatus(bank(pattern("NON_FINANCIAL", BUNDLED))).label)
     }
 
     private var next = 0

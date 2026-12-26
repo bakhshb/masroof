@@ -59,7 +59,6 @@ class PatternProcessingMilestoneTest {
             val body = "Inward transfer (SARIE)\n100.00 SAR\nFrom TEST PERSON\nFrom BJAZ\nAccount\n02-09-2026 08:01\nRef. No. *8PJ7"
             c.sms.processRawSmsUseCase.ingest(sms("empty-sarie-account", body))
             assertTrue(c.storage.financialTransactionRepository.listAll().isEmpty())
-            val review = requireNotNull(c.storage.reviewRepository.findByRawSmsId("empty-sarie-account"))
             val account = w.confirmPatternAccount("BANK_STC", "1234")
             val missingReference = runCatching {
                 w.previewFinancial(w.load().generation, "BANK_STC", "stc-sarie-in", PatternOperation.TRANSFER_IN,
@@ -69,7 +68,7 @@ class PatternProcessingMilestoneTest {
             val approved = w.saveFinancial(w.previewFinancial(w.load().generation, "BANK_STC", "stc-sarie-in",
                 PatternOperation.TRANSFER_IN, account.id, body, null, setOf("account_reference", "counterparty_bank")))
             assertTrue(c.storage.financialTransactionRepository.listAll().isEmpty())
-            assertEquals(1, w.applyPending("BANK_STC", approved.generation, review.id).posted)
+            assertEquals(1, w.applyPending("BANK_STC", approved.generation, "stc-sarie-in").posted)
             val event = requireNotNull(c.storage.parsedEventRepository.findByRawSmsId("empty-sarie-account")).event
             assertEquals(ParseStatus.SUCCESS, event.parseStatus)
             assertEquals(MessageFamily.TRANSFER_IN, event.messageFamily)
