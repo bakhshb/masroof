@@ -130,7 +130,7 @@ class WalletBuiltInLinksTest {
             val taught = w.saveTeaching(w.teach(w.load().generation, "BANK_BARQ", "barq app", PatternOperation.TRANSFER_IN, body,
                 listOf(binding(body, "amount", "100.00 SAR"), binding(body, "source_account", "**5555"),
                     binding(body, "occurred_at", "2026-10-02 22:01"))))
-            val mine = taught.banks.single { it.bankId == "BANK_BARQ" }.currentPatterns.single { it.roleProfile == null }.id
+            val mine = taught.banks.single { it.bankId == "BANK_BARQ" }.currentPatterns.single { it.roleProfile == null && it.id != MARKETPLACE }.id
             w.setEnabled(w.load().generation, "BANK_BARQ", mine, true)
             w.saveFinancial(w.previewFinancial(w.load().generation, "BANK_BARQ", mine, PatternOperation.TRANSFER_IN,
                 account.id, body, null, setOf("source_account")))

@@ -17,7 +17,8 @@ class PatternFactGateTest {
     private val pattern = SavedMessagePattern.fromChoices("purchase", bank.value, input.sender, "TRANSFER_IN", body,
         listOf("amount" to "10SAR", "merchant" to "Shop", "occurred_at" to "2026-10-15 12:30").map { (field, value) ->
             FieldChoice(field, body.indexOf(value), body.indexOf(value) + value.length)
-        }).copy(factContract = PatternFactContract(MessageFamily.PURCHASE, MoneyDirection.OUTGOING))
+        }).copy(factContract = PatternFactContract(MessageFamily.PURCHASE, MoneyDirection.OUTGOING, version = 2,
+            accountBindings = listOf(PatternAccountBinding(PatternAccountRole.CARD, bank, "4321"))))
     private fun interpret(p: SavedMessagePattern = pattern) = PatternFactInterpreter(MessagePatternConfiguration(banks = listOf(
         BankMessagePatterns(bank.value, listOf(input.sender), patterns = listOf(p))))).interpretRouted(input, bank)
 

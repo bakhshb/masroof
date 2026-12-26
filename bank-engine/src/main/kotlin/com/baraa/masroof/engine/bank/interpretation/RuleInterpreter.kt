@@ -52,7 +52,7 @@ class RuleInterpreter(schema: BankRuleSchema) {
         fun applies(rule: BankRule) = rule.excludes.none(::contains) &&
             !(showsAmount && rule.family == MessageFamily.NON_FINANCIAL && rule.excludes.isNotEmpty())
         // Security/non-execution gates are built in; a custom bank rule cannot exclude them.
-        val security = otpEvidence(source)
+        val security = otpEvidence(source, bank)
         if (security.isNotEmpty()) {
             evidence += security
             return result(Facts(MessageFamily.OTP), ParseStatus.NON_FINANCIAL)

@@ -117,6 +117,8 @@ and the configuration generation before saving. A built-in role rule keeps its f
 readings; approval may only add an owned account link (or a card link for purchases, refunds
 and card payments). A link fills only a role the message leaves empty, never replaces a value
 the message names, and never funds a purchase, refund or card-named movement from an account.
+A built-in template that ships its purchase contract and names no card (Barq's marketplace purchase) is
+paid by the wallet itself: it takes the wallet's one confirmed account like the other wallet built-ins.
 Editing a built-in teaches a new pattern and turns the built-in off once the replacement is approved. The financial schema and the existing
 ingestion, validation and posting guards are unchanged.
 

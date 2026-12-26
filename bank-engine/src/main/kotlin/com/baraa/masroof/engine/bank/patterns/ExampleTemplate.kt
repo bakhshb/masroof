@@ -122,9 +122,12 @@ internal class ExampleTemplate private constructor(
                         while (index < value.length && value[index] == ' ') index++
                     }
                     ' ', '\n' -> {
-                        val char = value[index]
-                        append(if (char == ' ') " +" else "\\n+")
-                        while (index < value.length && value[index] == char) index++
+                        val start = index
+                        while (index < value.length && value[index] in " \n") index++
+                        val gap = value.substring(start, index)
+                        // Spaces before a line break never tell two layouts apart: a bank adds and drops them.
+                        if ('\n' in gap) append("(?: *\\n)+")
+                        if (gap.endsWith(' ')) append(" +")
                     }
                     else -> {
                         val start = index++
