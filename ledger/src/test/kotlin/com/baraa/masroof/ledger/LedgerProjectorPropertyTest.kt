@@ -357,7 +357,7 @@ class LedgerProjectorPropertyTest {
         val id = row.rawSmsIds.singleOrNull() ?: return@mapNotNull null
         val record = corpus.events.firstOrNull { it.event.rawSmsId == id } ?: return@mapNotNull null
         val decided = corpus.decisions[id] ?: EffectiveUserDecisions.NONE
-        if (decided.outcome != null || id in corpus.stored.correctionClosedRawSmsIds ||
+        if (decided.outcome != null || id in corpus.stored.correctionClosedRawSmsIds || record.event.amount != row.transaction.amount ||
             !TransactionAssembler.isAutomationEligible(record.event, record.automationConfirmed || decided.confirmsFinancial)) return@mapNotNull null
         val source = corpus.registry.account(record.event.sourceAccountRef)
         val destination = corpus.registry.account(record.event.destinationAccountRef)

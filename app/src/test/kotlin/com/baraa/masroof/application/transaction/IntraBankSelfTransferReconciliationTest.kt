@@ -274,7 +274,7 @@ class IntraBankSelfTransferReconciliationTest {
     }
 
     @Test
-    fun upgrade_staleExternalPair_outsideTimeWindow_staysExternal() = runBlocking {
+    fun staleExternalLegs_outsideTimeWindow_becomeSelfTransfersOnTheirOwn_neverMerged() = runBlocking {
         confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
         confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3002"))
 
@@ -303,17 +303,13 @@ class IntraBankSelfTransferReconciliationTest {
 
         reconciliation.reconcileStoredEventsDetailed()
 
-        assertEquals(2, ftRepo.listAll().size)
-        assertTrue(
-            ftRepo.listAll().all {
-                it.type == FinancialTransactionType.EXTERNAL_TRANSFER_OUT ||
-                    it.type == FinancialTransactionType.EXTERNAL_TRANSFER_IN
-            },
-        )
+        // Both accounts are his, so each stored external leg is his own transfer now (owner, 2026-12-26).
+        assertEquals(setOf(listOf("sms-out"), listOf("sms-in")), ftRepo.listAll().map { ftRepo.listRawSmsIds(it.id) }.toSet())
+        assertTrue(ftRepo.listAll().all { it.type == FinancialTransactionType.SELF_TRANSFER })
     }
 
     @Test
-    fun upgrade_ambiguousSameTimestamp_doesNotMergeWrongLegs() = runBlocking {
+    fun staleExternalLegs_ambiguousSameTimestamp_waitInReview_neverMergedWrong() = runBlocking {
         confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
         confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3002"))
 
@@ -324,15 +320,11 @@ class IntraBankSelfTransferReconciliationTest {
         seedStaleExternalPair("sms-out-a", "sms-in-a", idSuffix = "a")
         seedStaleExternalPair("sms-out-b", "sms-in-b", idSuffix = "b")
 
-        reconciliation.reconcileStoredEventsDetailed()
+        reconcileAndApplyReviews()
 
-        assertEquals(4, ftRepo.listAll().size)
-        assertTrue(
-            ftRepo.listAll().all {
-                it.type == FinancialTransactionType.EXTERNAL_TRANSFER_OUT ||
-                    it.type == FinancialTransactionType.EXTERNAL_TRANSFER_IN
-            },
-        )
+        // Both accounts are his, so the stored external rows are released; which legs pair is his to say.
+        assertTrue(ftRepo.listAll().isEmpty())
+        assertPendingMatchReviews(setOf("sms-out-a", "sms-out-b", "sms-in-a", "sms-in-b"))
     }
 
     @Test

@@ -43,8 +43,8 @@ object LedgerProjector {
         // Stored rows in id order with sorted links, so neither the caller's order nor sorting changes the result.
         val stored = storedFacts.copy(rows = storedFacts.rows.map { it.copy(rawSmsIds = it.rawSmsIds.sorted()) }.sortedBy { it.transaction.id })
         val sorted = events.sortedBy { it.event.id }
-        val doublePosted = doublePostedLegs(sorted, decisions, registry, stored)
-        val kept = if (doublePosted.isEmpty()) stored else stored.copy(rows = stored.rows - doublePosted)
+        val released = doublePostedLegs(sorted, decisions, registry, stored) + changedCounterpartyLegs(sorted, decisions, registry, stored)
+        val kept = if (released.isEmpty()) stored else stored.copy(rows = stored.rows - released)
         return Projection(sorted, decisions, registry, kept).run()
     }
 
@@ -67,9 +67,7 @@ object LedgerProjector {
         val candidates = events.mapNotNull { record ->
             val event = record.event
             val decided = decisions[event.rawSmsId] ?: EffectiveUserDecisions.NONE
-            val eligible = event.messageFamily.isTransfer() && !decided.isNonFinancial &&
-                TransactionAssembler.isAutomationEligible(event, record.automationConfirmed || decided.confirmsFinancial)
-            if (eligible) event.rawSmsId to record.transferCandidate(registry) else null
+            if (record.isEligibleTransfer(decided)) event.rawSmsId to record.transferCandidate(registry) else null
         }.toMap()
         val paired = TransactionMatcher.findMutuallyUniquePairs(candidates.values.toList())
             .flatMap { listOf(it.outgoing.event.rawSmsId, it.incoming.event.rawSmsId) }.toSet()
@@ -77,6 +75,19 @@ object LedgerProjector {
         val pool = singles.map { it.second } // The matcher skips the leg itself.
         return singles.filter { (_, candidate) -> TransactionMatcher.hasPendingIntraBankCounterpart(candidate, pool) }
             .mapTo(mutableSetOf()) { it.first }
+    }
+
+    /** The stored rows [StoredFacts.otherAccountChanged] finds, released before the pass like [doublePostedLegs]. */
+    private fun changedCounterpartyLegs(
+        events: List<LedgerEvidence>,
+        decisions: Map<String, EffectiveUserDecisions>,
+        registry: OwnershipFacts,
+        stored: StoredFacts,
+    ): Set<LedgerRow> {
+        val byRawSmsId = events.associateBy { it.event.rawSmsId }
+        return stored.rows.filterTo(mutableSetOf()) { row ->
+            stored.otherAccountChanged(row.transaction, row.rawSmsIds.singleOrNull()?.let(byRawSmsId::get), decisions, registry)
+        }
     }
 
     /**
@@ -210,6 +221,35 @@ private fun StoredFacts.protects(rawSmsId: String, decisions: Map<String, Effect
 private fun FinancialTransaction.isSingleLegSelfTransfer() =
     type == FinancialTransactionType.SELF_TRANSFER && linkedParsedEventIds.size == 1
 
+/** A transfer leg automatic assembly may post, given what the user [decided] about it. */
+private fun LedgerEvidence.isEligibleTransfer(decided: EffectiveUserDecisions) =
+    event.messageFamily.isTransfer() && !decided.isNonFinancial &&
+        TransactionAssembler.isAutomationEligible(event, automationConfirmed || decided.confirmsFinancial)
+
+/**
+ * The user marked the other account of [posted], an unprotected stored transfer of the one leg [record], since it was
+ * stored: an external transfer of his account whose other side is OWNED now, or a single-leg self-transfer whose other
+ * side is EXTERNAL now (owner, 2026-12-26). The leg then takes the type its accounts give it today. Evidence with
+ * another amount, or none, never re-posts a stored row (owner rule: no stored amount changes).
+ */
+private fun StoredFacts.otherAccountChanged(
+    posted: FinancialTransaction,
+    record: LedgerEvidence?,
+    decisions: Map<String, EffectiveUserDecisions>,
+    registry: OwnershipFacts,
+): Boolean {
+    val event = record?.event ?: return false
+    if (protects(event.rawSmsId, decisions) || event.amount != posted.amount ||
+        !record.isEligibleTransfer(decisions[event.rawSmsId] ?: EffectiveUserDecisions.NONE)) return false
+    val outgoing = event.messageFamily == MessageFamily.TRANSFER_OUT
+    val own = registry.account(if (outgoing) event.sourceAccountRef else event.destinationAccountRef)
+    val other = registry.account(if (outgoing) event.destinationAccountRef else event.sourceAccountRef)
+    return own == OwnershipStatus.OWNED && when (posted.type) {
+        FinancialTransactionType.EXTERNAL_TRANSFER_OUT, FinancialTransactionType.EXTERNAL_TRANSFER_IN -> other == OwnershipStatus.OWNED
+        else -> posted.isSingleLegSelfTransfer() && other == OwnershipStatus.EXTERNAL
+    }
+}
+
 /** This leg as a matching candidate, owned per [facts]. */
 private fun LedgerEvidence.transferCandidate(facts: OwnershipFacts) = TransferMatchCandidate(
     event, transactionReference, occurredAtLocal, receivedAt, facts.account(event.sourceAccountRef), facts.account(event.destinationAccountRef),
@@ -278,6 +318,10 @@ private class Projection(
         if (remaining.isEmpty()) return@flatMap emptyList()
         val releasedEvents = stale.mapNotNull { byRawSmsId[it]?.event?.id }.toSet()
         val transaction = row.transaction.copy(linkedParsedEventIds = row.transaction.linkedParsedEventIds - releasedEvents)
+        if (stored.otherAccountChanged(transaction, remaining.singleOrNull()?.let(byRawSmsId::get), decisions, registry)) {
+            released += remaining // In this pass, as the next would release the one leg left.
+            return@flatMap emptyList()
+        }
         check(save(transaction, remaining)) { "kept stored rows never overlap" }
         if (remaining.size == 1) {
             reducedToOneLeg[remaining.single()] = transaction

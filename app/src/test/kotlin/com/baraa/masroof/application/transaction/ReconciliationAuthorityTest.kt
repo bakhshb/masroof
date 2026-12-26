@@ -332,7 +332,7 @@ class ReconciliationAuthorityTest : ReconciliationTestFixture() {
     }
 
     @Test
-    fun reviewRequiredTransfer_doesNotUpgradeStaleExternalToSelfTransfer() = runBlocking {
+    fun reviewRequiredTransfer_neverJoinsAStaleExternalLeg() = runBlocking {
         confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3001"))
         confirmation.confirmAccountOwned(AccountReference(Bank.BANK_ALJAZIRA, "3003"))
         persistEvent(
@@ -375,7 +375,9 @@ class ReconciliationAuthorityTest : ReconciliationTestFixture() {
         )
         reconciliation.reconcileStoredEventsDetailed()
         val tx = ftRepo.listAll().single()
-        assertEquals(FinancialTransactionType.EXTERNAL_TRANSFER_OUT, tx.type)
+        // The eligible leg alone becomes his own transfer, as both accounts are his (owner, 2026-12-26).
+        assertEquals(FinancialTransactionType.SELF_TRANSFER, tx.type)
+        assertEquals(listOf("sms-ok-out"), ftRepo.listRawSmsIds(tx.id))
         assertFalse(ftRepo.isRawSmsLinked("sms-rr-in2"))
     }
 
