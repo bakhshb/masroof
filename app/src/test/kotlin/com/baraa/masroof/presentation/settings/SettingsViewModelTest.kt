@@ -911,7 +911,7 @@ class SettingsViewModelTest {
             appLocaleRepository = FakeAppLocaleRepository(),
             themePreferencesRepository = FakeThemePreferencesRepository(themeMode),
             databaseBackupService = FakeDatabaseBackupGateway(outcome = BackupImportOutcome.Failed),
-            reconcileOwnershipChange = { onReconcileOwnership(it) },
+            reconcileOwnershipChange = { onReconcileOwnership(it()) },
             reparseStoredEvents = reparse,
             permissionStateProvider = permissionStateProvider,
             appVersion = SettingsViewModelTestFixtures.APP_VERSION,

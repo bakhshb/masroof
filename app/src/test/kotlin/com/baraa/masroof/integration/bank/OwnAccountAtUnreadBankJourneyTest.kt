@@ -2,10 +2,12 @@ package com.baraa.masroof.integration.bank
 
 import com.baraa.masroof.application.AppContainer
 import com.baraa.masroof.application.review.ReviewWorkflowService
+import com.baraa.masroof.core.money.Money
 import com.baraa.masroof.domain.model.AccountReference
 import com.baraa.masroof.domain.model.Bank
 import com.baraa.masroof.domain.model.FinancialTransactionType
 import com.baraa.masroof.domain.model.OwnershipStatus
+import com.baraa.masroof.domain.model.ParseStatus
 import com.baraa.masroof.domain.model.RawSms
 import com.baraa.masroof.domain.period.FinancialPeriod
 import com.baraa.masroof.sms.hash.SmsBodyHasher
@@ -58,7 +60,7 @@ class OwnAccountAtUnreadBankJourneyTest {
             assertEquals(OwnershipStatus.OWNED, c.dashboard.settingsRegistryWorkflow.loadSnapshot().accounts
                 .single { it.bank == unread.bank && it.maskedNumber == unread.maskedNumber }.ownership)
             c.dashboard.settingsRegistryWorkflow.markAccountExternal(unread)
-            c.review.reviewWorkflowService.reconcileOwnershipChange(ReviewWorkflowService.OwnershipChange.Account(unread))
+            c.review.reviewWorkflowService.reconcileOwnershipChange { ReviewWorkflowService.OwnershipChange.Account(unread) }
             assertEquals(external + FinancialTransactionType.EXTERNAL_TRANSFER_OUT, types(c, "out", "in", "later"))
         }
     }
@@ -97,6 +99,39 @@ class OwnAccountAtUnreadBankJourneyTest {
         }
     }
 
+    /** The button promises a change, so it follows the ledger's own rule: each of these transfers would stay external. */
+    @Test fun aTransferTheLedgerWouldKeepExternalOffersNothing() = runBlocking {
+        withAppContainer(uniqueStorageContext("unread-bank-kept")) { c ->
+            val external = FinancialTransactionType.EXTERNAL_TRANSFER_OUT
+            val own = AccountReference(Bank.BANK_ALJAZIRA, "3001")
+            c.review.onboardingOwnershipWorkflow.confirmAccountOwned(own)
+            ingest(c, "amount", outgoing("64.00", "2026-10-06 09:00"), "2026-10-06T06:00:10Z")
+            ingest(c, "unsure", outgoing("65.00", "2026-10-07 09:00"), "2026-10-07T06:00:10Z")
+            assertEquals(listOf(unread, unread), listOf(candidate(c, "amount"), candidate(c, "unsure")))
+
+            val stored = c.storage.financialTransactionRepository.findByRawSmsId("amount")!!
+            c.storage.financialTransactionRepository.save(stored.copy(amount = Money.of("60.00", stored.amount.currency)), listOf("amount"))
+            val record = c.storage.parsedEventRepository.findByRawSmsId("unsure")!!
+            c.storage.parsedEventRepository.save(record.event.copy(parseStatus = ParseStatus.REVIEW_REQUIRED), record.details)
+            assertNull("the stored amount is not the message's", candidate(c, "amount"))
+            assertNull("the message may not post by itself", candidate(c, "unsure"))
+
+            // Two transfers of one amount at one time to an account of the same bank, whose own two messages came too.
+            val sameBank = AccountReference(Bank.BANK_ALJAZIRA, "3002")
+            for (id in listOf("out-1", "out-2")) ingest(c, id, outgoing("70.00", "2026-10-09 09:00", account = "3002", bank = "بنك الجزيرة"), "2026-10-09T06:00:10Z")
+            assertEquals(listOf(external, external), types(c, "out-1", "out-2"))
+            assertEquals(listOf(sameBank, sameBank), listOf(candidate(c, "out-1"), candidate(c, "out-2")))
+            for (id in listOf("in-1", "in-2")) ingest(c, id, incoming("70.00", "2026-10-09 09:00", from = "3001", to = "3002", bank = "بنك الجزيرة"), "2026-10-09T06:00:20Z")
+            assertEquals(listOf(external, external), types(c, "out-1", "out-2"))
+            assertNull("which message is the other half is not known", candidate(c, "out-1"))
+            assertNull(candidate(c, "out-2"))
+
+            c.review.counterpartyAccountWorkflow.confirmOwned(transactionId(c, "out-1"), sameBank)
+            c.review.counterpartyAccountWorkflow.confirmOwned(transactionId(c, "amount"), unread)
+            assertEquals("and they do stay", List(4) { external }, types(c, "amount", "unsure", "out-1", "out-2"))
+        }
+    }
+
     private suspend fun transactionId(c: AppContainer, id: String) =
         c.storage.financialTransactionRepository.findByRawSmsId(id)!!.id
 
@@ -121,6 +156,6 @@ class OwnAccountAtUnreadBankJourneyTest {
         "حوالة مالية صادرة\nمن حساب: 3001\nالى: TEST_OTHER\n" + account?.let { "المعرف البديل \\الايبان: $it\n" }.orEmpty() +
             "[$bank]\nمبلغ العملية: SAR $amount\nفي: $at"
 
-    private fun incoming(amount: String, at: String) =
-        "حوالة واردة\nمبلغ: SAR $amount\nمن حساب: 5001\nبنك المرسل: بنك دال ثلاثمائة وستون\nالى حساب: 3001\nفي: $at"
+    private fun incoming(amount: String, at: String, from: String = "5001", to: String = "3001", bank: String = "بنك دال ثلاثمائة وستون") =
+        "حوالة واردة\nمبلغ: SAR $amount\nمن حساب: $from\nبنك المرسل: $bank\nالى حساب: $to\nفي: $at"
 }

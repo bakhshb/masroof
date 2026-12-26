@@ -138,6 +138,7 @@ class ReviewContainer(
             clock = storage.clock,
             appLogService = storage.appLogService,
             processingRecovery = processingRecovery,
+            inTransaction = { write -> storage.withDatabaseTransaction(write) },
         )
 
     val reviewOwnershipWorkflow: ReviewOwnershipWorkflow =
@@ -149,10 +150,7 @@ class ReviewContainer(
     val counterpartyAccountWorkflow: CounterpartyAccountWorkflow =
         CounterpartyAccountWorkflow(
             transactions = storage.financialTransactionRepository,
-            evidence = effectiveParsedEventProvider,
-            decisions = storage.userDecisionRepository,
-            reviews = storage.reviewRepository,
-            ownership = ownershipResolver,
+            ledgerInputs = ledgerInputLoader,
             confirmation = ownershipConfirmationService,
             reconcile = reviewWorkflowService::reconcileOwnershipChange,
         )

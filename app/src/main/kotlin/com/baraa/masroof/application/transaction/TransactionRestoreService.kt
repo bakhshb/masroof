@@ -62,7 +62,7 @@ class TransactionRestoreService(
 
         // From here on the message is in the review list until a transaction links it, and recovery finishes a cut pass.
         recordOutcome(review.id, rawSmsId, UserDecisionKind.RESTORE) { now ->
-            reviewRepository.reopenIgnored(rawSmsId, now).also { if (it) processingRecovery.markPending(rawSmsId) }
+            reviewRepository.reopenIgnored(rawSmsId, now).also { if (it) processingRecovery.markPending(listOf(rawSmsId)) }
         } ?: return RestoreResult.Rejected("review_clear_failed")
 
         val report = try {

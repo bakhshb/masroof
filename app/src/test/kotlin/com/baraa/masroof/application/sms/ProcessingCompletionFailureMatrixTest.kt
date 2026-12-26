@@ -1,5 +1,6 @@
 package com.baraa.masroof.application.sms
 
+import androidx.room.withTransaction
 import com.baraa.masroof.testsupport.backfillDecisions
 import com.baraa.masroof.testsupport.TestSmsBodies.OTP_BODY
 import com.baraa.masroof.testsupport.TestSmsBodies.PURCHASE_BODY
@@ -420,9 +421,7 @@ class ProcessingCompletionFailureMatrixTest {
         val listAllBefore = harness.reconciliationListAllCalls.get()
 
         val failure = runCatching {
-            workflow.reconcileOwnershipChange(
-                com.baraa.masroof.application.review.ReviewWorkflowService.OwnershipChange.Card(card),
-            )
+            workflow.reconcileOwnershipChange { com.baraa.masroof.application.review.ReviewWorkflowService.OwnershipChange.Card(card) }
         }.exceptionOrNull()
 
         assertTrue(failure is ReconciliationIncompleteException)
@@ -438,6 +437,57 @@ class ProcessingCompletionFailureMatrixTest {
         assertEquals(1, schedules.get())
         assertNull(harness.ftRepo.findByRawSmsId(raw.id))
         assertEquals(listAllBefore, harness.reconciliationListAllCalls.get())
+    }
+
+    /** The ownership change and the ids its pass owes commit together, so nothing between them can be lost. */
+    @Test
+    fun ownershipChange_isStoredWithItsRetryIds_untilItsPassSucceeds() = runBlocking {
+        val raw = LiveSmsProcessingHarness.liveSms(at = "2026-08-15T10:00:00Z")
+        val captured = harness.capture.capture(raw) as BankSmsCaptureResult.Captured
+        assertTrue(harness.processStored().parseAndStore(captured.rawSms, captured.route) is SmsIngestionResult.Parsed)
+        harness.processingRetryRepo.clear(listOf(raw.id))
+        val cards = RoomCardRegistryRepository.from(harness.db)
+        val confirmation = OwnershipConfirmationService(RoomAccountRegistryRepository.from(harness.db), cards, NoOpLoanRegistryRepository)
+        val card = CardReference(Bank.BANK_ALJAZIRA, "7271")
+        val schedules = AtomicInteger(0)
+        suspend fun owed() = harness.processingRetryRepo.listRetryableRawSmsIds(ProcessingRetryMode.HISTORICAL_BATCH)
+        suspend fun confirm(lookup: suspend () -> Unit = {}, read: suspend () -> Unit = {}) = runCatching {
+            reviewWorkflow(confirmation, schedules, onOwnershipLookup = lookup, onReconcileRead = read).reconcileOwnershipChange {
+                confirmation.confirmCardOwned(card)
+                com.baraa.masroof.application.review.ReviewWorkflowService.OwnershipChange.Card(card)
+            }
+        }
+        confirmation.markCardExternal(card)
+        val external = com.baraa.masroof.domain.model.OwnershipStatus.EXTERNAL
+        val owned = com.baraa.masroof.domain.model.OwnershipStatus.OWNED
+
+        assertTrue(confirm(lookup = { error("lookup failed") }).isFailure)
+        assertEquals("the change is not kept without its ids", external, cards.resolve(card))
+
+        assertEquals(emptyList<String>(), owed())
+
+        var owedDuringPass = emptyList<String>()
+        // The process dies at the start of the pass.
+        assertTrue(confirm(read = { owedDuringPass = owed(); throw kotlinx.coroutines.CancellationException("killed") }).isFailure)
+        assertEquals(owned, cards.resolve(card))
+        assertEquals(listOf(raw.id), owedDuringPass)
+        assertEquals(listOf(raw.id), owed())
+        assertEquals(1, schedules.get())
+
+        assertFalse(harness.ftRepo.isRawSmsLinked(raw.id))
+        harness.derivedRecovery().recoverPending()
+        assertTrue(harness.ftRepo.isRawSmsLinked(raw.id))
+        assertEquals(emptyList<String>(), owed())
+
+        assertTrue(confirm(read = { owedDuringPass = owed() }).isSuccess)
+        assertEquals(listOf(raw.id), owedDuringPass)
+        assertEquals("a finished pass clears what it added", emptyList<String>(), owed())
+        assertEquals(1, schedules.get())
+
+        // A row that waited before the change belongs to the pass that recorded it.
+        harness.processingRetryRepo.markRequired(raw.id, Instant.parse("2026-08-15T12:00:00Z"), ProcessingRetryMode.LIVE)
+        assertTrue(confirm().isSuccess)
+        assertEquals(listOf(raw.id), harness.processingRetryRepo.listRetryableRawSmsIds(ProcessingRetryMode.LIVE))
     }
 
     private fun worker(
@@ -474,6 +524,8 @@ class ProcessingCompletionFailureMatrixTest {
         confirmation: OwnershipConfirmationService,
         schedules: AtomicInteger,
         reviewUpdateRepo: com.baraa.masroof.domain.repository.ReviewRepository = harness.reviewRepo,
+        onOwnershipLookup: suspend () -> Unit = {},
+        onReconcileRead: suspend () -> Unit = {},
     ): com.baraa.masroof.application.review.ReviewWorkflowService {
         val cards = RoomCardRegistryRepository.from(harness.db)
         val accounts = RoomAccountRegistryRepository.from(harness.db)
@@ -487,6 +539,16 @@ class ProcessingCompletionFailureMatrixTest {
             override suspend fun listAll(): List<com.baraa.masroof.parsing.repository.ParsedEventRecord> {
                 harness.reconciliationListAllCalls.incrementAndGet()
                 return harness.parsedRepo.listAll()
+            }
+
+            override suspend fun listRawSmsIdsReferencingCard(card: CardReference): List<String> {
+                onOwnershipLookup()
+                return harness.parsedRepo.listRawSmsIdsReferencingCard(card)
+            }
+
+            override suspend fun listByRawSmsIds(rawSmsIds: Collection<String>): List<com.baraa.masroof.parsing.repository.ParsedEventRecord> {
+                onReconcileRead()
+                return harness.parsedRepo.listByRawSmsIds(rawSmsIds)
             }
         }
         val effective = com.baraa.masroof.application.review.EffectiveParsedEventProvider(
@@ -520,6 +582,7 @@ class ProcessingCompletionFailureMatrixTest {
                 harness.db,
                 harness.ftRepo,
             ),
+            inTransaction = { write -> harness.db.withTransaction(write) },
             clock = clock,
             processingRecovery = com.baraa.masroof.application.ingestion.ProcessingRecovery(
                 processingRetryRepository = harness.processingRetryRepo,

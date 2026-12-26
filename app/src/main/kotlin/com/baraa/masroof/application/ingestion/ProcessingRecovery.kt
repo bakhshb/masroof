@@ -56,9 +56,15 @@ class ProcessingRecovery(
         scheduleBatchRecovery()
     }
 
-    /** The `HISTORICAL_BATCH` row alone, for a write transaction whose own caller runs the pass; [clear] follows it. */
-    suspend fun markPending(rawSmsId: String) =
-        processingRetryRepository.markRequired(rawSmsId, clock.now(), ProcessingRetryMode.HISTORICAL_BATCH)
+    /**
+     * The `HISTORICAL_BATCH` rows alone, for a write transaction whose own caller runs the pass. Returns the ids it
+     * added, the ones that caller may [clear]: an id that already waits belongs to the pass that recorded it.
+     */
+    suspend fun markPending(rawSmsIds: List<String>): List<String> {
+        val added = rawSmsIds.distinct() - processingRetryRepository.listRetryableRawSmsIds().toSet()
+        processingRetryRepository.markRequired(added, clock.now(), ProcessingRetryMode.HISTORICAL_BATCH)
+        return added
+    }
 
     /**
      * Enqueues the one recovery pass for rows already saved, by [retryLater] or by a parse transaction.

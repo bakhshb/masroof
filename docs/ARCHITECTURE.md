@@ -134,13 +134,17 @@ Type correction is a type-only draft applied on Save; recorded transactions reta
 existing reclassification path and preselected current type.
 
 An external transfer's detail offers «هذا حسابي» for its other account when that account is at a bank
-the app does not read, or was never confirmed (`CounterpartyAccountWorkflow.candidate`): one message, no
-decision of the user's on it, his own account on this side, and a known bank and last four digits, not
-yet his, on the other. After a confirmation naming the bank and the four digits it marks the account
+the app does not read, or was never confirmed (`CounterpartyAccountWorkflow.candidate`): a known bank
+and last four digits, not yet his, and a transfer the ledger would move. The ledger's own rule says so
+(`LedgerProjector.decidingAccount`: one message, no decision of the user's on it, his own account on this
+side, the stored amount, allowed to post by itself), and a projection with the account marked his must
+replace the row, which an ambiguous pair does not. After a confirmation naming the bank and the four digits it marks the account
 OWNED and runs `ReviewWorkflowService.reconcileOwnershipChange`, the path Settings uses, so his stored
 and later transfers with it become self-transfers ("Re-marked other account" below) and his decided
 rows stay. Stopping to follow the account in Settings turns them back; a pair of two messages stays
-one. A failure keeps the button for a retry. Bank names on every screen come from
+one. The mark is saved in one
+transaction with the raw SMS ids it affects ("Processing retry" below): a failure before that changes nothing
+and keeps the button, and a pass that stops later is finished by recovery. Bank names on every screen come from
 `PatternCatalog.bankNames`: a read bank's display name, else its first alias with Arabic letters in the
 transfer patterns, else its first alias.
 
@@ -360,7 +364,7 @@ Message learning is "remember my decision", per bank, for every configured bank.
 One row per raw SMS whose derived pass (ownership discovery, reconciliation, review update) still has to run: the ids still to project. Since the ledger writer a unit that failed is not written while the units the same pass wrote stay, and a rerun is idempotent, so recovery only reruns the pass for the listed ids (a batch set lists every id of the batch, also those whose units posted); nothing records a stage or partial progress. Columns: `rawSmsId`, `createdAtEpochMillis`, `mode`. `mode` is who reruns the pass and is persisted, so both names stay readable forever:
 
 - `LIVE`: written by `ProcessingRecovery.markExhausted` when `LiveSmsProcessingWorker` runs out of attempts, with a `processing_error` review unless the review is already resolved. `LiveSmsIntake.schedulePendingProcessing` hands each id back to the per-message worker at startup; a later complete live pass clears the row.
-- `HISTORICAL_BATCH`: written by `ProcessingRecovery.retryLater` (an incomplete historical batch, interactive reparse, correction, restore, ownership change or full `refreshReviewQueue`), which then enqueues the one `HistoricalDerivedRecoveryWorker` (unique work `historical-derived-recovery`, `KEEP`); startup enqueues it too, and so does a historical batch (inbox scan or pending-pattern apply, `Batch.recoverIfUnfinished`) or a re-analysis of the stored messages (`StoredSmsReprocessor`) that stops on an exception or a cancellation. Parse paths that must survive process death write it in their parse transaction (`ParsedEventRepository.saveForHistoricalBatch`, `ModelRefreshWorkflow`). `HistoricalDerivedRecovery` runs one pass over the set and clears it only when `ReconciliationCompletionPolicy` reads the report as complete and the review update succeeded. The key is the raw SMS id, so a row has one mode; a later write replaces it, and startup leaves a `HISTORICAL_BATCH` id to the batch pass even if it also has a `processing_error` review.
+- `HISTORICAL_BATCH`: written by `ProcessingRecovery.retryLater` (an incomplete historical batch, interactive reparse, correction, restore, ownership change or full `refreshReviewQueue`), which then enqueues the one `HistoricalDerivedRecoveryWorker` (unique work `historical-derived-recovery`, `KEEP`); startup enqueues it too, and so does a historical batch (inbox scan or pending-pattern apply, `Batch.recoverIfUnfinished`) or a re-analysis of the stored messages (`StoredSmsReprocessor`) that stops on an exception or a cancellation. Parse paths that must survive process death write it in their parse transaction (`ParsedEventRepository.saveForHistoricalBatch`, `ModelRefreshWorkflow`). An ownership change writes it for the messages it affects in the transaction that saves the change (`ReviewWorkflowService.reconcileOwnershipChange`), and its finished pass clears only the rows it added. `HistoricalDerivedRecovery` runs one pass over the set and clears it only when `ReconciliationCompletionPolicy` reads the report as complete and the review update succeeded. The key is the raw SMS id, so a row has one mode; a later write replaces it, and startup leaves a `HISTORICAL_BATCH` id to the batch pass even if it also has a `processing_error` review.
 
 An SMS whose latest outcome decision posts nothing is never written and never listed (`RETRY_NOT_DECIDED_NON_FINANCIAL`), and the decision deletes the row it had. Every version since the column was added (schema v15) wrote only these two enum names, a later shrink of the enum changed no stored value.
 
