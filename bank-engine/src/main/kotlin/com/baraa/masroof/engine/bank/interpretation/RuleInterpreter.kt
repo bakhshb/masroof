@@ -57,7 +57,7 @@ class RuleInterpreter(schema: BankRuleSchema) {
             evidence += security
             return result(Facts(MessageFamily.OTP), ParseStatus.NON_FINANCIAL)
         }
-        source.segmentInlinePurchase()
+        source.segmentInlineMovement()
         if (!supportedSchema) {
             problem("UNSUPPORTED_RULE_CAPABILITY", Blocker.UNSUPPORTED_RULE_SCHEMA); return result()
         }
